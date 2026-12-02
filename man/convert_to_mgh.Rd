@@ -9,6 +9,7 @@ convert_to_mgh(
   result_path,
   fixed_terms = NULL,
   random_terms = NULL,
+  mfit_names = NULL,
   stat_names = c("coef", "se", "p", "-log10p", "resid"),
   save_resid = FALSE,
   verbose = TRUE
@@ -25,6 +26,11 @@ statistical results.}
 (as "stack1", "stack2"...).}
 
 \item{random_terms}{Vector of random term names used to label ICC statistics.}
+
+\item{mfit_names}{Optional character vector naming the rows of the \code{"mfit"}
+matrix (one \code{.mgh} file per row). If \code{NULL} (default), the linear mixed
+model layout is assumed:
+\code{c("singular", "aic", "r2c", "r2m", "icc1", ... )}.}
 
 \item{stat_names}{Character vector of statistic names to process.
 Default: \code{c("coef", "se","p", "-log10p","resid")}.

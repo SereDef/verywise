@@ -169,32 +169,21 @@ run_voxw_lmm <- function(
 
   # Other set-up stuff =========================================================
 
-  # Avoid bigstatsr wanrining about lost precision (float vs. double)
-  old_opts <- options(bigstatsr.downcast.warning = FALSE)
+  old_opts <- vw_prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
-
-  # Esure reproducible seeds in parallel settings
-  RNGkind("L'Ecuyer-CMRG")
-  set.seed(seed)
 
   start.time <- Sys.time()
 
   # Read phenotype data (if not already loaded) ================================
 
-  if (verbose) cli::cli_progress_step('Load and transform phenotype', spinner=TRUE)
-
-  if (is.character(pheno)) pheno <- load_pheno_file(pheno)
-
-  # Transform to list of dataframes (imputed and single datasets alike)
-  data_list <- imp2list(pheno); rm(pheno)
+  # Note: `folder_id = NULL` because this pipeline does not read FreeSurfer
+  # subject directories (the brain data comes from a single matrix file)
+  data_list <- vw_load_pheno(pheno, formula = formula, folder_id = NULL,
+                             verbose = verbose)
+  rm(pheno)
 
   # Extract first dataset
   data1 <- data_list[[1]]
-
-  if (verbose) cli::cli_progress_done()
-
-  vw_message(" * Phenotype: {.val {length(data_list)}} dataset{?s} of dimensions
-             {.val2 { nrow(data1) }} x {.val2 { ncol(data1) }}.", verbose = verbose)
 
   check_weights(weights, data1)
 
@@ -249,8 +238,15 @@ run_voxw_lmm <- function(
     lmm_control = lmm_control, REML = REML, verbose = verbose)
   
   n_random_groups <- summary(model_template[[1]])$ngrps; storage.mode(n_random_groups) <- "integer"
-  n_obs_effective <- sapply(model_template, stats::nobs)  
-  
+  n_obs_effective <- sapply(model_template, stats::nobs)
+
+  weights_desc <- vw_describe_weights(weights, stats::weights(model_template[[1]]))
+
+  if (!is.null(weights)) {
+    vw_message(c("i" = "weighted model, weights: {.val2 {weights_desc}}"),
+      verbose = verbose)
+  }
+
   if (length(unique(n_obs_effective)) > 1) {
     vw_error('Missing pattern is inconsistent across imputations.')
   } else {
@@ -265,15 +261,10 @@ run_voxw_lmm <- function(
 
   result_path <- file.path(outp_dir, measure)
 
-  # Temporary output matrices # note: default single precision (32 bits)
-  # Coefficients, SE and P-values 
-  c_vw <- build_output_fbm(result_path, "coef", nrow = fe_n, ncol = vw_n, verbose = verbose) 
-  s_vw <- build_output_fbm(result_path, "se",   nrow = fe_n, ncol = vw_n) 
-  p_vw <- build_output_fbm(result_path, "p",    nrow = fe_n, ncol = vw_n)
-  # Residuals
-  r_vw <- build_output_fbm(result_path, "resid", nrow = n_obs_effective, ncol = vw_n)
   # Fit statistics: singular_fits, aic, r2_conditional, r2_marginal, icc by group
-  f_vw <- build_output_fbm(result_path, "mfit", nrow = (4L + length(n_random_groups)), ncol = vw_n)
+  out <- vw_build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
+    n_resid = n_obs_effective, n_fit_stats = (4L + length(n_random_groups)),
+    verbose = verbose)
 
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
@@ -291,64 +282,22 @@ run_voxw_lmm <- function(
     seed = seed,
     verbose = verbose, 
     expr = {
-      foreach::foreach(chunk = chunk_seq, 
-        .packages = c("bigstatsr"), 
-        .export = c("single_lmm", "vw_pool",
+      foreach::foreach(chunk = chunk_seq,
+        .packages = c("bigstatsr"),
+        .export = c("vw_fit_chunk", "refit_lmm", "vw_pool", "vw_pool_fast",
                     "init_progress_tracker", "update_progress_tracker")
     ) %dopar% { # Only parallel if n_cores > 1
 
-      # Progress updates
-      progress_tracker <- init_progress_tracker(chunk, chunk_seq, 
-        progress_file = progress_file, verbose=verbose)
-
-      for (v in chunk) {
-
-        update_progress_tracker(v, progress_tracker, 
-          progress_file = progress_file, verbose = verbose)
-
-        # NOTE: ss does not need to be copied to each worker with doParallel
-        voxel <- ss[, v]
-
+      vw_fit_chunk(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
         # Loop through imputed datasets and run analyses
-        out_stats <- lapply(model_template, refit_lmm, y = voxel, 
-          cov_eff = NULL)
-        # out_stats <- lapply(data_list, single_lmm,
-        #                     y = voxel,
-        #                     y_name = paste0("vw_", measure),
-        #                     model_formula = formula,
-        #                     REML = REML, 
-        #                     lmm_control = lmm_control,
-        #                     weights = weights)
-
-        # Pool results
-        pooled_stats <- vw_pool(out_stats, m = m, n_terms = fe_n, 
-          pvalue_method="t-as-z", cov_eff = NULL)
-
-        # Log errors (if any)
-        if (is.character(pooled_stats)) {
-          cat(paste0(v, "\t", pooled_stats, "\n"), file = log_file, append = TRUE)
-          # & skip to the next value of v
-          next
-        }
-
-        # Log warnings (if any)
-        if (pooled_stats$warning != "") {
-          cat(paste0(v, "\t", pooled_stats$warning, "\n"), file = log_file, append = TRUE)
-        }
-
-         # Write results to their respective FBM
-        c_vw[, v] <- pooled_stats$coef
-        s_vw[, v] <- pooled_stats$se
-        p_vw[, v] <- pooled_stats$p
-        f_vw[, v] <- pooled_stats$mfit
-        r_vw[, v] <- pooled_stats$resid
-      }
+        fit_fun = function(y) lapply(model_template, refit_lmm, y = y,
+                                     cov_eff = NULL),
+        fbms = out, m = m, n_terms = fe_n,
+        log_file = log_file, progress_file = progress_file, verbose = verbose)
     }
   })
 
   if (verbose) cli::cli_progress_done()
-
-  out <- list(coef = c_vw, se = s_vw, p = p_vw, mfit = f_vw, resid = r_vw)
 
   # Post-processing ==========================================================
   vw_message("Post-processing", type='step', verbose = verbose)
@@ -375,6 +324,7 @@ run_voxw_lmm <- function(
       'n_observations'=n_obs,
       'n_observations_effective'=n_obs_effective,
       'n_groups'=as.list(n_random_groups),
+      'weights'=weights_desc,
       'n_voxels'=brain_template,
       'n_voxels_effective'=length(good_voxels),
       'model_fit' = model_fit_summary,

@@ -1,0 +1,573 @@
+#' @title Run vertex-wise linear model
+#'
+#' @description
+#' This is the main function for conducting vertex-wise **single-level** linear
+#' model analyses on brain surface metrics. It will first check user inputs,
+#' prepare the phenotype data(list) and the brain (outcome) data, then fit a
+#' linear model at each vertex of the specified hemisphere, extract key
+#' statistics and perform multiple testing correction.
+#'
+#' The function supports analysis of both single and multiple imputed datasets.
+#' It also automatically handles cortical masking, and provides two multiple
+#' testing strategies: FDR or cluster-wise correction using FreeSurfer's Monte
+#' Carlo simulation approach.
+#'
+#' `run_vw_lm` is the `verywise` counterpart of `QDECR::qdecr_fastlm` and it
+#' uses the same (very fast) closed-form strategy: see Details.
+#' If your model contains random effects (e.g. repeated measures of the same
+#' participant), use [run_vw_lmm()] instead.
+#'
+#' @param formula A model formula object specifying a (single-level) linear
+#'   model, i.e. `stats::lm` syntax. The outcome variable should be one of the
+#'   supported brain surface metrics (see Details). Example:
+#'   `vw_thickness ~ age * sex + site`.
+#'   Random-effect (`lme4`-style) terms are not allowed here.
+#' @param pheno Either a `data.frame`/`tibble` containing the
+#'   "phenotype" data (i.e., already loaded in the global environment), or a
+#'   string specifying the file path to phenotype data. Supported file formats:
+#'   .rds, .csv, .txt, .sav (SPSS).
+#'   The data should contain all the variables specified in the right-hand side
+#'   of the `formula` (i.e., after the `~`) plus the `folder_id` column.
+#' @param subj_dir Character string specifying the path to FreeSurfer data
+#'   directory. Must follow the verywise directory structure (see package
+#'   vignette for details).
+#' @param outp_dir Character string specifying the output directory for results.
+#'   If `NULL` (default), creates a "verywise_results" sub-directory in the
+#'   current working directory (not recommended).
+#' @param hemi Character string specifying which hemisphere to analyze.
+#'   Options: `"lh"` (left hemisphere: default), `"rh"` (right hemisphere).
+#' @param fs_template Character string specifying the FreeSurfer template for
+#'   vertex registration. Options:
+#'   \itemize{
+#'   \item `"fsaverage"` (default) = 163842 vertices (highest resolution),
+#'   \item `"fsaverage6"` = 40962 vertices,
+#'   \item `"fsaverage5"` = 10242 vertices,
+#'   \item `"fsaverage4"` = 2562 vertices,
+#'   \item `"fsaverage3"` = 642 vertices
+#'   }
+#'   Note that lower resolutions should be only used to downsample the brain
+#'   map, for faster model tuning. The final analyses should also run using
+#'   `fs_template = "fsaverage"` to avoid (small) imprecisions in vertex
+#'   registration and smoothing.
+#' @param apply_cortical_mask Logical indicating whether to exclude non-cortical
+#'   vertices from analysis. Default: `TRUE` (recommended).
+#' @param folder_id Character string specifying the column name in `pheno`
+#'   that contains subject directory names of the input neuroimaging data
+#'   (e.g. "sub-001_ses-baseline" or "site1/sub-010_ses-F1"). These are expected
+#'   to be nested inside `subj_dir`.
+#'   Default: `"folder_id"`.
+#' @param tolerate_surf_not_found Integer indicating how many brain surface
+#'   files listed in `folder_id` can be missing from `subj_dir`. If
+#'   the number of missing or corrupted files is ` > tolerate_surf_not_found `
+#'   execution will stop.
+#'   Default: `20L`.
+#' @param weights Optional string or numeric vector of weights for the linear
+#'   model. You can use this argument to specify inverse-probability weights.
+#'   If this is a string, the function will look for a column with that name in
+#'   the phenotype data. Note that these are not normalized or standardized in
+#'   any way, but they must be strictly positive.
+#'   Default: `NULL` (no weights, i.e. ordinary least squares).
+#' @param pvalue_method Character string specifying how p-values are computed:
+#'   \itemize{
+#'   \item `"t"` (default) = t-distribution, using the exact residual degrees of
+#'     freedom of the model (and the Barnard-Rubin adjustment when multiple
+#'     imputed datasets are pooled).
+#'   \item `"t-as-z"` = normal approximation (this is what [run_vw_lmm()] uses,
+#'     where exact degrees of freedom are not available).
+#'   }
+#' @param seed Integer specifying the random seed for reproducibility
+#'   Default: 3108.
+#' @param n_cores Integer specifying the number of CPU cores for parallel
+#'   processing.
+#'   Default: 1.
+#' @param chunk_size Integer specifying the number of vertices processed per
+#'   chunk in parallel operations. Larger values use more memory but are
+#'   typically faster (the whole chunk is solved with a single set of matrix
+#'   products).
+#'   Default: 1000.
+#' @param mtc Character string: multiple testing correction strategy.
+#'   Options: `"mcz"` (FreeSurfer MonteCarlo-based cluster correction: default),
+#'   `"fdr"` (False Discovery Rate).
+#' @param FS_HOME Character string specifying the FreeSurfer home directory.
+#'   Defaults to `FREESURFER_HOME` environment variable.
+#' @param fwhm Numeric value specifying the full-width half-maximum for
+#'   smoothing kernel. Default: 10.
+#' @param mcz_thr Numeric value for the Monte Carlo simulation threshold.
+#' Any of the following are accepted (equivalent values are separated by `/`):
+#'   \itemize{
+#'   \item 13 / 1.3 / 0.05,
+#'   \item 20 / 2.0 / 0.01,
+#'   \item 23 / 2.3 / 0.005,
+#'   \item 30 / 3.0 / 0.001, \* default
+#'   \item 33 / 3.3 / 0.0005,
+#'   \item 40 / 4.0 / 0.0001.
+#' }
+#' @param cwp_thr Numeric value for cluster-wise p-value threshold (on top of all
+#'  corrections). This should be set to `0.025` when both hemispheres are
+#'  analyzed, and `0.05` for single hemisphere analyses.
+#'  Default: `0.025`.
+#' @param save_optional_cluster_info Logical indicating whether to save additional
+#'  output form `mri_surfcluster` call. See [compute_clusters()]
+#'  for details. Default: `FALSE`.
+#' @param save_ss Logical indicating whether to save the super-subject matrix
+#'  ("ss") as an .rds file that can be then re-used in future analyses. This can
+#'  also be a character string specifying the directory where ss should be saved.
+#'  When `TRUE`, the ss matrix will be saved in `<outp_dir>/ss` by
+#'  default. Default: `FALSE`.
+#' @param save_residuals Logical indicating whether to save the residuals.mgh
+#'   file. Default: `FALSE`.
+#' @param save_cov Character vector of two fixed effect term names or `NULL`.
+#'   When specified, the covariance between the two terms is extracted and saved
+#'   for later analysis (e.g. simple slopes).
+#' @param verbose Logical indicating whether to display progress messages.
+#'   Default: `TRUE`.
+#'
+#' @details
+#' \strong{Supported Brain Surface Metrics:}
+#' The outcome specified in `formula` should be a brain surface metric
+#' among:
+#' \itemize{
+#'   \item `vw_thickness` - Cortical thickness
+#'   \item `vw_area` - Cortical surface area (white  surface)
+#'   \item `vw_area.pial` - Cortical surface area (pial surface)
+#'   \item `vw_curv` - Mean curvature
+#'   \item `vw_jacobian_white` - Jacobian determinant (white surface)
+#'   \item `vw_pial` - Pial surface coordinates
+#'   \item `vw_pial_lgi` - Local gyrification index (pial surface)
+#'   \item `vw_sulc` - Sulcal depth
+#'   \item `vw_volume` - Gray matter volume
+#'   \item `vw_w_g.pct` - White/gray matter intensity ratio
+#'   \item `vw_white.H` - Mean curvature (white surface)
+#'   \item `vw_white.K` - Gaussian curvature (white surface)
+#' }
+#'
+#' \strong{Statistical Approach:}
+#' Because the design matrix \eqn{X} is identical at every vertex, the
+#' (weighted) least squares solution is computed in closed form and the
+#' expensive parts are pre-computed **once** by [precompile_lm()]:
+#'
+#' \deqn{\hat{\beta} = (X'WX)^{-1}X'WY}
+#'
+#' Here \eqn{Y} holds a whole *chunk* of vertices (one column per vertex), so
+#' thousands of models are fitted with a handful of matrix products instead of
+#' one `lm()` call per vertex (see [chunk_lm()]). This is the same strategy used
+#' by `QDECR::qdecr_fastlm` and it makes this function roughly two orders of
+#' magnitude faster than [run_vw_lmm()].
+#'
+#' Note that, unlike [run_vw_lmm()], no vertex-wise model can fail to converge
+#' here: the solution is exact. Vertices whose brain data contain non-finite
+#' values are skipped and logged to the `.issues.log` file.
+#'
+#' \strong{Multiple Imputation:}
+#' The function automatically detects and handles multiple imputed datasets
+#' (created with `mice` or similar packages), pooling results according
+#' to Rubin's rules (see [vw_pool_fast()]).
+#'
+#' \strong{Parallel processing:}
+#' Left and right cortical hemispheres are processed sequentially by default.
+#' Parallel processing of the two hemispheres (and/or different metrics, models)
+#' should be handled by the user (e.g., using SLURM job arrays or similar,
+#' see vignette on parallelization).
+#' Within each hemisphere, vertices are divided into chunks of size
+#' `chunk_size` and processed in parallel across `n_cores` workers
+#' (when `n_cores > 1`). When multiple imputed datasets are present,
+#' these are processed sequentially within each chunk.
+#'
+#' Note that, on some systems, implicit parallelism in low-level matrix algebra
+#' libraries (BLAS/LAPACK) can interfere with explicit parallelization. Since
+#' this function is almost entirely matrix algebra, you may actually want to
+#' leave BLAS threading **on** and set `n_cores = 1`, or disable the implicit
+#' threading libraries before starting R and use `n_cores > 1`.
+#' For example:
+#' \preformatted{
+#' export OPENBLAS_NUM_THREADS=1
+#' export OMP_NUM_THREADS=1
+#' export MKL_NUM_THREADS=1
+#' export VECLIB_MAXIMUM_THREADS=1
+#' export NUMEXPR_NUM_THREADS=1
+#' }
+#'
+#' \strong{Output Files:}
+#' Results are saved in FreeSurfer-compatible .mgh format for visualization
+#' using `verywise` plotting functions ([plot_vw_map()],[plot_vw_diff()]...),
+#' the [verywiseWIZard](https://github.com/SereDef/verywise-wizard),
+#' FreeView or other neuroimaging software.
+#'
+#' @return A list of file-backed matrices ([bigstatsr::FBM] objects)
+#' containing pooled coefficients, SEs, p-values, model fit statistics
+#' (\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals.
+#' Results are also automatically saved to disk in .mgh format.
+#'
+#' @note
+#' \itemize{
+#'   \item Ensure FreeSurfer is properly installed and the
+#'     `FREESURFER_HOME` environment variable is set.
+#'   \item Large datasets may require substantial memory. Consider adjusting
+#'     `chunk_size` and `n_cores` based on your system specifications.
+#' }
+#'
+#' @seealso [precompile_lm()] and [chunk_lm()] for the computational core,
+#' [run_vw_lmm()] for (multi-level) linear mixed models.
+#'
+# #' @examplesIf file.exists("path/to/phentype/data")
+# #' # Basic cortical thickness analysis
+# #' results <- run_vw_lm(
+# #'   formula = vw_thickness ~ age + sex + site,
+# #'   pheno = "path/to/phentype/data", # or data.frame object
+# #'   subj_dir = "/path/to/freesurfer/subjects",
+# #'   outp_dir = "/path/to/output",
+# #'   hemi = "lh",
+# #'   n_cores = 4)
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @importFrom foreach %dopar%
+#'
+#' @export
+#'
+run_vw_lm <- function(
+  # Basic settings
+  formula,
+  pheno,
+  subj_dir,
+  outp_dir = NULL,
+  # Brain data processing
+  hemi = c("lh", "rh"),
+  fs_template = "fsaverage",
+  apply_cortical_mask = TRUE,
+  folder_id = "folder_id",
+  tolerate_surf_not_found = 20,
+  # Modeling settings
+  weights = NULL,
+  pvalue_method = c("t", "t-as-z"),
+  # Reproducibility and parallel processing
+  seed = 3108,
+  n_cores = 1,
+  chunk_size = 1000,
+  # Cluster estimation
+  mtc = c('mcz', 'fdr'),
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  fwhm = 10,
+  mcz_thr = 30,
+  cwp_thr = 0.025,
+  # Output control
+  save_optional_cluster_info = FALSE,
+  save_ss = FALSE,
+  save_residuals = FALSE,
+  save_cov = NULL,
+  verbose = TRUE) {
+
+  vw_init_message('Linear model', verbose = verbose)
+
+  hemi <- match.arg(hemi)
+  pvalue_method <- match.arg(pvalue_method)
+
+  measure <- check_formula(formula)
+  model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
+
+  if (any(grepl("\\|", deparse(formula, width.cutoff = 500L)))) {
+    vw_error(c("x" = "`formula` contains random-effect terms: {.val2 {model_desc}}",
+               ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."))
+  }
+
+  vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
+
+  # Check user input ===========================================================
+  vw_message("User input validation and set-up", type='step', verbose = verbose)
+
+  # Path specifications
+  if (verbose) cli::cli_progress_step('Input and output paths', spinner=TRUE)
+
+  subj_dir <- check_path(subj_dir)
+  outp_dir <- check_path(outp_dir, create_if_not = TRUE)
+
+  ss_file <- check_ss_exists(subj_dir, hemi, measure, fs_template)
+
+  # Numeric input
+  if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
+
+  mtc <- match.arg(mtc)
+
+  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+    n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
+
+  if (verbose) cli::cli_progress_done()
+
+  old_opts <- vw_prepare_session(seed)
+  on.exit(options(old_opts), add = TRUE)
+
+  start.time <- Sys.time()
+
+  # Read phenotype data (if not already loaded) ================================
+
+  data_list <- vw_load_pheno(pheno, formula = formula, folder_id = folder_id,
+                             verbose = verbose)
+  rm(pheno)
+
+  # Extract first dataset
+  data1 <- data_list[[1]]
+
+  # Unpack model ===============================================================
+  check_weights(weights, data1)
+
+  fixed_terms <- unpack_formula(formula, data1)
+
+  # Check that the stacks are not overwritten by mistake and
+  # Save the stack names (i.e. fixed terms) to a lookup file
+  check_stack_file(fixed_terms, outp_dir)
+
+  folder_ids <- data1[, folder_id, drop=TRUE] # ensure this is always a character vector
+
+  cov_terms <- check_cov_spec(save_cov, fixed_terms)
+
+  # Read and clean vertex data =================================================
+
+  vw_message("Brain data processing", type='step', verbose = verbose)
+
+  ss_loc <- vw_resolve_ss_dir(save_ss, outp_dir)
+  if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
+
+  ss <- vw_get_supersubject(
+    subj_dir = subj_dir,
+    ss_file = ss_file,
+    folder_ids = folder_ids,
+    ss_dir = ss_loc$dir,
+    save_ss = ss_loc$save,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
+    tolerate_surf_not_found = tolerate_surf_not_found,
+    verbose = verbose)
+
+  # Select the vertices to analyze and split them into chunks ==================
+  verts <- vw_select_vertices(ss, hemi = hemi, fs_template = fs_template,
+    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
+    verbose = verbose)
+
+  good_verts <- verts$good_verts
+  chunk_seq <- verts$chunk_seq
+  # Number of vertices
+  vw_n <- verts$n_verts
+
+  # Ensure phenotype and ss row order matches ==================================
+  data_list <- check_row_match(ss_file = ss$bk, pheno = data_list,
+                               folder_ids = folder_ids)
+
+  # Number of terms
+  fe_n <- length(fixed_terms)
+  # Number of observations (rows in the phenotype data)
+  n_obs <- nrow(data_list[[1]])
+  # Number of (imputed) datasets
+  m <- length(data_list)
+
+  vw_message(c(">" = "Ready to run {.val {length(good_verts)}} models
+                     (split in {.val2 {length(chunk_seq)}} chunks)."),
+             verbose = verbose)
+
+  vw_message("Statistical model fitting", type='step', verbose = verbose)
+
+  # Pre-compute the design matrix and its projections: for a single-level model
+  # these are identical at every vertex, so the whole (weighted) least squares
+  # solution reduces to a matrix product per chunk of vertices
+  model_template <- precompile_lm(formula = formula, data_list = data_list,
+    weights = weights, verbose = verbose)
+
+  # Rows of the phenotype / super-subject matrix actually used in the model
+  keep_rows <- model_template$keep
+  n_obs_effective <- model_template$n_obs
+
+  if (!identical(model_template$terms, fixed_terms)) {
+    vw_error(c("x" = "Unexpected model terms: {.val {model_template$terms}}.",
+               "i" = "Expected: {.val {fixed_terms}}."))
+  }
+
+  vw_message(c("i" = "model includes {.val2 {fe_n}} parameters and
+                      {.val2 {model_template$df}} residual degrees of freedom"),
+    verbose = verbose)
+
+  weights_desc <- vw_describe_weights(weights, model_template$w[[1]])
+
+  if (!is.null(weights)) {
+    vw_message(c("i" = "weighted least squares, weights: {.val2 {weights_desc}}"),
+      verbose = verbose)
+  }
+
+  if (n_obs_effective < n_obs) {
+    vw_message(c("!" = "{.warn {n_obs - n_obs_effective}} observation{?s} dropped
+                        due to missing values in the model variables."),
+      verbose = verbose)
+  }
+
+  # Prepare FBM output =========================================================
+
+  result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
+
+  # Fit statistics: r2, r2_adjusted, residual SD, aic
+  out <- vw_build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
+    n_resid = n_obs_effective, n_fit_stats = length(LM_FIT_STATS),
+    with_cov = !is.null(cov_terms), verbose = verbose)
+
+  log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
+
+  # Parallel analyses ==========================================================
+
+  progress_file <- paste0(result_path, ".progress.log")
+  on.exit(if (file.exists(progress_file)) file.remove(progress_file), add = TRUE)
+
+  # Progress bar setup # note progressr only works with doFuture not doParallel
+  if (verbose) {
+    cli::cli_progress_step("Fitting linear models... this may take some time", spinner=TRUE)
+    vw_message(c("i"="Check the {.file {basename(progress_file)}} file for updates."))
+  }
+
+  with_parallel(n_cores = n_cores,
+    seed = seed,
+    verbose = verbose,
+    expr = {
+      foreach::foreach(chunk = chunk_seq,
+        .packages = c("bigstatsr"),
+        .export = c("chunk_lm", "vw_pool_fast", "barnard.rubin",
+                    "init_progress_tracker")
+    ) %dopar% { # Only parallel if n_cores > 1
+
+      # Progress updates
+      init_progress_tracker(chunk, chunk_seq,
+        progress_file = progress_file, verbose = verbose)
+
+      # NOTE: ss does not need to be copied to each worker with doParallel
+      # One column per vertex, one row per (used) observation
+      Y <- ss[keep_rows, chunk, drop = FALSE]
+
+      # Skip (and log) vertices with non-finite brain data: their results are
+      # left at the initial FBM values (NA for estimates, 1 for p-values)
+      is_ok <- is.finite(colSums(Y))
+
+      if (!all(is_ok)) {
+        cat(paste0(chunk[!is_ok], "\t",
+                   "Non-finite values in the brain data, vertex skipped.\n",
+                   collapse = ""), file = log_file, append = TRUE)
+        chunk <- chunk[is_ok]
+        Y <- Y[, is_ok, drop = FALSE]
+      }
+
+      if (length(chunk) > 0L) {
+
+        # Solve all models in this chunk at once & pool over imputed datasets
+        out_stats <- chunk_lm(Y = Y, template = model_template,
+          cov_eff = cov_terms, pvalue_method = pvalue_method)
+
+        # Write results to their respective FBM
+        out$coef[, chunk] <- out_stats$coef
+        out$se[, chunk]   <- out_stats$se
+        out$p[, chunk]    <- out_stats$p # -1 * log10(...) # converted later
+        out$mfit[, chunk] <- out_stats$mfit
+        out$resid[, chunk] <- out_stats$resid
+        if (!is.null(cov_terms)) out$cov[, chunk] <- out_stats$cov
+      }
+
+      NULL
+    }
+  })
+
+  if (verbose) cli::cli_progress_done()
+
+  # Post-processing ============================================================
+  vw_message("Post-processing", type='step', verbose = verbose)
+
+  pval_trans <- vw_pval_transform(mtc)
+
+  # Save model statistics into separate .mgh files
+  convert_to_mgh(out, result_path,
+                 fixed_terms = fixed_terms,
+                 mfit_names = LM_FIT_STATS,
+                 stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
+                 save_resid = save_residuals,
+                 verbose = verbose)
+
+  # clusters
+  ct_vw <- NULL
+
+  if (mtc == 'mcz') {
+    # Estimate full-width half maximum (using FreeSurfer)
+    fwhm <- vw_estimate_smoothness(result_path = result_path, hemi = hemi,
+      mask = good_verts, fs_template = fs_template, verbose = verbose)
+
+    # Apply cluster-wise correction (using FreeSurfer) =========================
+    ct_vw <- vw_correct_clusters(result_path = result_path,
+      stack_paths = paste0(result_path, ".stack", seq_along(fixed_terms)),
+      hemi = hemi,
+      fwhm = fwhm,
+      FS_HOME = FS_HOME,
+      mcz_thr = mcz_thr,
+      cwp_thr = cwp_thr,
+      fs_template = fs_template,
+      n_verts = vw_n,
+      save_optional_cluster_info = save_optional_cluster_info,
+      mask = paste0(result_path, ".finalMask.mgh"),
+      verbose = verbose)
+  }
+
+  file.remove(paste(result_path, "residuals.mgh", sep = "."))
+  if (save_residuals) {
+    out$resid$save()
+    vw_message("Residual matrix saved to {.file {out$resid$rds}}",
+               verbose = verbose, type = 'note')
+  }
+
+  # Print summary
+  model_fit_summary <- vw_summarize_lm_fit(fitstats = out$mfit, verbose = verbose)
+
+  if (!is.null(ct_vw)) {
+    out[['clust']] <- ct_vw
+
+    model_res_summary <- vw_summarize_model_clusters(coef = out$coef, clust = out$clust,
+      term_names = fixed_terms, result_path = result_path, verbose = verbose)
+
+    cluster_correction_info <- list(
+      'fwhm' = fwhm,
+      'mcz_threshold' = mcz_thr,
+      'cwp_threshold' = cwp_thr)
+
+    files_to_remove <- vw_cluster_files_to_remove(result_path, outp_dir,
+      clust_name = 'clust', masks = !save_optional_cluster_info)
+
+    on.exit(file.remove(files_to_remove), add = TRUE)
+
+  } else {
+    model_res_summary <- vw_summarize_model_est(coef = out$coef, term_names = fixed_terms, verbose = verbose)
+
+    cluster_correction_info <- ''
+  }
+
+  end.time <- Sys.time()
+
+  yaml::write_yaml(
+    list(
+      'model'=model_desc,
+      'model_type'='linear model',
+      'n_datasets'=m,
+      'n_observations'=n_obs,
+      'n_observations_effective'=n_obs_effective,
+      'residual_df'=as.integer(model_template$df),
+      'weights'=weights_desc,
+      'n_vertices'=as.integer(count_vertices(fs_template)),
+      'n_vertices_effective'=length(good_verts),
+      'pvalue_method'=pvalue_method,
+      'model_fit' = model_fit_summary,
+      'results'= model_res_summary,
+      'cluster_correction' = cluster_correction_info,
+      'covariance_between_terms'=paste(cov_terms, collapse='and'),
+      'random_seed' = as.integer(seed),
+      'date'=as.character(Sys.Date()),
+      'computation_time_min'=difftime(end.time, start.time, units = "mins"),
+      'verywise_version'=as.character(utils::packageVersion('verywise'))),
+    file=paste0(result_path, ".model.summary.yml"), column.major = FALSE)
+
+  vw_message("Done! :)", type='step', verbose = verbose)
+
+  return(out)
+}

@@ -3,7 +3,7 @@ bibentry(
   title = "verywise: vertex / voxel-wise linear mixed models",
   author = person("Serena", "Defina"),
   year = "2026",
-  note = "R package version 1.2.6",
+  note = paste("R package version", meta$Version),
   doi = "10.5281/zenodo.18496337",
   url = "https://doi.org/10.5281/zenodo.18496337"
 )

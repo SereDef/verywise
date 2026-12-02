@@ -10,5 +10,13 @@ skip_if_no_freesurfer <- function() {
     testthat::skip("FreeSurfer not found in FREESURFER_HOME")
   }
 
+  # Make the resolved path visible to the code under test. Several functions
+  # (e.g. `plot_vw_surf()` via `resolve_mesh()`) read FREESURFER_HOME from the
+  # environment rather than taking it as an argument, so without this they
+  # silently fall back to downloading nilearn meshes -- which is a different
+  # code path than the one these tests (and their snapshots) describe.
+  # Note: `R CMD check` does not pass FREESURFER_HOME on to the test process.
+  Sys.setenv(FREESURFER_HOME = fs_home)
+
   invisible(fs_home)
 }

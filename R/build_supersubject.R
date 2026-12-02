@@ -66,26 +66,15 @@ build_supersubject <- function(subj_dir,
   # Check that the locations in phenotype exist ----------------
   folders_found <- folder_list[dir.exists(folder_list)]
 
-  if (length(folders_found) < length(folder_list)) {
-
-    folders_not_found <- setdiff(folder_list, folders_found)
-
-    writeLines(c(paste("Attention:", length(folders_not_found),
-                       "observations specified in phenotype were not found:"),
-                 gsub(" ", "^", folders_not_found), "\n"), log_file)
-
-    # If many observations are missing, the folder id may be mispecified
-    if (length(folders_not_found) > error_cutoff) {
-      stop(length(folders_not_found),
-      " observations specified in phenotype were not found in `subj_dir`.",
-      "\nIs your `folder_id` correctly specified?")
-    }
-
-    # If not many observations are missing, notify user but keep at it
-    warning(" ! ", length(folders_not_found),
-    " observations specified in phenotype were not found in `subj_dir`.",
-    "\n   See issues.log file for datails.")
-  }
+  # If many observations are missing, the folder id may be mispecified
+  report_missing_inputs(
+    missing_items = setdiff(folder_list, folders_found),
+    log_file = log_file,
+    header = "observations specified in phenotype were not found:",
+    warn_message = "observations specified in phenotype were not found in `subj_dir`.",
+    error_hint = "\nIs your `folder_id` correctly specified?",
+    error_cutoff = error_cutoff,
+    mangle_spaces = TRUE)
 
   # FreeSurfer output "w-g.pct" needs special treatment:
   if(measure == "w_g.pct") measure_file <- "w-g.pct.mgh" else measure_file <- measure
@@ -105,26 +94,15 @@ build_supersubject <- function(subj_dir,
   # Check that the files exist ------------------------------
   files_found <- mgh_files[file.exists(mgh_files)]
 
-  if (length(files_found) < length(mgh_files)) {
-
-    files_not_found <- setdiff(mgh_files, files_found)
-
-    writeLines(c(paste("Attention:", length(files_not_found),
-                       "files were corrupt or missing:"),
-                 files_not_found, "\n"), log_file)
-
-    # If many files are missing, something may have gone wrong in the pre-processing
-    if (length(files_not_found) > error_cutoff) {
-      stop(length(files_not_found),
-      " specified brain surface files were not found in `subj_dir`.",
-      "\nAre you sure the FreeSurfer pre-processing ran successfully?")
-    } else {
-      # If not many files are missing, notify user but keep at it
-      warning(" ! ", length(files_not_found),
-              " brain surface files were corrupt or missing.",
-              "\n   See issues.log file for datails.")
-    }
-  }
+  # If many files are missing, something may have gone wrong in the pre-processing
+  report_missing_inputs(
+    missing_items = setdiff(mgh_files, files_found),
+    log_file = log_file,
+    header = "files were corrupt or missing:",
+    warn_message = "brain surface files were corrupt or missing.",
+    error_message = "specified brain surface files were not found in `subj_dir`.",
+    error_hint = "\nAre you sure the FreeSurfer pre-processing ran successfully?",
+    error_cutoff = error_cutoff)
 
   vw_message("{.val { length(files_found) }}/{.val2 { length(folder_ids) }} surf files found.",
         verbose = verbose, type='note')
@@ -310,32 +288,16 @@ subset_supersubject <- function(supsubj_dir,
                       quiet = TRUE)
 
   # ── 2. Validate row IDs ───────────────────────────────────────────────────
-  ids_not_found <- setdiff(folder_ids, ss_rownames)
-  n_ids_not_found <- length(ids_not_found)
-
-  if (n_ids_not_found > 0) {
-
-    log_file <- file.path(new_supsubj_dir,
-                          gsub('.fsaverage\\d*\\.supersubject.rds', '.issues.log',
-                               supsubj_file))
-
-    writeLines(c(paste("Attention:", n_ids_not_found,
-                       "observations specified in phenotype were not found:"),
-                 ids_not_found, "\n"), log_file)
-
-    # If many observations are missing, the folder id may be misspecified
-    if (n_ids_not_found > error_cutoff) {
-      stop(n_ids_not_found,
-           " observations specified in phenotype were not found in `subj_dir`.",
-           "\nIs your `folder_id` correctly specified?",
-           "\nSee issues.log file for details.")
-    }
-
-    # If not many observations are missing, notify user but keep at it
-    warning(" ! ", n_ids_not_found,
-            " observations specified in phenotype were not found in `subj_dir`.",
-            "\n   See issues.log file for details.")
-  }
+  # If many observations are missing, the folder id may be misspecified
+  report_missing_inputs(
+    missing_items = setdiff(folder_ids, ss_rownames),
+    log_file = file.path(new_supsubj_dir,
+                         gsub('.fsaverage\\d*\\.supersubject.rds', '.issues.log',
+                              supsubj_file)),
+    header = "observations specified in phenotype were not found:",
+    warn_message = "observations specified in phenotype were not found in `subj_dir`.",
+    error_hint = "\nIs your `folder_id` correctly specified?",
+    error_cutoff = error_cutoff)
 
   # ── 3. Define output FBM ──────────────────────────────────────────────────
   ss <- bigstatsr::big_attach(file.path(supsubj_dir, supsubj_file))
@@ -417,3 +379,61 @@ subset_supersubject <- function(supsubj_dir,
   new_ss
 
   }
+
+
+#' @title Log missing input files or observations, then warn or stop
+#'
+#' @description
+#' Shared error handling of [build_supersubject()] and
+#' [subset_supersubject()]: writes the missing items to the `issues.log` file
+#' and then either stops (when more than `error_cutoff` items are missing,
+#' which usually means something is misspecified) or warns and carries on.
+#'
+#' @param missing_items Character vector of missing paths / IDs. Nothing happens
+#'   if it is empty.
+#' @param log_file Path of the log file to write.
+#' @param header Text completing the "Attention: N ..." line of the log file.
+#' @param warn_message Text completing the "N ..." warning shown to the user.
+#' @param error_message Text completing the "N ..." error, when it differs from
+#'   `warn_message` (defaults to `warn_message`).
+#' @param error_hint Extra line appended to the error, hinting at the likely
+#'   cause.
+#' @param error_cutoff Number of missing items tolerated before stopping.
+#' @param mangle_spaces Logical, whether to replace spaces with `"^"` in the
+#'   logged items (to keep paths copy-pasteable).
+#'
+#' @returns Invisibly, the number of missing items.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+report_missing_inputs <- function(missing_items,
+                                  log_file,
+                                  header,
+                                  warn_message,
+                                  error_message = warn_message,
+                                  error_hint = "",
+                                  error_cutoff = 20,
+                                  mangle_spaces = FALSE) {
+
+  n_missing <- length(missing_items)
+
+  if (n_missing == 0L) return(invisible(0L))
+
+  if (mangle_spaces) missing_items <- gsub(" ", "^", missing_items)
+
+  writeLines(c(paste("Attention:", n_missing, header), missing_items, "\n"),
+             log_file)
+
+  if (n_missing > error_cutoff) {
+    stop(n_missing, " ", error_message, error_hint,
+         "\nSee issues.log file for details.", call. = FALSE)
+  }
+
+  # If not many items are missing, notify the user but keep at it
+  warning(" ! ", n_missing, " ", warn_message,
+          "\n   See issues.log file for details.", call. = FALSE)
+
+  invisible(n_missing)
+}

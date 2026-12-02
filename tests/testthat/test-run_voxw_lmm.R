@@ -14,6 +14,8 @@ ss_mat <- matrix(rnorm(4 * 3), nrow = 4, ncol = 3)
 
 test_that("run_voxw_lmm runs on minimal data", {
 
+  skip_if_not_installed("bigreadr")
+
   ss_file <- tempfile(fileext = ".csv")
   write.csv(ss_mat, ss_file, row.names = FALSE)
 
@@ -57,6 +59,8 @@ test_that("run_voxw_lmm runs on minimal data", {
 
 test_that("run_voxw_lmm errors on invalid inputs", {
 
+  skip_if_not_installed("bigreadr")
+
   ss_file <- tempfile(fileext = ".csv")
   write.csv(matrix(rnorm(4 * 3), 4, 3), ss_file, row.names = FALSE)
 
@@ -77,7 +81,7 @@ test_that("run_voxw_lmm errors on invalid inputs", {
       n_cores  = 1,
       verbose  = FALSE
     ),
-    regexp = "age", fixed = FALSE
+    regexp = "\\bage\\b", fixed = FALSE
   )
 
   # Invalid chunk_size

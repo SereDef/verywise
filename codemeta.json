@@ -47,7 +47,7 @@
         }
     ],
     "dateCreated": "2024-07-16",
-    "dateModified": "2026-02-05",
+    "dateModified": "2026-12-02",
     "datePublished": "2025-02-05",
     "description": "A flexible, user-friendly interface to vertex and voxel-wise statistical analysis, specifically designed for longitudinal (e.g. multi-session) and/or multi-site neuro-imaging data.",
     "downloadUrl": "https://github.com/SereDef/verywise/archive/refs/heads/main.zip",
@@ -73,10 +73,10 @@
         "Python"
     ],
     "relatedLink": "https://seredef.github.io/verywise/index.html",
-    "releaseNotes": "Handle voxel data",
-    "runtimePlatform": "R (>= 4.0.0)",
+    "releaseNotes": "Vertex-wise single-level linear models (run_vw_lm)",
+    "runtimePlatform": "R (>= 4.1)",
     "softwareRequirements": "https://surfer.nmr.mgh.harvard.edu/",
-    "version": "1.2.6",
+    "version": "1.3.9",
     "codemeta:contIntegration": {
         "id": "https://github.com/SereDef/verywise/actions"
     },

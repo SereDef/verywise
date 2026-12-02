@@ -86,11 +86,65 @@ validate_pheno <- function(pheno, data_structure, roi_associations) {
   missing_cols  <- setdiff(required_vars, names(pheno))
   if (length(missing_cols) > 0L) vw_error("'pheno' is missing required column(s): {missing_cols}")
   
-  pheno[required_vars] <- lapply(pheno[required_vars], function(x) {
-    if (is.factor(x)) as.numeric(as.character(x)) else x
+  # The association variables are multiplied by their coefficients, so they
+  # need to be numeric. Note: `folder_id` is deliberately left alone -- it is a
+  # path fragment, not a predictor.
+  assoc_vars <- setdiff(required_vars, 'folder_id')
+
+  pheno[assoc_vars] <- lapply(assoc_vars, function(v) {
+    as_numeric_predictor(pheno[[v]], var = v)
   })
 
   pheno
+}
+
+
+#' @title Coerce a phenotype column into a numeric predictor
+#' @description
+#' Used by [validate_pheno()] to turn the variables named in `roi_associations`
+#' into something that can be multiplied by a coefficient:
+#' \itemize{
+#'   \item numeric and logical columns are used as they are,
+#'   \item factors (and character columns) whose *labels* are numbers
+#'     (e.g. `"1"`, `"2.5"`) take those values,
+#'   \item binary factors / character columns are dummy-coded `0`/`1`, with the
+#'     **first** level as the reference, so the simulated coefficient is the
+#'     difference between the two groups,
+#'   \item anything else (a categorical variable with more than two levels) is
+#'     an error, because a single coefficient cannot describe it.
+#' }
+#'
+#' @param x A column of the phenotype data.
+#' @param var The column name, used in error messages.
+#'
+#' @return A numeric vector of the same length as `x`.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+as_numeric_predictor <- function(x, var = "") {
+
+  if (is.numeric(x)) return(x)
+  if (is.logical(x)) return(as.numeric(x))
+  if (is.character(x)) x <- factor(x)
+
+  if (!is.factor(x)) {
+    vw_error("Cannot use {.val {var}} (of class {.cls {class(x)}}) to simulate
+             an association: it must be numeric, logical, character or a factor.")
+  }
+
+  # Factors whose labels are numbers, e.g. factor(c("0", "1"))
+  num_levels <- suppressWarnings(as.numeric(levels(x)))
+  if (!anyNA(num_levels)) return(num_levels[as.integer(x)])
+
+  # Binary categorical variable: dummy-code it (reference = first level)
+  if (nlevels(x) == 2L) return(as.numeric(x) - 1)
+
+  vw_error(c(
+    "x" = "Cannot use {.val {var}} to simulate an association: it is categorical
+           with {.val {nlevels(x)}} levels, so a single coefficient is ambiguous.",
+    ">" = "Add a numeric (dummy) column to {.arg pheno} and name that in
+           {.arg roi_associations} instead."))
 }
 
 #' @title Validate ROI association specifications
@@ -325,9 +379,14 @@ simulate_long_pheno_data <- function(
 #' @param data_structure Named list; see [simulate_long_pheno_data()].
 #'   Ignored when `pheno` is supplied.
 #' @param roi_associations Named list of named numeric vectors. Names of the list
-#'   are Desikan-Killiany ROI labels; names of each vector are column names in 
-#'   `pheno`; values are beta coefficients. 
+#'   are Desikan-Killiany ROI labels; names of each vector are column names in
+#'   `pheno`; values are beta coefficients.
 #'   Example: `list(temporalpole = c(age = 0.3, wisdom = 0.5))`.
+#'   Categorical predictors are supported if they are **binary**: they are
+#'   dummy-coded with their first level as the reference, so the coefficient is
+#'   the difference between the two groups (e.g. `c(sex = 0.5)` for a factor
+#'   with levels `c("Male", "Female")` simulates females having a 0.5 higher
+#'   value than males). See [as_numeric_predictor()].
 #' @param simulate_other_rois Logical; if `TRUE` all non-association ROIs are 
 #'   simulated under the null.
 #' @param hemi One of `"lh"` or `"rh"`.

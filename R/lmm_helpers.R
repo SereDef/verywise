@@ -219,14 +219,43 @@ precompile_model <- function(formula,
 #'
 refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 
+  # Refit linear mixed model using `lme4::refit`
+  fitted <- fit_quietly(refit(model_template_i, newresp = y))
+
+  if (!is.null(fitted$error)) return(list("error" = fitted$error))
+
+  extract_lmm_stats(fitted$fit, cov_eff = cov_eff,
+                    warning_msg = fitted$warning)
+}
+
+
+#' @title Fit a model, capturing errors, warnings and messages
+#'
+#' @description
+#' Thin wrapper used by [refit_lmm()] and [single_lmm()], which are called
+#' inside parallel loops (over vertices) where conditions must be *returned*
+#' rather than signalled.
+#'
+#' @param expr An expression that fits a model. It is evaluated lazily, inside
+#'   the error handler.
+#'
+#' @returns A `list` with elements `fit` (the fitted model, or `NULL` if it
+#'   failed), `error` (`NULL` or the error message) and `warning` (a possibly
+#'   zero-length character vector of warning / message strings).
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+fit_quietly <- function(expr) {
+
   error_msg <- NULL
   warning_msg <- character(0)
 
-  # Refit linear mixed model using `lme4::refit`
   fit <- withCallingHandlers(
     tryCatch(
-      refit(model_template_i, newresp = y),
-      error = function(e) { 
+      expr,
+      error = function(e) {
         error_msg <<- conditionMessage(e)
         NULL
       }),
@@ -240,43 +269,65 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
     }
   )
 
-  if (!is.null(error_msg)) {
-    result <- list("error" = error_msg)
-    return(result)
-  }
+  list(fit = fit, error = error_msg, warning = warning_msg)
+}
+
+
+#' @title Extract fixed effects and fit statistics from a fitted `lmerMod`
+#'
+#' @description
+#' Shared "output formatting" step of [refit_lmm()] and [single_lmm()]: it
+#' extracts the fixed-effect estimates and their standard errors, the
+#' (optional) covariance between two terms, the model residuals and the model
+#' performance metrics described in [refit_lmm()].
+#'
+#' @param fit A fitted [lme4::lmer()] model.
+#' @param cov_eff Optional vector of two fixed-effect term indices for which to
+#'   extract a covariance (used in simple slope analyses).
+#' @param warning_msg Character vector of warnings captured while fitting (see
+#'   [fit_quietly()]). Singular-fit boundary warnings are removed from it when
+#'   singularity is already flagged in `model_fit`.
+#'
+#' @returns The success-shaped `list` documented in [refit_lmm()].
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 
   coefs <- fixef(fit) # Fixed effects estimates
-  ses   <- sqrt(diag(as.matrix(vcov(fit)))) # Their standard errors
-  
-  
+  vcov_mat <- as.matrix(vcov(fit))
+  ses <- sqrt(diag(vcov_mat)) # Their standard errors
+
   fixed_stats <- data.frame(
     term = names(coefs),
     qhat = as.numeric(coefs),
     se   = as.numeric(ses),
     row.names = NULL,
     check.names = FALSE)
-  
+
   # Covariance ---------------------------------------------
-  
-  if (!is.null(cov_eff)) {
-    cov_int <- unname(as.matrix(vcov(fit))[cov_eff[1], cov_eff[2]])
+
+  cov_int <- if (!is.null(cov_eff)) {
+    unname(vcov_mat[cov_eff[1], cov_eff[2]])
   } else {
-    cov_int <- NULL
+    NULL
   }
 
   # Model performance ------------------------------------
-  
+
   is_singular <- as.numeric(isSingular(fit))
 
   # Add singularity to performance grid, but do not print the warning
   if (is_singular) {
-    warning_msg <- warning_msg[!grepl("boundary (singular) fit", warning_msg, 
+    warning_msg <- warning_msg[!grepl("boundary (singular) fit", warning_msg,
                                       fixed = TRUE)]
   }
-  
-  # Extract variance components to calculate 
+
+  # Extract variance components to calculate
   vc <- VarCorr(fit)
-  var_group <- sapply(vc, function(x) sum(diag(as.matrix(x)))) 
+  var_group <- sapply(vc, function(x) sum(diag(as.matrix(x))))
   var_rand <- sum(var_group)
   var_resid <- var_rand + attr(vc, "sc")^2 # var_resid
   var_fix <- var(predict(fit, re.form = NA)) # var(as.vector(X %*% beta))
@@ -284,11 +335,11 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
   icc <- safe_calc(var_group / var_resid) # safe_calc(var_rand / var_resid)
   r2_margin <- safe_calc(var_fix  / (var_fix + var_resid))
   r2_condit <- safe_calc((var_fix + var_rand) / (var_fix + var_resid))
-  
-  list("stats" = fixed_stats, 
+
+  list("stats" = fixed_stats,
        # Extract model residuals for smoothness estimation
-       "resid" = residuals(fit), 
-       # Add model performance metrics 
+       "resid" = residuals(fit),
+       # Add model performance metrics
        "model_fit" = c(is_singular = is_singular,
                        aic = AIC(fit),
                        r2_condit = r2_condit,
@@ -296,7 +347,6 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
                        setNames(icc, paste0("icc_", names(icc)))),
        "cov" = cov_int,
        "warning" = warning_msg)
-
 }
 
 #' @title Estimate a single outcome linear mixed model and extract statistics
@@ -326,25 +376,15 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 #'   is a string, the function look for a column with that name in the phenotype
 #'   data. Note that these are not normalized or standardized in any way.
 #'   Default: \code{NULL} (no weights).
+#' @param cov_eff A vector or fixed effect term indices for which to extract a
+#'   covariance (used in simple slope analyses).
 #'
-#' @returns A named `list` with one of two shapes:
-#' **On error:**
-#' \describe{
-#'   \item{`error`}{`character(1)`. The error message produced by [lme4::refit()].}
-#' }
-#' **On success:**
-#' \describe{
-#'   \item{`stats`}{A `data.frame` with columns `term` (character), `qhat` (numeric, 
-#'     fixed-effect estimate), and `se` (numeric, standard error), one row per 
-#'     fixed-effect term.}
-#'   \item{`resid`}{Named numeric vector of model residuals from [stats::residuals()], 
-#'     used downstream for smoothness estimation.}
-#'   \item{`model_fit`}{Unnamed numeric vector of length 5 containing, in order: 
-#'    `is_singular` (0/1), `AIC`, `ICC`, `R2_marginal`, `R2_conditional`.}
-#'   \item{`warning`}{`character` vector of any warning or message strings captured 
-#'     during refitting. Zero-length if none occurred. Singular-fit boundary warnings
-#'     are suppressed from this vector when singularity is already flagged in `model_fit`.}
-#' }
+#' @returns The same named `list` as [refit_lmm()] (the two functions share
+#'   their output formatting step, see [extract_lmm_stats()]):
+#' **On error:** a single `error` element with the message produced by
+#'   [lme4::lmer()].
+#' **On success:** `stats` (a `data.frame` of `term`, `qhat` and `se`, one row
+#'   per fixed-effect term), `resid`, `model_fit`, `cov` and `warning`.
 #'
 #' @seealso [run_vw_lmm2()] for the main interface.
 #'
@@ -354,85 +394,25 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 #' @export
 #'
 single_lmm <- function(imp, y, y_name, model_formula = NULL,
-    REML, lmm_control, weights = NULL){
+    REML, lmm_control, weights = NULL, cov_eff = NULL){
 
   if (!is.null(weights) && !is.numeric(weights)) {
     weights <- imp[[weights]]
   }
 
-  error_msg <- NULL
-  warning_msg <- character(0)
-
   # Fit linear mixed model using `lme4::lmer`
-  fit <- withCallingHandlers(
-    tryCatch({
+  fitted <- fit_quietly({
+    # Add (vertex) outcome to (single) dataset
+    imp[y_name] <- y
 
-      # Add (vertex) outcome to (single) dataset
-      imp[y_name] <- y
+    lmer(formula = model_formula, data = imp,
+         weights = weights, REML = REML, control = lmm_control)
+  })
 
-      lmer(formula = model_formula, data = imp,
-           weights = weights, REML = REML, control = lmm_control)},
-      error = function(e) { 
-        error_msg <<- conditionMessage(e)
-        NULL
-      }),
-    warning = function(w) {
-      warning_msg <<- c(warning_msg, conditionMessage(w))
-      invokeRestart("muffleWarning")
-    },
-    message = function(m) {
-      warning_msg <<- c(warning_msg, conditionMessage(m))
-      invokeRestart("muffleMessage")
-    }
-  )
+  if (!is.null(fitted$error)) return(list("error" = fitted$error))
 
-  if (!is.null(error_msg)) {
-    result <- list("error" = error_msg)
-    return(result)
-  }
-
-  coefs <- fixef(fit) # Fixed effects estimates
-  ses <- sqrt(diag(as.matrix(vcov(fit)))) # Their standard errors
-  
-  fixed_stats <- data.frame(
-    term = names(coefs),
-    qhat = as.numeric(coefs),
-    se   = as.numeric(ses),
-    row.names = NULL,
-    check.names = FALSE)
-
-  # Model performance ------------------------------------
-  
-  is_singular <- as.numeric(isSingular(fit))
-
-  # Add singularity to performance grid, but do not print the warning
-  if (is_singular) {
-    warning_msg <- warning_msg[!grepl("boundary (singular) fit", warning_msg, 
-                                      fixed = TRUE)]
-  }
-
-  # Extract variance components to calculate 
-  vc <- VarCorr(fit)
-  var_group <- sapply(vc, function(x) sum(diag(as.matrix(x)))) 
-  var_rand <- sum(var_group)
-  var_resid <- var_rand + attr(vc, "sc")^2 # var_resid
-  var_fix <- var(predict(fit, re.form = NA)) # var(as.vector(X %*% beta))
-
-  icc <- safe_calc(var_group / var_resid) # safe_calc(var_rand / var_resid)
-  r2_margin <- safe_calc(var_fix  / (var_fix + var_resid))
-  r2_condit <- safe_calc((var_fix + var_rand) / (var_fix + var_resid))
-  
-  list("stats" = fixed_stats, 
-       # Extract model residuals for smoothness estimation
-       "resid" = residuals(fit), 
-       # Add model performance metrics 
-       "model_fit" = c(is_singular = is_singular,
-                       aic = AIC(fit),
-                       r2_condit = r2_condit,
-                       r2_margin = r2_margin,
-                       setNames(icc, paste0("icc_", names(icc)))),
-       "warning" = warning_msg)
-
+  extract_lmm_stats(fitted$fit, cov_eff = cov_eff,
+                    warning_msg = fitted$warning)
 }
 
 

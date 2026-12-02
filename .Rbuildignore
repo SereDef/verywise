@@ -15,4 +15,4 @@
 ^codemeta\.json$
 ^\.vscode$
 ^inst/python/\.venv$
-
+^dev$

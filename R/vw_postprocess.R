@@ -14,6 +14,10 @@
 #' @param fixed_terms Vector of fixed term names to be included in output filenames
 #'   (as "stack1", "stack2"...).
 #' @param random_terms Vector of random term names used to label ICC statistics.
+#' @param mfit_names Optional character vector naming the rows of the `"mfit"`
+#'   matrix (one `.mgh` file per row). If `NULL` (default), the linear mixed
+#'   model layout is assumed:
+#'   `c("singular", "aic", "r2c", "r2m", "icc1", ... )`.
 #' @param stat_names Character vector of statistic names to process.
 #'   Default: `c("coef", "se","p", "-log10p","resid")`.
 #'   The special names: `"-log10p"` and `"fdr"` trigger the on-the-fly p-value 
@@ -41,6 +45,7 @@ convert_to_mgh <- function(vw_results,
                            result_path,
                            fixed_terms = NULL,
                            random_terms = NULL,
+                           mfit_names = NULL,
                            stat_names = c("coef", "se", "p", "-log10p", "resid"),
                            save_resid = FALSE,
                            verbose = TRUE){
@@ -59,9 +64,10 @@ convert_to_mgh <- function(vw_results,
       rm_backing <- !save_resid
       
     } else if (stat_name == 'mfit') {
-      stat_mgh_paths <- paste(result_path, 
-        c('singular', 'aic', 'r2c', 'r2m', paste0('icc', seq_along(random_terms))), "mgh", sep = ".")
-      
+      mfit_labels <- mfit_names %||% c('singular', 'aic', 'r2c', 'r2m',
+        paste0('icc', seq_along(random_terms)))
+      stat_mgh_paths <- paste(result_path, mfit_labels, "mgh", sep = ".")
+
     } else if (stat_name == "cov" | is.null(fixed_terms)) {
       stat_mgh_paths <- paste(result_path, stat_name, "mgh", sep = ".")
 

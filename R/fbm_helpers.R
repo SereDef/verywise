@@ -25,6 +25,46 @@ fbm_col_has_0 <- function(X, n_cores = 1,
                           col.ind = bigstatsr::cols_along(X),
                           row.mask = NULL, col.mask = NULL,
                           verbose = FALSE) {
+
+  fbm_flag_cols(X,
+    flag_fun = function(q) any(q == 0e-5, na.rm = TRUE),
+    reason = c("that contained 0 values.",
+               "These may be located at the edge of the cortical map and are potentially  problematic."),
+    n_cores = n_cores, row.ind = row.ind, col.ind = col.ind,
+    row.mask = row.mask, col.mask = col.mask, verbose = verbose)
+}
+
+
+#' @title Flag FBM columns that satisfy a condition
+#'
+#' @description
+#' Shared engine of [fbm_col_has_0()] and [fbm_col_has_na()]: applies
+#' `flag_fun` to each (optionally sub-selected) column of a file-backed matrix,
+#' in memory-safe blocks, and reports how many columns were flagged.
+#'
+#' @param X The file-backed matrix (FBM) object.
+#' @param flag_fun A function taking one column (numeric vector) and returning a
+#'   single logical: `TRUE` means "flag this column".
+#' @param reason Character vector describing why columns are flagged, used to
+#'   build the message. The first element completes the sentence
+#'   "Ignoring N vertices (x%) ..."; further elements are printed underneath.
+#' @param n_cores Number of cores for parallelization (default = 1).
+#' @param row.ind,col.ind Indicators for rows / columns.
+#' @param row.mask,col.mask Optional sub-selection of rows / columns.
+#' @param verbose Logical (default = `FALSE`).
+#'
+#' @return A (large) logical vector, `TRUE` where the column was flagged.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+fbm_flag_cols <- function(X, flag_fun, reason,
+                          n_cores = 1,
+                          row.ind = bigstatsr::rows_along(X),
+                          col.ind = bigstatsr::cols_along(X),
+                          row.mask = NULL, col.mask = NULL,
+                          verbose = FALSE) {
   # Any sub-selection?
   if (is.numeric(row.mask)) row.mask <- as.logical(row.mask)
   if (is.numeric(col.mask)) col.mask <- as.logical(col.mask)
@@ -34,22 +74,26 @@ fbm_col_has_0 <- function(X, n_cores = 1,
   problem_verts <- bigstatsr::big_apply(X,
                                         a.FUN = function(X, ind, row.ind) {
                                           apply(X[row.ind, ind, drop = FALSE], 2,
-                                            function(q) any(q == 0e-5, na.rm = TRUE))
+                                                flag_fun)
                                         },
                                         a.combine = "c",
                                         ncores = n_cores,
                                         ind = col.ind,
                                         row.ind = row.ind)
-  
+
   problem_count <- sum(problem_verts, na.rm = TRUE)
+
   if (problem_count > 0) {
-    pretty_problem_count <- format(sum(problem_verts), big.mark = ",", scientific = FALSE)
+    pretty_problem_count <- format(problem_count, big.mark = ",", scientific = FALSE)
     problem_percent <- round(problem_count / X$ncol * 100)
-    vw_message(
-      c("!" = "Ignoring {.warn {pretty_problem_count}} vertices ({problem_percent}%) that contained 0 values.",
-        " " = "These may be located at the edge of the cortical map and are potentially  problematic."), 
-        verbose = verbose)
+    msg <- c("!" = paste("Ignoring {.warn {pretty_problem_count}} vertices",
+                         "({problem_percent}%)", reason[1]))
+    if (length(reason) > 1) {
+      msg <- c(msg, stats::setNames(reason[-1], rep(" ", length(reason) - 1)))
+    }
+    vw_message(msg, verbose = verbose)
   }
+
   return(problem_verts)
 }
 
@@ -81,31 +125,13 @@ fbm_col_has_na <- function(X, n_cores = 1,
                           col.ind = bigstatsr::cols_along(X),
                           row.mask = NULL, col.mask = NULL,
                           verbose = FALSE) {
-  # Any sub-selection?
-  if (is.numeric(row.mask)) row.mask <- as.logical(row.mask)
-  if (is.numeric(col.mask)) col.mask <- as.logical(col.mask)
-  if (!is.null(row.mask)) row.ind <- row.ind[row.mask]
-  if (!is.null(col.mask)) col.ind <- col.ind[col.mask]
 
-  problem_verts <- bigstatsr::big_apply(X,
-                                        a.FUN = function(X, ind, row.ind) {
-                                          apply(X[row.ind, ind, drop = FALSE], 2,
-                                            function(q) sum(!is.na(q)) < 2)},
-                                        a.combine = "c",
-                                        ncores = n_cores,
-                                        ind = col.ind,
-                                        row.ind = row.ind)
-  
-  problem_count <- sum(problem_verts, na.rm = TRUE)
-  if (problem_count > 0) {
-    pretty_problem_count <- format(sum(problem_verts), big.mark = ",", scientific = FALSE)
-    problem_percent <- round(problem_count / X$ncol * 100)
-    vw_message(
-      c("!" = "Ignoring {.warn {pretty_problem_count}} vertices ({problem_percent}%) with <2 study estimates.",
-        " " = "For these, no meaningful meta-analytical estimate can be computed."), 
-        verbose = verbose)
-  }
-  return(problem_verts)
+  fbm_flag_cols(X,
+    flag_fun = function(q) sum(!is.na(q)) < 2,
+    reason = c("with <2 study estimates.",
+               "For these, no meaningful meta-analytical estimate can be computed."),
+    n_cores = n_cores, row.ind = row.ind, col.ind = col.ind,
+    row.mask = row.mask, col.mask = col.mask, verbose = verbose)
 }
 
 #' @title Generate a set of backing file (bk) names

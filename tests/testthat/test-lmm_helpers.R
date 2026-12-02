@@ -26,7 +26,8 @@ test_that("single_lmm returns correct structure", {
   )
 
   expect_type(result, "list")
-  expect_named(result, c('stats', 'resid', 'model_fit', 'warning'))
+  # Same output shape as refit_lmm(): the two share extract_lmm_stats()
+  expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
 
   expect_s3_class(result$stats, "data.frame")
   expect_true(all(c("term", "qhat", "se") %in% names(result$stats)))
@@ -37,6 +38,28 @@ test_that("single_lmm returns correct structure", {
   expect_length(result$resid, n_obs)
 
   expect_true(all(!is.na(result$stats$qhat)))
+
+  # `cov` is only filled in when cov_eff is requested
+  expect_null(result$cov)
+})
+
+test_that("single_lmm extracts the covariance between two terms", {
+
+  result <- single_lmm(
+    imp          = pheno,
+    y            = test_y,
+    y_name       = "vw_area",
+    model_formula = test_formula,
+    REML         = TRUE,
+    lmm_control  = test_control,
+    cov_eff      = c(2, 3)
+  )
+
+  fit <- lme4::lmer(test_formula,
+                    data = transform(pheno, vw_area = test_y),
+                    control = test_control)
+
+  expect_equal(result$cov, unname(as.matrix(stats::vcov(fit))[2, 3]))
 })
 
 test_that("single_lmm model_fit has finite AIC and valid R2/ICC range", {
@@ -129,7 +152,7 @@ test_that("single_lmm handles numeric weights without error", {
     weights       = weights_vec
   )
 
-  expect_named(result, c('stats', 'resid', 'model_fit', 'warning'))
+  expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
 })
 
 test_that("single_lmm handles column-name weights without error", {
@@ -146,7 +169,7 @@ test_that("single_lmm handles column-name weights without error", {
     weights       = "my_weight"
   )
 
-  expect_named(result, c('stats', 'resid', 'model_fit', 'warning'))
+  expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
 })
 
 

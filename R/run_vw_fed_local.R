@@ -194,19 +194,13 @@ run_vw_fed_local <- function(
   # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
   
-  check_numeric_param(seed, integer = TRUE, lower = 0)
-  check_numeric_param(chunk_size, integer = TRUE, lower = 1, upper = 5000) # for memory safety
   check_numeric_param(fwhm, lower = 1, upper = 30)
 
-  n_cores <- check_cores(n_cores)
+  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+    n_cores = n_cores, verbose = verbose)
 
-  # Avoid bigstatsr wanrining about lost precision (float vs. double)
-  old_opts <- options(bigstatsr.downcast.warning = FALSE)
+  old_opts <- vw_prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
-
-  # Esure reproducible seeds in parallel settings
-  RNGkind("L'Ecuyer-CMRG")
-  set.seed(seed)
 
   if (verbose) cli::cli_process_done()
 
@@ -231,61 +225,34 @@ run_vw_fed_local <- function(
   
   vw_message("Brain data processing", type='step', verbose = verbose)
   
-  if (is.character(save_ss)) {
-    ss_dir <- check_path(save_ss, create_if_not = TRUE)
-    save_ss <- TRUE
-  } else {
-    ss_dir <- file.path(outp_dir, 'ss')
-    if (!save_ss) on.exit(unlink(ss_dir, recursive = TRUE), add = TRUE)
-  }
+  ss_loc <- vw_resolve_ss_dir(save_ss, outp_dir)
+  if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
 
-  if (is.null(ss_file)) {
+  ss <- vw_get_supersubject(
+    subj_dir = subj_dir,
+    ss_file = ss_file,
+    folder_ids = folder_ids,
+    ss_dir = ss_loc$dir,
+    save_ss = ss_loc$save,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
+    tolerate_surf_not_found = tolerate_surf_not_found,
+    verbose = verbose)
 
-    ss <- build_supersubject(
-      subj_dir = subj_dir,
-      folder_ids = folder_ids,
-      supsubj_dir = ss_dir,
-      measure = measure,
-      hemi = hemi,
-      fs_template = fs_template,
-      n_cores = n_cores,
-      fwhmc = paste0("fwhm", fwhm),
-      save_rds = save_ss,
-      error_cutoff = tolerate_surf_not_found,
-      verbose = verbose)
+  # Select the vertices to analyze and split them into chunks ==================
+  verts <- vw_select_vertices(ss, hemi = hemi, fs_template = fs_template,
+    chunk_size = chunk_size, verbose = verbose)
 
-  } else {
-
-    ss <- subset_supersubject(
-      supsubj_dir = subj_dir,
-      supsubj_file = ss_file,
-      folder_ids = folder_ids,
-      new_supsubj_dir = ss_dir,
-      fs_template = fs_template,
-      n_cores = n_cores,
-      save_rds = save_ss,
-      error_cutoff = tolerate_surf_not_found,
-      verbose = verbose)
-  }
-
-  if (verbose) cli::cli_progress_step('Clean and chunk super-subject matrix', spinner=TRUE)
-
-  # Cortical mask
-  is_cortex <- mask_cortex(hemi = hemi, fs_template = fs_template)
-
-  # Additionally check that there are no vertices that contain any 0s
-  problem_verts <- fbm_col_has_0(ss, n_cores = 1L, , verbose = verbose)
-
-  good_verts <- which(!problem_verts & is_cortex); rm(problem_verts)
+  good_verts <- verts$good_verts
+  chunk_seq <- verts$chunk_seq
 
   # Ensure phenotype and ss row order matches ==================================
   pheno <- check_row_match(ss_file = ss$bk, pheno = pheno, folder_ids = folder_ids)
 
-  # Prepare chunk sequence =====================================================
-  chunk_seq <- make_chunk_sequence(good_verts, chunk_size = chunk_size)
 
-  if (verbose) cli::cli_progress_done()
-  
   # Unpack model ===============================================================
   vw_message("Local summary stats extraction", type='step', verbose = verbose)
 
@@ -321,7 +288,7 @@ run_vw_fed_local <- function(
   # Prepare FBM output =========================================================
   
   # Number of vertices
-  vw_n <- length(is_cortex); rm(is_cortex)
+  vw_n <- verts$n_verts
 
   result_path <- file.path(outp_dir, paste(site_name, hemi, measure, sep = "."))
 

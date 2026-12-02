@@ -133,6 +133,74 @@ test_that("validate_pheno passes a valid pheno through unchanged", {
   expect_identical(out, pheno)
 })
 
+test_that("validate_pheno dummy-codes binary categorical predictors", {
+
+  # Regression test: a categorical predictor used to be coerced with
+  # as.numeric(as.character(.)), turning "Male"/"Female" into NA (with only a
+  # coercion warning), which silently simulated an all-NaN ROI.
+  pheno <- data.frame(
+    folder_id = paste0("a/sub-", 1:4, "_ses-01"),
+    sex = factor(c("Male", "Female", "Male", "Female"),
+                 levels = c("Male", "Female")),
+    stringsAsFactors = FALSE)
+
+  out <- expect_silent(validate_pheno(pheno, ds_single, list(temporalpole = c(sex = 0.5))))
+
+  expect_type(out$sex, "double")
+  expect_equal(out$sex, c(0, 1, 0, 1))          # first level is the reference
+  expect_identical(out$folder_id, pheno$folder_id)  # not a predictor: untouched
+})
+
+test_that("validate_pheno handles the other predictor types", {
+
+  assoc <- list(temporalpole = c(x = 1))
+  v <- function(x) validate_pheno(
+    data.frame(folder_id = paste0("a/sub-", seq_along(x), "_ses-01"), x = x),
+    ds_single, assoc)$x
+
+  expect_equal(v(c(1.5, 2.5)), c(1.5, 2.5))                 # numeric
+  expect_equal(v(c(TRUE, FALSE)), c(1, 0))                   # logical
+  expect_equal(v(c("a", "b")), c(0, 1))                      # character, binary
+  expect_equal(v(factor(c("2", "7"))), c(2, 7))              # numeric labels
+
+  # more than two categories: a single coefficient is ambiguous
+  expect_error(v(factor(c("a", "b", "c"))), regexp = "ambiguous")
+})
+
+test_that("simulate_freesurfer_data simulates a real binary-predictor effect", {
+
+  skip_on_cran()
+
+  path <- withr::local_tempdir()
+
+  # The package default includes temporalpole = c(age = 1.3, sex = 0.5).
+  # `sex` used to raise "NAs introduced by coercion" here.
+  expect_no_warning(
+    simulate_longit_dataset(
+      path = path,
+      data_structure = list(c1 = list(sessions = "01", n_subjects = 50)),
+      hemi = "lh", measure = "thickness", fs_template = "fsaverage5",
+      vw_sd = 0.2, subj_sd = 0.01, site_sd = 0,
+      seed = 1, verbose = FALSE)
+  )
+
+  pheno <- utils::read.csv(file.path(path, "phenotype.csv"))
+  roi <- locate_roi("temporalpole", n_verts = 10242, hemi = "lh", verbose = FALSE)
+
+  Y <- vapply(pheno$folder_id, function(f) {
+    load.mgh(file.path(path, f, "surf", "lh.thickness.fwhm10.fsaverage5.mgh"))[roi]
+  }, numeric(sum(roi)))
+
+  # The ROI must contain usable data, not NaN
+  expect_true(all(is.finite(Y)))
+
+  # ... and the simulated effects must be recoverable
+  pheno$sex <- factor(pheno$sex, levels = c("Male", "Female"))
+  fit <- stats::lm(colMeans(Y) ~ age + sex, data = pheno)
+  expect_equal(unname(coef(fit)["age"]), 1.3, tolerance = 0.1)
+  expect_equal(unname(coef(fit)["sexFemale"]), 0.5, tolerance = 0.1)
+})
+
 # ===========================================================================
 # validate_roi_associations
 # ===========================================================================

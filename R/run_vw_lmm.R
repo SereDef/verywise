@@ -270,54 +270,28 @@ run_vw_lmm <- function(
   # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
 
-  check_numeric_param(seed, integer = TRUE, lower = 0)
-  check_numeric_param(chunk_size, integer = TRUE, lower = 1, upper = 5000) # for memory safety
+  mtc <- match.arg(mtc)
 
-  mtc <- match.arg(mtc) 
-
-  if (mtc == 'mcz') {
-    check_numeric_param(fwhm, lower = 1, upper = 30)
-    check_numeric_param(mcz_thr, set=c(13, 20, 23, 30, 33, 40))
-    check_numeric_param(cwp_thr, set=c(0.025, 0.05))
-    check_freesurfer_setup(FS_HOME, verbose = verbose)
-  }
-  
-  n_cores <- check_cores(n_cores)
+  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+    n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
 
   if (verbose) cli::cli_progress_done()
 
-  # Avoid bigstatsr warning about lost precision (float vs. double)
-  old_opts <- options(bigstatsr.downcast.warning = FALSE)
+  old_opts <- vw_prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
-  # Esure reproducible seeds in parallel settings
-  RNGkind("L'Ecuyer-CMRG")
-  set.seed(seed)
-
   start.time <- Sys.time()
-  
+
   # Read phenotype data (if not already loaded) ================================
 
-  if (verbose) cli::cli_progress_step('Load and transform phenotype', spinner=TRUE)
-
-  if (is.character(pheno)) pheno <- load_pheno_file(pheno)
-
-  # Transform to list of dataframes (imputed and single datasets alike)
-  data_list <- imp2list(pheno); rm(pheno)
-
-  # Check that the data_list is not empty, it contains data.frames of the same
-  # dims, and that "folder_id" and all variables specified in the formula are
-  # present in the data
-  check_data_list(data_list, folder_id, formula)
+  data_list <- vw_load_pheno(pheno, formula = formula, folder_id = folder_id,
+                             verbose = verbose)
+  rm(pheno)
 
   # Extract first dataset
   data1 <- data_list[[1]]
 
-  if (verbose) cli::cli_progress_done()
-
-  vw_message(" * Phenotype: {.val {length(data_list)}} dataset{?s} of dimensions
-             {.val2 { nrow(data1) }} x {.val2 { ncol(data1) }}.", verbose = verbose)
-  
   # Unpack model ===============================================================
   check_weights(weights, data1)
 
@@ -335,62 +309,37 @@ run_vw_lmm <- function(
   
   vw_message("Brain data processing", type='step', verbose = verbose)
   
-  if (is.character(save_ss)) {
-    ss_dir <- check_path(save_ss, create_if_not = TRUE)
-    save_ss <- TRUE
-  } else {
-    ss_dir <- file.path(outp_dir, 'ss')
-    if (!save_ss) on.exit(unlink(ss_dir, recursive = TRUE), add = TRUE)
-  }
+  ss_loc <- vw_resolve_ss_dir(save_ss, outp_dir)
+  if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
 
-  if (is.null(ss_file)) {
+  ss <- vw_get_supersubject(
+    subj_dir = subj_dir,
+    ss_file = ss_file,
+    folder_ids = folder_ids,
+    ss_dir = ss_loc$dir,
+    save_ss = ss_loc$save,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
+    tolerate_surf_not_found = tolerate_surf_not_found,
+    verbose = verbose)
 
-    ss <- build_supersubject(
-      subj_dir = subj_dir,
-      folder_ids = folder_ids,
-      supsubj_dir = ss_dir,
-      measure = measure,
-      hemi = hemi,
-      fs_template = fs_template,
-      n_cores = n_cores,
-      fwhmc = paste0("fwhm", fwhm),
-      save_rds = save_ss,
-      error_cutoff = tolerate_surf_not_found,
-      verbose = verbose)
+  # Select the vertices to analyze and split them into chunks ==================
+  verts <- vw_select_vertices(ss, hemi = hemi, fs_template = fs_template,
+    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
+    verbose = verbose)
 
-  } else {
-
-    ss <- subset_supersubject(
-      supsubj_dir = subj_dir,
-      supsubj_file = ss_file,
-      folder_ids = folder_ids,
-      new_supsubj_dir = ss_dir,
-      fs_template = fs_template,
-      n_cores = n_cores,
-      save_rds = save_ss,
-      error_cutoff = tolerate_surf_not_found,
-      verbose = verbose)
-  }
-
-  if (verbose) cli::cli_progress_step('Clean and chunk super-subject matrix', spinner=TRUE)
-
-  # Cortical mask
-  is_cortex <- mask_cortex(hemi = hemi, fs_template = fs_template)
-
-  # Additionally check that there are no vertices that contain any 0s
-  problem_verts <- fbm_col_has_0(ss, n_cores = 1L, verbose = verbose)
-
-  good_verts <- which(!problem_verts & is_cortex); rm(problem_verts)
+  good_verts <- verts$good_verts
+  chunk_seq <- verts$chunk_seq
+  # Number of vertices
+  vw_n <- verts$n_verts
 
   # Ensure phenotype and ss row order matches ==================================
-  data_list <- check_row_match(ss_file = ss$bk, pheno = data_list, 
+  data_list <- check_row_match(ss_file = ss$bk, pheno = data_list,
                                folder_ids = folder_ids)
 
-  # Prepare chunk sequence =====================================================
-  chunk_seq <- make_chunk_sequence(good_verts, chunk_size = chunk_size)
-
-  # Number of vertices
-  vw_n <- length(is_cortex); rm(is_cortex)
   # Number of terms (excluding random terms)
   fe_n <- length(fixed_terms)
   # Number of participants*timepoint (long format)
@@ -398,9 +347,7 @@ run_vw_lmm <- function(
   # Number of (imputed) datasets
   m <- length(data_list)
 
-  if (verbose) cli::cli_progress_done()
-
-  vw_message(c(">" = "Ready to run {.val {length(good_verts)}} models 
+  vw_message(c(">" = "Ready to run {.val {length(good_verts)}} models
                      (split in {.val2 {length(chunk_seq)}} chunks)."),
              verbose = verbose)
 
@@ -413,35 +360,37 @@ run_vw_lmm <- function(
     lmm_control = lmm_control, REML = REML, verbose = verbose)
   
   n_random_groups <- summary(model_template[[1]])$ngrps; storage.mode(n_random_groups) <- "integer"
-  n_obs_effective <- sapply(model_template, stats::nobs)  
-  
+  n_obs_effective <- sapply(model_template, stats::nobs)
+
+  weights_desc <- vw_describe_weights(weights, stats::weights(model_template[[1]]))
+
+  if (!is.null(weights)) {
+    vw_message(c("i" = "weighted model, weights: {.val2 {weights_desc}}"),
+      verbose = verbose)
+  }
+
   if (length(unique(n_obs_effective)) > 1) {
     vw_error('Missing pattern is inconsistent across imputations.')
   } else {
     n_obs_effective <- n_obs_effective[1]
   }
   
-  vw_message(c("i"= "model includes {.val2 {fe_n}} fixed parameters and {.val2 {n_random_groups}} groups"), 
+  vw_message(c("i"= "model includes {.val2 {fe_n}} fixed parameters and {.val2 {n_random_groups}} groups"),
     verbose = verbose)
+
+  # Loop through imputed datasets and refit the cached template at each vertex
+  fit_fun <- function(y) lapply(model_template, refit_lmm, y = y,
+                                cov_eff = cov_terms)
 
   # Prepare FBM output =========================================================
 
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
-  # Temporary output matrices # note: default single precision (32 bits)
-  # Coefficients, SE and P-values 
-  c_vw <- build_output_fbm(result_path, "coef", nrow = fe_n, ncol = vw_n, verbose = verbose) 
-  s_vw <- build_output_fbm(result_path, "se",   nrow = fe_n, ncol = vw_n) 
-  p_vw <- build_output_fbm(result_path, "p",    nrow = fe_n, ncol = vw_n)
-  # Residuals
-  r_vw <- build_output_fbm(result_path, "resid", nrow = n_obs_effective, ncol = vw_n)
   # Fit statistics: singular_fits, aic, r2_conditional, r2_marginal, icc by group
-  f_vw <- build_output_fbm(result_path, "mfit", nrow = (4L + length(n_random_groups)), ncol = vw_n)
-  # Covariance between two terms
-  if (!is.null(cov_terms)) {
-    cov_vw <-  build_output_fbm(result_path, "cov", nrow = 1, ncol = vw_n)
-  }
-  
+  out <- vw_build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
+    n_resid = n_obs_effective, n_fit_stats = (4L + length(n_random_groups)),
+    with_cov = !is.null(cov_terms), verbose = verbose)
+
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
   # Parallel analyses ==========================================================
@@ -454,71 +403,29 @@ run_vw_lmm <- function(
     cli::cli_progress_step("Fitting linear mixed models... this may take some time", spinner=TRUE)
     vw_message(c("i"="Check the {.file {basename(progress_file)}} file for updates."))
   }
-  with_parallel(n_cores = n_cores, 
+  with_parallel(n_cores = n_cores,
     seed = seed,
-    verbose = verbose, 
+    verbose = verbose,
     expr = {
-      foreach::foreach(chunk = chunk_seq, 
-        .packages = c("bigstatsr"), 
-        .export = c("refit_lmm", "vw_pool",
+      foreach::foreach(chunk = chunk_seq,
+        .packages = c("bigstatsr"),
+        .export = c("vw_fit_chunk", "refit_lmm", "vw_pool", "vw_pool_fast",
                     "init_progress_tracker", "update_progress_tracker")
     ) %dopar% { # Only parallel if n_cores > 1
 
-      # Progress updates
-      progress_tracker <- init_progress_tracker(chunk, chunk_seq, 
-        progress_file = progress_file, verbose=verbose)
-
-      for (v in chunk) {
-
-        update_progress_tracker(v, progress_tracker, 
-          progress_file = progress_file, verbose = verbose)
-
-        # NOTE: ss does not need to be copied to each worker with doParallel
-        vertex <- ss[, v]
-
-        # Loop through imputed datasets and run analyses
-        out_stats <- lapply(model_template, refit_lmm, y = vertex, 
-          cov_eff = cov_terms)
-
-        # Pool results
-        pooled_stats <- vw_pool(out_stats, m = m, n_terms = fe_n, 
-          pvalue_method="t-as-z", cov_eff = cov_terms)
-
-        # Log errors (if any)
-        if (is.character(pooled_stats)) {
-          cat(paste0(v, "\t", pooled_stats, "\n"), file = log_file, append = TRUE)
-          # & skip to the next value of v
-          next
-        }
-
-        # Log warnings (if any)
-        if (pooled_stats$warning != "") {
-          cat(paste0(v, "\t", pooled_stats$warning, "\n"), file = log_file, append = TRUE)
-        }
-
-        # Write results to their respective FBM
-        c_vw[, v] <- pooled_stats$coef
-        s_vw[, v] <- pooled_stats$se
-        p_vw[, v] <- pooled_stats$p # -1 * log10(pooled_stats$p) # convert later
-        f_vw[, v] <- pooled_stats$mfit
-        r_vw[, v] <- pooled_stats$resid
-        if (!is.null(cov_terms)) cov_vw[, v] <-  pooled_stats$cov
-      }
+      vw_fit_chunk(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
+        fit_fun = fit_fun,
+        fbms = out, m = m, n_terms = fe_n, cov_eff = cov_terms,
+        log_file = log_file, progress_file = progress_file, verbose = verbose)
     }
   })
 
   if (verbose) cli::cli_progress_done()
-  
-  # "coefficients", "standard_errors", "p_values", "fit_statistics", "residuals"
-  out <- list(coef = c_vw, se = s_vw, p = p_vw, mfit = f_vw, resid = r_vw)
-  if (!is.null(cov_terms)) out[['cov']] <- cov_vw
 
   # Post-processing ============================================================
   vw_message("Post-processing", type='step', verbose = verbose)
 
-  pval_trans <- switch(mtc, 
-    fdr = 'fdr',
-    mcz = '-log10p')
+  pval_trans <- vw_pval_transform(mtc)
 
   # Save model statistics into separate .mgh files
   convert_to_mgh(out, result_path,
@@ -533,60 +440,28 @@ run_vw_lmm <- function(
   
   if (mtc == 'mcz') {
     # Estimate full-width half maximum (using FreeSurfer)
-    fwhm <- estimate_fwhm(result_path = result_path,
-                          hemi = hemi,
-                          mask = good_verts,
-                          fs_template = fs_template)
+    fwhm <- vw_estimate_smoothness(result_path = result_path, hemi = hemi,
+      mask = good_verts, fs_template = fs_template, verbose = verbose)
 
-    # Clamp fwhm to [1, 30]
-    fwhm_clamped <- min(max(fwhm, 1), 30)
-
-    if (fwhm != fwhm_clamped) {
-      direction <- if (fwhm > 30) "high. Reduced to 30." else "low. Increased to 1."
-      vw_message("! estimated smoothness is {.val {fwhm}}, which is really {direction}",
-                verbose = verbose)
-      fwhm <- fwhm_clamped
-    } else {
-      vw_message("Estimated smoothness = {.val {fwhm}}", type = 'note', verbose = verbose)
-    }
-
-    # Apply cluster-wise correction (using FreeSurfer) ===========================
-    # vw_message("Clusterwise correction...", verbose = verbose)
-
-    if (verbose) cli::cli_progress_step("Clusterwise correction", spinner=TRUE)
-
-    for (stack_n in seq_along(fixed_terms)){
-      stack_path <- paste0(result_path, ".stack", stack_n)
-      fs_verbosity <- FALSE # if(stack_n == 1) verbose else FALSE
-
-      ocn <- compute_clusters(stack_path = stack_path,
-                      hemi = hemi,
-                      fwhm = fwhm,
-                      FS_HOME = FS_HOME,
-                      mcz_thr = mcz_thr,
-                      cwp_thr = cwp_thr,
-                      fs_template = fs_template,
-                      full_surfcluster_output = save_optional_cluster_info,
-                      mask = paste0(result_path, ".finalMask.mgh"),
-                      verbose = fs_verbosity)
-      
-      if (is.null(ocn)) break # did not compute clusters
-
-      # else 
-      if (is.null(ct_vw)) {
-        # create cluster storage (once)
-        ct_vw <- build_output_fbm(result_path, 'clust', nrow = fe_n, ncol = vw_n) 
-      }
-
-      ct_vw[stack_n, ] <- ocn
-    }
-    if (verbose) cli::cli_progress_done()
+    # Apply cluster-wise correction (using FreeSurfer) =========================
+    ct_vw <- vw_correct_clusters(result_path = result_path,
+      stack_paths = paste0(result_path, ".stack", seq_along(fixed_terms)),
+      hemi = hemi,
+      fwhm = fwhm,
+      FS_HOME = FS_HOME,
+      mcz_thr = mcz_thr,
+      cwp_thr = cwp_thr,
+      fs_template = fs_template,
+      n_verts = vw_n,
+      save_optional_cluster_info = save_optional_cluster_info,
+      mask = paste0(result_path, ".finalMask.mgh"),
+      verbose = verbose)
   }
 
   file.remove(paste(result_path, "residuals.mgh", sep = "."))
   if (save_residuals) {
-    r_vw$save()
-    vw_message("Residual matrix saved to {.file {r_vw$rds}}",
+    out$resid$save()
+    vw_message("Residual matrix saved to {.file {out$resid$rds}}",
                verbose = verbose, type = 'note')
   }
 
@@ -605,17 +480,8 @@ run_vw_lmm <- function(
       'mcz_threshold' = mcz_thr,
       'cwp_threshold' = cwp_thr)
         
-    files_to_remove <- c(
-      paste0(result_path, ".clust.bk"),
-      list.files(path = outp_dir,
-        pattern = paste0("^", basename(result_path), ".*\\.cluster\\.summary$|^",
-                              basename(result_path), ".*\\.-log10p\\.mgh$"), 
-        recursive = TRUE, full.names = TRUE)
-    )
-    if (!save_optional_cluster_info) {
-    files_to_remove <- c(files_to_remove, paste0(result_path, c('.finalMask.mgh','.inputMask.mgh'))) 
-      # paste0(result_path, c('.fwhm.dat', '.finalMask.mgh'))) 
-    }
+    files_to_remove <- vw_cluster_files_to_remove(result_path, outp_dir,
+      clust_name = 'clust', masks = !save_optional_cluster_info)
 
     on.exit(file.remove(files_to_remove), add = TRUE)
     
@@ -634,6 +500,7 @@ run_vw_lmm <- function(
       'n_observations'=n_obs,
       'n_observations_effective'=n_obs_effective,
       'n_groups'=as.list(n_random_groups),
+      'weights'=weights_desc,
       'n_vertices'=as.integer(count_vertices(fs_template)),
       'n_vertices_effective'=length(good_verts),
       'model_fit' = model_fit_summary,

@@ -37,7 +37,12 @@ Ignored when \code{pheno} is supplied.}
 \item{roi_associations}{Named list of named numeric vectors. Names of the list
 are Desikan-Killiany ROI labels; names of each vector are column names in
 \code{pheno}; values are beta coefficients.
-Example: \code{list(temporalpole = c(age = 0.3, wisdom = 0.5))}.}
+Example: \code{list(temporalpole = c(age = 0.3, wisdom = 0.5))}.
+Categorical predictors are supported if they are \strong{binary}: they are
+dummy-coded with their first level as the reference, so the coefficient is
+the difference between the two groups (e.g. \code{c(sex = 0.5)} for a factor
+with levels \code{c("Male", "Female")} simulates females having a 0.5 higher
+value than males). See \code{\link[=as_numeric_predictor]{as_numeric_predictor()}}.}
 
 \item{simulate_other_rois}{Logical; if \code{TRUE} all non-association ROIs are
 simulated under the null.}

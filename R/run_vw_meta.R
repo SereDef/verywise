@@ -167,17 +167,14 @@ run_vw_meta <- function(term,
     
   }, FUN.VALUE = character(1), USE.NAMES = FALSE)
 
-  n_cores <- check_cores(n_cores)
+  mtc <- match.arg(mtc)
 
-  check_numeric_param(seed, integer = TRUE, lower = 0)
-  check_numeric_param(chunk_size, integer = TRUE, lower = 1, upper = 5000) # for memory safety
-
-  mtc <- match.arg(mtc) 
+  # Note: `fwhm` is not validated here, it is read from the input studies below
+  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+    n_cores = n_cores, mtc = mtc, fwhm = NULL, mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
 
   if (mtc == 'mcz') {
-    check_numeric_param(mcz_thr, set=c(13, 20, 23, 30, 33, 40))
-    check_numeric_param(cwp_thr, set=c(0.025, 0.05))
-    check_freesurfer_setup(FS_HOME, verbose = verbose)
 
     fwhms <- vapply(res_dirs, function(s) {
       as.numeric(readLines(file.path(s, paste(hemi, measure, 'fwhm.dat', sep='.'))))
@@ -195,14 +192,9 @@ run_vw_meta <- function(term,
   n_verts <- length(is_cortex)
 
   if (verbose) cli::cli_progress_done()
-  
-  # Avoid bigstatsr warning about lost precision (float vs. double)
-  old_opts <- options(bigstatsr.downcast.warning = FALSE)
-  on.exit(options(old_opts), add = TRUE)
 
-  # Esure reproducible seeds in parallel settings
-  RNGkind("L'Ecuyer-CMRG")
-  set.seed(seed)
+  old_opts <- vw_prepare_session(seed)
+  on.exit(options(old_opts), add = TRUE)
 
   if (verbose) cli::cli_progress_step('Load study estimates', spinner=TRUE)
   
@@ -304,9 +296,7 @@ run_vw_meta <- function(term,
   vw_message("Post-processing", type='step', verbose = verbose)
 
   # Save model statistics into separate .mgh files
-  pval_trans <- switch(mtc, 
-    fdr = 'fdr',
-    mcz = '-log10p')
+  pval_trans <- vw_pval_transform(mtc)
   
   convert_to_mgh(out, result_path,
                  fixed_terms = term[1],
@@ -318,45 +308,36 @@ run_vw_meta <- function(term,
   ct_vw <- NULL 
 
   if (mtc == 'mcz') {
-    if (verbose) cli::cli_progress_step("Clusterwise correction", spinner=TRUE)
-    
-    ocn <- compute_clusters(stack_path = result_path,
+
+    ct_vw <- vw_correct_clusters(result_path = result_path,
+                      stack_paths = result_path,
                       hemi = hemi,
                       fwhm = fwhm,
                       FS_HOME = FS_HOME,
                       mcz_thr = mcz_thr,
                       cwp_thr = cwp_thr,
                       fs_template = fs_template,
-                      full_surfcluster_output = save_optional_cluster_info,
+                      n_verts = n_verts,
+                      save_optional_cluster_info = save_optional_cluster_info,
                       mask = NULL,
-                      verbose = TRUE)
-      
-    if (!is.null(ocn)) {
-      ct_vw <- build_output_fbm(result_path, 'meta.clust', nrow = 1, ncol = n_verts) 
-      
-      ct_vw[1,] <- ocn
-    }
+                      clust_name = 'meta.clust',
+                      fs_verbose = TRUE,
+                      verbose = verbose)
 
     out[['clust']] <- ct_vw
 
-    model_res_summary <- vw_summarize_model_clusters(coef = out$coef, clust = out$clust, 
+    model_res_summary <- vw_summarize_model_clusters(coef = out$coef, clust = out$clust,
       term_names = term[1],  result_path = result_path, verbose = verbose)
 
-    if (verbose) cli::cli_progress_done()
-    
     cluster_correction_info <- list(
       'input_fwhms' = fwhms,
       'fwhm' = fwhm,
       'mcz_threshold' = mcz_thr,
       'cwp_threshold' = cwp_thr)
-    
-    files_to_remove <- c(
-      # paste0(result_path, ".meta.clust.bk"),
-      list.files(path = outp_dir,
-        pattern = paste0("^", basename(result_path), ".*\\.cluster\\.summary$|^",
-                              basename(result_path), ".*\\.-log10p\\.mgh$"), 
-        recursive = TRUE, full.names = TRUE)
-    )
+
+    # Note: the `.meta.clust.bk` backing file is kept here
+    files_to_remove <- vw_cluster_files_to_remove(result_path, outp_dir,
+      clust_name = NULL, masks = FALSE)
 
     on.exit(file.remove(files_to_remove), add = TRUE)
     

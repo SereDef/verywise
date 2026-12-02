@@ -1,3 +1,12 @@
+# verywise 1.3.9
+
+* **We've got linear models!** The new `run_vw_lm()` fits a vertex-wise *single-level* linear model. See `vignette("08-run-vw-lm")`.
+* `run_vw_lm()` takes a `pvalue_method` argument: p-values use the *exact* residual degrees of freedom by default (`"t"`), with the Barnard-Rubin adjustment when pooling imputed datasets, or the `"t-as-z"` normal approximation used elsewhere in `verywise`.
+* The `<hemi>.<measure>.model.summary.yml` output now records the observation `weights` used in the fit (their source, and their effective sum and range). Added to `run_vw_lm()`, `run_vw_lmm()`, `run_vw_lmm2()` and `run_voxw_lmm()`.
+* `single_lmm()` gained a `cov_eff` argument, so its output now has the same shape as `refit_lmm()`.
+* `verbose = FALSE` now also silences the model estimates summary.
+* Fixed `plot_vw_surf()` and friends erroring out when no local FreeSurfer installation is available: the nilearn ROI atlas fallback is only used at the resolution it exists at (`fsaverage5`), and is no longer loaded when no ROI outline was requested.
+
 # verywise 1.3.8
 
 * Users can now specify `save_cov` argument to save the vertex-wise covariance between two beta estimates. This is useful for plotting and probing interactions.

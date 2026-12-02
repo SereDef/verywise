@@ -130,18 +130,11 @@ run_vw_fed_aggr <- function(
    # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
   
-  check_numeric_param(seed, integer = TRUE, lower = 0)
-  check_numeric_param(chunk_size, integer = TRUE, lower = 1, upper = 5000) # for memory safety
-  
-  n_cores <- check_cores(n_cores)
+  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+    n_cores = n_cores, verbose = verbose)
 
-  # Avoid bigstatsr wanrining about lost precision (float vs. double)
-  old_opts <- options(bigstatsr.downcast.warning = FALSE)
+  old_opts <- vw_prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
-
-  # Esure reproducible seeds in parallel settings
-  RNGkind("L'Ecuyer-CMRG")
-  set.seed(seed)
 
   if (verbose) cli::cli_process_done()
 

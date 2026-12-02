@@ -40,9 +40,9 @@
   out
 }
 
-.print_median_range <- function(mat, idx=NULL, name='', 
-  digits = 4, pad = 15, note = '', verbose = verbose) {
-  
+.print_median_range <- function(mat, idx=NULL, name='',
+  digits = 4, pad = 15, note = '', verbose = TRUE) {
+
   vec <- if (is.null(idx)) mat else mat[idx, ]
   
   q <- .compute_median_range(vec=vec, digits=digits)
@@ -50,15 +50,15 @@
   n_space <- pad - cli::ansi_nchar(name, type = 'width')
   filler  <- strrep('\u00a0', max(n_space, 1))
 
-  vw_message("* {.strong {name}}:{filler}{.val {cli_round(q[['median']], digits)}} 
-  [{.val {cli_round(q[['min']], digits)}}, {.val {cli_round(q[['max']], digits)}}] 
-  {.time {note}}")
+  vw_message("* {.strong {name}}:{filler}{.val {cli_round(q[['median']], digits)}}
+  [{.val {cli_round(q[['min']], digits)}}, {.val {cli_round(q[['max']], digits)}}]
+  {.time {note}}", verbose = verbose)
 
   q
 }
 
 .print_cluster_stats <- function(ocn_mat, coef_mat, idx, name='', result_path='.', digits = 4, pad = 15, note = '',
-     verbose = verbose) {
+     verbose = TRUE) {
   
   clust_stats <- .compute_cluster_stats(ocn=ocn_mat, coef=coef_mat, idx=idx, result_path=result_path, digits=digits) 
 
@@ -111,38 +111,78 @@ vw_summarize_model_fit <- function(fitstats, random_terms, verbose = TRUE){
   )
 }
 
-vw_summarize_model_est <- function(coef, term_names, verbose = TRUE) {
+#' @title Print a summary of the (single-level) linear model fit
+#' @description
+#' Companion of `vw_summarize_model_fit()` for [run_vw_lm()], whose `mfit`
+#' matrix holds the statistics listed in `LM_FIT_STATS`.
+#' @param fitstats An [bigstatsr::FBM] (or matrix) with one row per fit
+#'   statistic, see `LM_FIT_STATS`.
+#' @param verbose Logical (default `TRUE`).
+#' @returns Invisibly, a named list with the median and range of each statistic.
+#' @keywords internal
+vw_summarize_lm_fit <- function(fitstats, verbose = TRUE){
+
+  if (!verbose) return(invisible(NULL))
+
+  vw_message('\nModel fit summary')
+
+  pad <- max(nchar(LM_FIT_LABELS)) + 1L
+
+  out <- lapply(seq_along(LM_FIT_STATS), function(i) {
+    note <- if (i == 1) '* median [range]' else ''
+    .print_median_range(fitstats, i, LM_FIT_LABELS[[i]], pad = pad,
+                        note = note, verbose = verbose)
+  })
+  names(out) <- LM_FIT_LABELS
+
+  invisible(out)
+}
+
+#' @title Print one summary line per model term
+#' @description
+#' Shared loop of `vw_summarize_model_est()` and `vw_summarize_model_clusters()`:
+#' it aligns the term names and marks the first line with `first_note`.
+#' @param term_names Character vector of model term names.
+#' @param first_note Annotation appended to the first line only.
+#' @param print_fun A function of `(idx, name, pad, note)` that prints (and
+#'   returns) the summary of one term.
+#' @param verbose Logical.
+#' @returns Invisibly, a named list with one element per term.
+#' @keywords internal
+.summarize_terms <- function(term_names, first_note, print_fun, verbose = TRUE) {
 
   term_name_length <- max(nchar(term_names)) + 1L
 
   out <- list()
 
   vw_message('\nModel estimates', verbose = verbose)
+
   for (n in seq_along(term_names)){
-    note <- if (n == 1) '* median [range]' else ''
+    note <- if (n == 1) first_note else ''
     term_name <- term_names[n]
-    out[[term_name]] <- .print_median_range(mat=coef, idx=n, name=term_name, pad=term_name_length, 
-      note = note, verbose = verbose)
+    out[[term_name]] <- print_fun(n, term_name, term_name_length, note)
   }
 
   invisible(out)
 }
 
+vw_summarize_model_est <- function(coef, term_names, verbose = TRUE) {
+
+  .summarize_terms(term_names, first_note = '* median [range]',
+    print_fun = function(idx, name, pad, note) {
+      .print_median_range(mat = coef, idx = idx, name = name, pad = pad,
+                          note = note, verbose = verbose)
+    }, verbose = verbose)
+}
+
 vw_summarize_model_clusters <- function(coef, clust, term_names, result_path, verbose = TRUE) {
 
-  term_name_length <- max(nchar(term_names)) + 1L
-
-  out <- list()
-
-  vw_message('\nModel estimates', verbose = verbose)
-  for (n in seq_along(term_names)){
-    note <- if (n == 1) '* median coef [range]' else ''
-    term_name <- term_names[n]
-    out[[term_name]] <- .print_cluster_stats(ocn_mat=clust, coef_mat=coef, idx=n, name=term_name, result_path=result_path, 
-                                             pad=term_name_length, note = note, verbose = verbose)
-  }
-
-  invisible(out)
+  .summarize_terms(term_names, first_note = '* median coef [range]',
+    print_fun = function(idx, name, pad, note) {
+      .print_cluster_stats(ocn_mat = clust, coef_mat = coef, idx = idx,
+                           name = name, result_path = result_path, pad = pad,
+                           note = note, verbose = verbose)
+    }, verbose = verbose)
 }
 
 #' Summarise output directory: measures × hemispheres per subdirectory

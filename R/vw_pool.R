@@ -78,37 +78,30 @@ vw_pool <- function(out_stats, m, n_terms,
     return(paste0(prefix, ". Errors: ", error_msg))
   }
 
+  if (pvalue_method != "t-as-z") {
+    # TODO: https://www.r-bloggers.com/2014/02/three-ways-to-get-parameter-specific-p-values-from-lmer/
+    # Wald chi-square tests / Satterthwaite approximation
+    warning("The specified p-value method is currently not supported, a t-as-z approach was used.")
+  }
+
+  # Pool estimates and standard errors (Rubin's rules). `vw_pool_fast()` is the
+  # single implementation of this math in the package: here it is applied to a
+  # one-column "chunk" (i.e. one vertex).
+  pooled <- vw_pool_fast(
+    qhat = lapply(out_stats, function(o) matrix(o$stats$qhat, nrow = n_terms)),
+    se   = lapply(out_stats, function(o) matrix(o$stats$se,   nrow = n_terms)),
+    m = m,
+    df_com = Inf, # degrees of freedom are not defined for `lmer` models
+    pvalue_method = "t-as-z",
+    min_pvalue = min_pvalue)
+
   if (m == 1) {
     out_stats <- out_stats[[1]]
     # No pooling needed, just reformat output
-    s <- out_stats$stats
-    tval <- s$qhat / s$se
-    # TODO: https://www.r-bloggers.com/2014/02/three-ways-to-get-parameter-specific-p-values-from-lmer/
-    if (pvalue_method == "t-as-z") {
-      # t-as-z method
-      # normal approximation
-      s$pval <- 2 * (1 - pnorm(abs(tval)))
-      s$pval[s$pval < min_pvalue] <- min_pvalue
-      # t-distributed (but df are not defined)
-      # s$pval <- 2 * (1 - stats::pt(abs(tval), df = resid_df))
-
-    # } else if (pvalue_method == "wald-chi2") {
-    #   # Wald chi-square tests
-    #   # anova_tab <- Anova(fit, type = 3) # gives one pvalues per term
-    #   #
-    #   ## Wald chi-square per coefficient (1 df)
-    #   chisq <- tval^2
-    #   outp_stats$pval <- stats::pchisq(chisq, df = 1, lower.tail = FALSE)
-    } else {
-      warning("The specified p-value method is currently not supported, a t-as-z approach was used.")
-      s$pval <- 2 * (1 - pnorm(abs(tval)))
-      s$pval[s$pval < min_pvalue] <- min_pvalue
-    }
-
     return(
-      list(coef = s$qhat,
-           se = s$se, # t = s$tval,
-           p = s$pval,
+      list(coef = pooled$coef[, 1],
+           se = pooled$se[, 1], # t = pooled$t[, 1],
+           p = pooled$p[, 1],
            resid = as.vector(out_stats$resid),
            mfit = out_stats$model_fit,
            cov = out_stats$cov,
@@ -130,67 +123,27 @@ vw_pool <- function(out_stats, m, n_terms,
     warning_msg <- ""
   }
 
-  # Extract estimates and standard errors
-  model_output <- do.call(rbind, lapply(out_stats, `[[`, "stats"))
-
-  # Residual degrees of freedom (assumed equal across imputations)
-  # dfcom <- out_stats[[1]][["df"]]
-  # If sample is large enough, do not perform Barnard-Rubin adjustment
-  # dfcom <- ifelse(dfcom > 1e+05, Inf, dfcom)
-
-  # Pooled coefficient
-  qbar <- matrix(model_output$qhat, nrow = n_terms)
-  coef <- rowMeans(qbar)
-  # Within-imputation variance (mean squared SE)
-  ubar <- rowMeans(matrix(model_output$se^2, nrow = n_terms))
-  # Between-imputation variance
-  b <- apply(qbar, 1, var)
-  # Total variance
-  t <- ubar + (1 + 1 / m) * b
-
-  # Proportion of total variance due to missingness
-  # lambda = (1 + 1 / m) * b / t
-  # Model degrees of freedom
-  # dfcom = dfcom
-  # Barnard-Rubin adjusted degrees of freedom
-  # df = barnard.rubin(lambda, m, dfcom = Inf), #.dfcom)
-  # Df with Rubin's rules
-  # df <- (m - 1) * (1 + (ubar / ((1 + 1/m) * b)))^2
-  # Relative increase in variance due to non-response
-  # riv = (1 + 1 / m) * b / ubar
-  # Fraction of missing information
-  # fmi = (riv + 2 / (df + 3)) / (riv + 1)
-
-  # Pooled standard errors
-  se <- sqrt(t)
-
-  # Pooled test statistics
-  tval = coef / se
-
-  # Pooled p-values
-  pval <- 2 * (1 - pnorm(abs(tval))) # t-as-z approach
-  pval[pval < min_pvalue] <- min_pvalue
-
-  # pval = 2 * pt(-abs(tval), df = pooled_stats$df)
-
   # Pooled covariance
   if (!is.null(cov_eff)) {
+    # One column per imputation
+    qbar <- do.call(cbind, lapply(out_stats, function(o) o$stats$qhat))
+
     # 1. Within-imputation covariance (ubar_cov)
     cov_vals <- sapply(out_stats, `[[`, "cov")
     ubar_cov <- mean(cov_vals, na.rm = TRUE)
-    
+
     # 2. Between-imputation covariance (b_cov)
     b_cov <- stats::cov(qbar[cov_eff[1], ], qbar[cov_eff[2], ])
-    
+
     # 3. Total pooled covariance (t_cov)
     pooled_cov <- ubar_cov + (1 + 1 / m) * b_cov
   } else {
     pooled_cov <- NULL
   }
 
-  list(coef = coef,
-       se = se,
-       p = pval,
+  list(coef = pooled$coef[, 1],
+       se = pooled$se[, 1],
+       p = pooled$p[, 1],
        # Average residuals across imputed datasets
        resid = colMeans(do.call(rbind, lapply(out_stats, `[[`, 'resid')), na.rm=TRUE),
        # Average fit statistics across imputed datasets

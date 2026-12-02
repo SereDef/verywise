@@ -11,7 +11,8 @@ single_lmm(
   model_formula = NULL,
   REML,
   lmm_control,
-  weights = NULL
+  weights = NULL,
+  cov_eff = NULL
 )
 }
 \arguments{
@@ -40,26 +41,17 @@ You can use this argument to specify inverse-probability weights. If this
 is a string, the function look for a column with that name in the phenotype
 data. Note that these are not normalized or standardized in any way.
 Default: \code{NULL} (no weights).}
+
+\item{cov_eff}{A vector or fixed effect term indices for which to extract a
+covariance (used in simple slope analyses).}
 }
 \value{
-A named \code{list} with one of two shapes:
-\strong{On error:}
-\describe{
-\item{\code{error}}{\code{character(1)}. The error message produced by \code{\link[lme4:refit]{lme4::refit()}}.}
-}
-\strong{On success:}
-\describe{
-\item{\code{stats}}{A \code{data.frame} with columns \code{term} (character), \code{qhat} (numeric,
-fixed-effect estimate), and \code{se} (numeric, standard error), one row per
-fixed-effect term.}
-\item{\code{resid}}{Named numeric vector of model residuals from \code{\link[stats:residuals]{stats::residuals()}},
-used downstream for smoothness estimation.}
-\item{\code{model_fit}}{Unnamed numeric vector of length 5 containing, in order:
-\code{is_singular} (0/1), \code{AIC}, \code{ICC}, \code{R2_marginal}, \code{R2_conditional}.}
-\item{\code{warning}}{\code{character} vector of any warning or message strings captured
-during refitting. Zero-length if none occurred. Singular-fit boundary warnings
-are suppressed from this vector when singularity is already flagged in \code{model_fit}.}
-}
+The same named \code{list} as \code{\link[=refit_lmm]{refit_lmm()}} (the two functions share
+their output formatting step, see \code{\link[=extract_lmm_stats]{extract_lmm_stats()}}):
+\strong{On error:} a single \code{error} element with the message produced by
+\code{\link[lme4:lmer]{lme4::lmer()}}.
+\strong{On success:} \code{stats} (a \code{data.frame} of \code{term}, \code{qhat} and \code{se}, one row
+per fixed-effect term), \code{resid}, \code{model_fit}, \code{cov} and \code{warning}.
 }
 \description{
 Fits a linear mixed model to a single vertex outcome using \code{\link[lme4:lmer]{lme4::lmer()}} and

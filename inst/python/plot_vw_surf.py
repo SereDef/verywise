@@ -30,6 +30,7 @@ vw_dump_camera_preset(...)   -> standalone debug utility (unchanged)
 
 import os
 import math
+import warnings
 import numpy as np
 import matplotlib
 matplotlib.use("Agg", force=True)  # Force headless backend to prevent crashes
@@ -99,22 +100,22 @@ class VeryWiseMesh:
     roi : dict hemi -> (labels_array, names_list)
     """
 
+    # Hardcoded vertex counts to avoid loading meshes when using standard templates
+    _FS_TEMPLATE_COUNTS = {
+        "fsaverage":  163842,
+        "fsaverage6": 40962,
+        "fsaverage5": 10242,
+        "fsaverage4": 2562,
+        "fsaverage3": 642,
+    }
+
     def __init__(self, lh, rh, fs_template, surface, bg_map_type, fs_home=None):
         self.fs_template = fs_template
         self.surface = surface
         self.bg_map_type = bg_map_type
         self.fs_home = fs_home
 
-        # Hardcoded vertex counts to avoid loading meshes when using standard templates
-        _FS_TEMPLATE_COUNTS = {
-            "fsaverage":  163842,
-            "fsaverage6": 40962,
-            "fsaverage5": 10242,
-            "fsaverage4": 2562,
-            "fsaverage3": 642,
-        }
-
-        self.n_vertices = _FS_TEMPLATE_COUNTS.get(fs_template)
+        self.n_vertices = self._FS_TEMPLATE_COUNTS.get(fs_template)
         if self.n_vertices is None:
             raise ValueError(f"Unknown fs_template '{fs_template}'.")
 
@@ -227,13 +228,26 @@ class VeryWiseMesh:
                 }
                 self.roi[hemi_name] = (roi_map, roi_labels)
         else:
+            # nilearn fallback: the Destrieux surface atlas is only distributed at
+            # fsaverage5 resolution, so it cannot be combined with a mesh of any
+            # other template. Leave `self.roi` empty in that case: plots then
+            # render without region hover / ROI contours instead of failing.
+            if self.n_vertices != self._FS_TEMPLATE_COUNTS["fsaverage5"]:
+                return
+
             from nilearn.datasets import fetch_atlas_surf_destrieux
             destrieux = fetch_atlas_surf_destrieux()
+            names = [n.decode() if isinstance(n, bytes) else str(n)
+                     for n in destrieux["labels"]]
+            # Same {name: (level, color)} shape as the local FreeSurfer branch,
+            # so that roi_levels() and the hover lookup work either way
+            roi_labels = {
+                name: (i, self.roi_colors.get(name, "#000000"))
+                for i, name in enumerate(names)
+            }
             for hemi_name in self.hemi_present:
                 labels = np.asarray(destrieux[f"map_{hemi_name}"], dtype=int)
-                names = [n.decode() if isinstance(n, bytes) else str(n)
-                         for n in destrieux["labels"]]
-                self.roi[hemi_name] = (labels, names)
+                self.roi[hemi_name] = (labels, roi_labels)
 
     def _build_surface_images(self):
         """SurfaceImage build (parse mesh geometry)"""
@@ -251,8 +265,13 @@ class VeryWiseMesh:
                         if self.bg_paths else None)
 
         # the ROI atlas (to hand to add_contours()...?)
-        roi_parts = {h: self.roi[h][0] for h in self.hemi_present}
-        self.roi_img = SurfaceImage(mesh=poly_mesh, data=roi_parts)
+        # Note: only when ROI labels could be loaded at this resolution, see
+        # _load_roi_labels()
+        if self.roi and all(h in self.roi for h in self.hemi_present):
+            roi_parts = {h: self.roi[h][0] for h in self.hemi_present}
+            self.roi_img = SurfaceImage(mesh=poly_mesh, data=roi_parts)
+        else:
+            self.roi_img = None
 
     # --- Convenience ---------------------------------------------
     @staticmethod
@@ -287,6 +306,8 @@ class VeryWiseMesh:
     def roi_levels(self, roi_names):
         """Resolve DK region names to (levels, labels, colors). Assumes the same
         DK/aparc colortable order on both hemispheres."""
+        if not self.roi:
+            return [], [], []
         _, roi_labels = self.roi[self.hemi_present[0]]
         levels, labels, colors = [], [], []
         for name in roi_names:
@@ -960,6 +981,11 @@ class VeryWiseSurfacePlotter:
         
         levels, labels, colors = self.mesh.roi_levels(self.roi_names)
         if not levels:
+            if not self.mesh.roi:
+                warnings.warn(
+                    f"No ROI atlas is available for the '{self.mesh.fs_template}' "
+                    "template without a local FreeSurfer installation: "
+                    "ROI outlines were skipped.")
             return
         
         style_dict = [{"width": 5, "color": c} for c in colors]
