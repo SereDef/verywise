@@ -20,13 +20,13 @@ Source:
 
 Defina S (2026). *verywise: vertex / voxel-wise linear mixed models*.
 [doi:10.5281/zenodo.18496337](https://doi.org/10.5281/zenodo.18496337).
-R package version 1.2.6, <https://doi.org/10.5281/zenodo.18496337>.
+R package version 1.3.9, <https://doi.org/10.5281/zenodo.18496337>.
 
     @Manual{,
       title = {verywise: vertex / voxel-wise linear mixed models},
       author = {Serena Defina},
       year = {2026},
-      note = {R package version 1.2.6},
+      note = {R package version 1.3.9},
       doi = {10.5281/zenodo.18496337},
       url = {https://doi.org/10.5281/zenodo.18496337},
     }

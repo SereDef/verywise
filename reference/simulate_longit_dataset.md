@@ -81,7 +81,13 @@ simulate_longit_dataset(
   Named list of named numeric vectors. Names of the list are
   Desikan-Killiany ROI labels; names of each vector are column names in
   `pheno`; values are beta coefficients. Example:
-  `list(temporalpole = c(age = 0.3, wisdom = 0.5))`.
+  `list(temporalpole = c(age = 0.3, wisdom = 0.5))`. Categorical
+  predictors are supported if they are **binary**: they are dummy-coded
+  with their first level as the reference, so the coefficient is the
+  difference between the two groups (e.g. `c(sex = 0.5)` for a factor
+  with levels `c("Male", "Female")` simulates females having a 0.5
+  higher value than males). See
+  [`as_numeric_predictor()`](https://seredef.github.io/verywise/reference/as_numeric_predictor.md).
 
 - simulate_other_rois:
 

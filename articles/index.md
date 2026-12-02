@@ -18,3 +18,5 @@
   meta-analyses](https://seredef.github.io/verywise/articles/06-run-vw-meta-and-fed.md):
 - [Model fit and model
   comparisons](https://seredef.github.io/verywise/articles/07-model-fit-comparison.md):
+- [Running vertex-wise linear
+  models](https://seredef.github.io/verywise/articles/08-run-vw-lm.md):

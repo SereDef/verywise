@@ -24,6 +24,9 @@
 - [`chunk_Ymats()`](https://seredef.github.io/verywise/reference/chunk_Ymats.md)
   : Compute the sum and sum of squares of Y
 
+- [`chunk_lm()`](https://seredef.github.io/verywise/reference/chunk_lm.md)
+  : Fit linear models for a whole chunk of vertices at once
+
 - [`compress_local()`](https://seredef.github.io/verywise/reference/compress_local.md)
   : Compress a site's results into a tar.gz archive
 
@@ -101,6 +104,10 @@
 - [`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md)
   : Plot vertex-wise maps on brain surfaces
 
+- [`precompile_lm()`](https://seredef.github.io/verywise/reference/precompile_lm.md)
+  : Pre-compute the design matrices (and projections) for a vertex-wise
+  linear model
+
 - [`precompile_model()`](https://seredef.github.io/verywise/reference/precompile_model.md)
   : Pre-compile a linear mixed model template
 
@@ -122,6 +129,9 @@
 
 - [`run_vw_fed_local()`](https://seredef.github.io/verywise/reference/run_vw_fed_local.md)
   : Run vertex-wise linear model on local site data
+
+- [`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md)
+  : Run vertex-wise linear model
 
 - [`run_vw_lmm()`](https://seredef.github.io/verywise/reference/run_vw_lmm.md)
   :
@@ -184,6 +194,9 @@
 
   Pool [`lme4::lmer`](https://rdrr.io/pkg/lme4/man/lmer.html) model
   output across imputed datasets
+
+- [`vw_pool_fast()`](https://seredef.github.io/verywise/reference/vw_pool_fast.md)
+  : Vectorized pooling of linear model estimates across imputed datasets
 
 - [`vw_summarize_outp_dir()`](https://seredef.github.io/verywise/reference/vw_summarize_outp_dir.md)
   : Summarise output directory: measures × hemispheres per subdirectory

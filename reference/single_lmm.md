@@ -18,7 +18,8 @@ single_lmm(
   model_formula = NULL,
   REML,
   lmm_control,
-  weights = NULL
+  weights = NULL,
+  cov_eff = NULL
 )
 ```
 
@@ -66,40 +67,21 @@ single_lmm(
   name in the phenotype data. Note that these are not normalized or
   standardized in any way. Default: `NULL` (no weights).
 
+- cov_eff:
+
+  A vector or fixed effect term indices for which to extract a
+  covariance (used in simple slope analyses).
+
 ## Value
 
-A named `list` with one of two shapes: **On error:**
-
-- `error`:
-
-  `character(1)`. The error message produced by
-  [`lme4::refit()`](https://rdrr.io/pkg/lme4/man/refit.html).
-
-**On success:**
-
-- `stats`:
-
-  A `data.frame` with columns `term` (character), `qhat` (numeric,
-  fixed-effect estimate), and `se` (numeric, standard error), one row
-  per fixed-effect term.
-
-- `resid`:
-
-  Named numeric vector of model residuals from
-  [`stats::residuals()`](https://rdrr.io/r/stats/residuals.html), used
-  downstream for smoothness estimation.
-
-- `model_fit`:
-
-  Unnamed numeric vector of length 5 containing, in order: `is_singular`
-  (0/1), `AIC`, `ICC`, `R2_marginal`, `R2_conditional`.
-
-- `warning`:
-
-  `character` vector of any warning or message strings captured during
-  refitting. Zero-length if none occurred. Singular-fit boundary
-  warnings are suppressed from this vector when singularity is already
-  flagged in `model_fit`.
+The same named `list` as
+[`refit_lmm()`](https://seredef.github.io/verywise/reference/refit_lmm.md)
+(the two functions share their output formatting step, see
+[`extract_lmm_stats()`](https://seredef.github.io/verywise/reference/extract_lmm_stats.md)):
+**On error:** a single `error` element with the message produced by
+[`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html). **On
+success:** `stats` (a `data.frame` of `term`, `qhat` and `se`, one row
+per fixed-effect term), `resid`, `model_fit`, `cov` and `warning`.
 
 ## See also
 

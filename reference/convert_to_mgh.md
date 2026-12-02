@@ -15,6 +15,7 @@ convert_to_mgh(
   result_path,
   fixed_terms = NULL,
   random_terms = NULL,
+  mfit_names = NULL,
   stat_names = c("coef", "se", "p", "-log10p", "resid"),
   save_resid = FALSE,
   verbose = TRUE
@@ -42,6 +43,12 @@ convert_to_mgh(
 - random_terms:
 
   Vector of random term names used to label ICC statistics.
+
+- mfit_names:
+
+  Optional character vector naming the rows of the `"mfit"` matrix (one
+  `.mgh` file per row). If `NULL` (default), the linear mixed model
+  layout is assumed: `c("singular", "aic", "r2c", "r2m", "icc1", ... )`.
 
 - stat_names:
 
