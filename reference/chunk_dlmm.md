@@ -21,7 +21,13 @@ chunk_dlmm(
   chunk_size,
   n_sites,
   REML,
-  df
+  df,
+  XtX = NULL,
+  n_per_group = NULL,
+  n_refine = 8L,
+  n_refine_rounds = 2L,
+  ridge = 0,
+  chol_tol = 1e-12
 )
 ```
 
@@ -75,6 +81,26 @@ chunk_dlmm(
   Integer. Residual degrees of freedom (\\N - p\\ for REML, \\N\\ for
   ML).
 
+- XtX:
+
+  Numeric \\p \times p\\ matrix: the pooled design cross-product
+  \\\sum_k X_k^\top X_k\\. Required.
+
+- n_per_group:
+
+  Integer vector of per-site sample sizes. Required.
+
+- n_refine, n_refine_rounds:
+
+  Refinement settings for the variance ratio, see
+  [`vw_lambda_search`](https://seredef.github.io/verywise/reference/vw_lambda_search.md).
+  Set `n_refine_rounds = 0` to select \\\lambda\\ from the grid alone.
+
+- ridge, chol_tol:
+
+  Numerical stability settings, see
+  [`precompile_fastlmm`](https://seredef.github.io/verywise/reference/precompile_fastlmm.md).
+
 ## Value
 
 A named list with four matrices, all with \\C\\ columns:
@@ -91,10 +117,11 @@ A named list with four matrices, all with \\C\\ columns:
 
   \\p \times C\\ two-sided p-values.
 
-- `bw_var`:
+- `mfit`:
 
-  \\2 \times C\\ variance components; row 1 =
-  \\\hat\sigma^2\_\varepsilon\\, row 2 = \\\hat\tau^2\\.
+  Fit statistics, one row per entry of `FASTLMM_FIT_STATS`: the variance
+  ratio \\\hat\lambda\\, the ICC, \\\hat\sigma^2\_\varepsilon\\,
+  \\\hat\tau^2\\ and the AIC.
 
 ## Details
 
@@ -104,8 +131,10 @@ For each candidate \\\lambda\\ the dynamic quantities are:
 Y^\top V^{-1} Y = \sum_k \bigl(Y_k^\top Y_k - w_k (\mathbf{1}\_k^\top
 Y_k)^2 \bigr)\$\$ where \\w_k = \lambda / (1 + n_k \lambda)\\ is the
 site weight. The profile (RE)ML log-likelihood is evaluated at each
-candidate \\\lambda\\ and the maximiser selected per vertex via
-[`max.col`](https://rdrr.io/r/base/maxCol.html).
+candidate \\\lambda\\ and the maximiser selected per vertex, then
+refined by bracket narrowing so that the estimate is not limited to the
+grid (see
+[`.lambda_search()`](https://seredef.github.io/verywise/reference/dot-lambda_search.md)).
 
 Standard errors are derived from \\\text{Var}(\hat\beta) = \hat\sigma^2
 A^{-1}\\, with \\A^{-1}\\ obtained via

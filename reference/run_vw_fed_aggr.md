@@ -23,7 +23,8 @@ run_vw_fed_aggr(
   n_cores = 1,
   chunk_size = 1000,
   REML = TRUE,
-  lambda_grid = NULL,
+  mtc = "fdr",
+  lambda_search = NULL,
   chol_tol = 1e-12,
   ridge = 0,
   verbose = TRUE
@@ -81,11 +82,18 @@ run_vw_fed_aggr(
   Logical. If `TRUE` (default), use restricted maximum likelihood
   (REML); otherwise use ML.
 
-- lambda_grid:
+- mtc:
 
-  Numeric vector of candidate \\\lambda\\ values for the grid search, or
-  `NULL` to use the default log-spaced grid spanning \\\[10^{-6},
-  10^{2}\]\\.
+  Character vector: multiple testing correction strategy. Only `"fdr"`
+  (the default) is available here, see Details.
+
+- lambda_search:
+
+  Settings for the variance-ratio (\\\lambda = \tau^2/\sigma^2\\)
+  search: a
+  [`vw_lambda_search`](https://seredef.github.io/verywise/reference/vw_lambda_search.md)
+  object, a named `list` of its arguments (`grid`, `n_refine`,
+  `n_refine_rounds`), or `NULL` (default) for the defaults. See Details.
 
 - chol_tol:
 
@@ -107,8 +115,7 @@ run_vw_fed_aggr(
 
 A named list of four
 [`FBM`](https://privefl.github.io/bigstatsr/reference/FBM-class.html)
-objects, each of dimension described below. Rows correspond to model
-terms; columns to vertices.
+objects. Columns are vertices throughout.
 
 - `coef`:
 
@@ -118,15 +125,21 @@ terms; columns to vertices.
 
   \\p \times V\\ matrix of standard errors.
 
-- `pval`:
+- `p`:
 
   \\p \times V\\ matrix of two-sided p-values (t-distribution, `df`
   degrees of freedom).
 
-- `variances`:
+- `mfit`:
 
-  \\2 \times V\\ matrix; row 1 = \\\hat\sigma^2\_\varepsilon\\, row 2 =
-  \\\hat\tau^2 = \hat\lambda \hat\sigma^2\_\varepsilon\\.
+  Fit statistics, one row per entry of `FASTLMM_FIT_STATS`: the variance
+  ratio \\\hat\lambda\\, the ICC, \\\hat\sigma^2\_\varepsilon\\,
+  \\\hat\tau^2\\ and the AIC. The same five statistics
+  [`run_vw_fastlmm`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+  reports.
+
+The maps are also written as `.mgh` files in `outp_dir`, alongside
+`<hemi>.<measure>.model.summary.yml`.
 
 ## Details
 
@@ -141,7 +154,44 @@ site-level rank-1 updates, making the algorithm \\O(K p^2)\\ rather than
 reconstructs the global Hessian \\A(\lambda) = X^\top V^{-1} X\\ and its
 Cholesky factor, then computes the profile (RE)ML log-likelihood per
 vertex in chunks. The \\\lambda\\ that maximises the log-likelihood is
-selected independently for each vertex.
+selected independently for each vertex, and then **refined off the
+grid**: the winner is bracketed between its two neighbours and the
+bracket narrowed. Without this step the variance components carry the
+discretisation error of the grid, which is what happened before version
+1.3.10.
+
+**Tuning the variance-ratio search.** The defaults need no attention in
+normal use. `lambda_search` groups the three knobs that change them:
+
+
+    # Grid only, no refinement (the behaviour before version 1.3.10)
+    lambda_search = vw_lambda_search(n_refine_rounds = 0)
+
+    # A plain named list works too, and is completed with the defaults
+    lambda_search = list(grid = seq(0, 5, by = 0.01))
+
+`grid` is the coarse pass that locates the optimum; `n_refine` is how
+many points each refinement round places inside the winning bracket, and
+`n_refine_rounds` how many times that narrowing repeats. Precision is
+multiplicative in the rounds while the cost is only additive, which is
+why both are exposed rather than one. See
+[`vw_lambda_search`](https://seredef.github.io/verywise/reference/vw_lambda_search.md).
+
+Note that this is the *same* search
+[`run_vw_fastlmm`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+uses, only grouped by site rather than by participant, so the two
+pipelines take the same `lambda_search` settings and agree to machine
+precision on equivalent data.
+
+**Why `ridge` and `chol_tol` are separate arguments.** They are not part
+of `lambda_search` because they govern the Cholesky factorisation of
+\\A(\lambda)\\ at a *given* \\\lambda\\, which also happens where
+nothing is being searched for (the final refit at the chosen
+\\\lambda\\). They describe the conditioning of the pooled design
+matrix, not the search. They matter more here than elsewhere: the
+aggregator only ever sees \\X^\top X\\ summed over sites, so
+near-collinearity cannot be inspected directly and has to be handled
+numerically.
 
 **Chunked processing.** Vertices are processed in chunks of size
 `chunk_size` to keep memory usage bounded regardless of surface

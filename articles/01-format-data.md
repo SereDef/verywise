@@ -19,7 +19,7 @@ for analysis.
 Here is an example of a typical `verywise` input directory:
 
 ![Example of a verywise input directory
-structure.](01-folder-structure.png)
+structure.](img/01-folder-structure.png)
 
 This is also what you will see if you use our data simulation functions
 (see tutorial
@@ -92,7 +92,7 @@ memory.
 
 Either way, it should it should look something like this:
 
-![Example of a phenotype data frame.](01-pheno-structure.png)
+![Example of a phenotype data frame.](img/01-pheno-structure.png)
 
 Some important characteristics of the phenotype data that we need to
 point out, so we can remain friends:

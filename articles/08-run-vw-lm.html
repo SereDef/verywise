@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,6 +46,7 @@
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -71,7 +72,7 @@
                         <h4 data-toc-skip class="author">Serena
 Defina</h4>
             
-            <h4 data-toc-skip class="date">2026-12-02</h4>
+            <h4 data-toc-skip class="date">2026-12-04</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/08-run-vw-lm.Rmd" class="external-link"><code>vignettes/articles/08-run-vw-lm.Rmd</code></a></small>
       <div class="d-none name"><code>08-run-vw-lm.Rmd</code></div>
@@ -227,11 +228,17 @@ memory.</p></li>
 in the LMM article:</p>
 <ul>
 <li><p><strong><code>mtc</code></strong>: the multiple testing
-correction strategy. Either <code>"mcz"</code> (FreeSurfer Monte Carlo
-cluster-wise correction; default) or <code>"fdr"</code> (False Discovery
-Rate). Note that <code>"mcz"</code> requires a working FreeSurfer
-installation and the template-specific simulation files, while
-<code>"fdr"</code> does not.</p></li>
+correction strategy, or several of them: <code>"mcz"</code> (FreeSurfer
+Monte Carlo cluster-wise correction; default), <code>"rft"</code>
+(Gaussian random field theory, which needs no simulation files and so
+works at any <code>fs_template</code>), <code>"fdr"</code> (False
+Discovery Rate) and <code>"tfce"</code> (threshold-free cluster
+enhancement, available only in this single-level pipeline). Pass a
+vector to compute more than one,
+e.g. <code>mtc = c("mcz", "rft")</code>. Note that <code>"mcz"</code>
+requires a working FreeSurfer installation and the template-specific
+simulation files, while the others do not. See <a href="09-multiple-testing-correction.html">the multiple testing
+article</a>.</p></li>
 <li><p><strong><code>save_cov</code></strong>: a pair of fixed-effect
 term names, e.g. <code>c("age", "sexMale")</code>. When given, the
 covariance between those two coefficients is saved per vertex, which is

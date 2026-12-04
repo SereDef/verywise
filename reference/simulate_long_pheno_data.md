@@ -111,7 +111,7 @@ pheno <- simulate_long_pheno_data(
 #>   Variables: id, site, time, age, sex, and folder_id
 #> ⠙ Generate phenotype data
 
-#> ✔ Generate phenotype data [31ms]
+#> ✔ Generate phenotype data [39ms]
 #> 
 head(pheno)
 #>   id site time       age    sex         folder_id

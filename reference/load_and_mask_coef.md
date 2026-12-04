@@ -31,9 +31,24 @@ load_and_mask_coef(hemi, measure, stack, res_dir, threshold)
 
 - threshold:
 
-  The threshold criteria. Can be `"cws"` for cluster-wise significance,
-  a string expression like `"fdr < 0.05"` or `"p < 0.01"`, a numeric
-  absolute value, or `NULL` for no thresholding.
+  The threshold criteria. Can be:
+
+  - `"cws"` for cluster-wise significance, using whichever cluster map
+    is present in `res_dir`;
+
+  - `"cws_mcz"` or `"cws_rft"` to select a specific cluster-wise
+    correction method, when a run produced several (see the `mtc`
+    argument of
+    [`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md));
+
+  - a string expression like `"fdr < 0.05"` or `"p < 0.01"`;
+
+  - `"tfce < 0.05"` or `"maxt < 0.05"` for the permutation-based
+    family-wise error maps written by `mtc = "tfce"`;
+
+  - a numeric absolute value;
+
+  - `NULL` for no thresholding.
 
 ## Value
 

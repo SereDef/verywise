@@ -11,8 +11,10 @@ correction.
 
 The function supports analysis of both single and multiple imputed
 datasets. It also automatically handles cortical masking, and provides
-two multiple testing strategies: FDR or cluster-wise correction using
-FreeSurfer's Monte Carlo simulation approach.
+several multiple testing strategies: vertex-wise FDR, and cluster-wise
+correction using either FreeSurfer's Monte Carlo simulations or Gaussian
+random field theory. Several can be combined in a single run, see the
+`mtc` argument.
 
 ## Usage
 
@@ -33,7 +35,7 @@ run_vw_lmm(
   seed = 3108,
   n_cores = 1,
   chunk_size = 1000,
-  mtc = c("mcz", "fdr"),
+  mtc = "mcz",
   FS_HOME = Sys.getenv("FREESURFER_HOME"),
   fwhm = 10,
   mcz_thr = 30,
@@ -160,9 +162,29 @@ run_vw_lmm(
 
 - mtc:
 
-  Character string: multiple testing correction strategy. Options:
-  `"mcz"` (FreeSurfer MonteCarlo-based cluster correction: default),
-  `"fdr"` (False Discovery Rate).
+  Character vector: multiple testing correction strategy (or
+  strategies). Several can be requested in a single run, e.g.
+  `mtc = c("mcz", "rft")`, in which case each writes its own output
+  maps. Options:
+
+  - `"mcz"` (default) = FreeSurfer Monte Carlo based cluster correction.
+    Controls the family-wise error rate at the **cluster** level.
+    Requires the pre-computed simulation tables that FreeSurfer only
+    ships for `fs_template = "fsaverage"`.
+
+  - `"rft"` = Gaussian random field theory cluster correction. Same
+    cluster-level family-wise control as `"mcz"`, but derived
+    analytically from the estimated smoothness, so it needs no
+    simulation tables and works at **any** `fs_template`.
+
+  - `"fdr"` = Benjamini-Hochberg false discovery rate. Controls the FDR
+    at the **vertex** level.
+
+  Note that `"tfce"` is **not** available here: it needs a permutation
+  null, which is only affordable in
+  [`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md).
+  See the section below, and
+  `vignette("09-multiple-testing-correction")` for how to choose.
 
 - FS_HOME:
 
@@ -176,8 +198,10 @@ run_vw_lmm(
 
 - mcz_thr:
 
-  Numeric value for the Monte Carlo simulation threshold. Any of the
-  following are accepted (equivalent values are separated by `/`):
+  Numeric value for the cluster-forming threshold, expressed as \\-10
+  \times \log\_{10}(p)\\. Used by both `"mcz"` and `"rft"`. When `"mcz"`
+  is requested, only the thresholds FreeSurfer ships simulation tables
+  for are accepted (equivalent values are separated by `/`):
 
   - 13 / 1.3 / 0.05,
 
@@ -191,12 +215,17 @@ run_vw_lmm(
 
   - 40 / 4.0 / 0.0001.
 
+  For `"rft"` alone, any value between 10 and 50 is accepted, since the
+  threshold is passed straight to `mri_surfcluster --thmin`.
+
 - cwp_thr:
 
-  Numeric value for cluster-wise p-value threshold (on top of all
-  corrections). Set this should be set to `0.025` when both hemispheres
-  are analyzed, and `0.05` for single hemisphere analyses. Default:
-  `0.025`.
+  Numeric value for the cluster-wise p-value threshold (on top of all
+  corrections). Must be between 0 and `0.05`, the conventional maximum.
+  Use `0.025` when both hemispheres are analyzed (a Bonferroni
+  correction for the two tests) and `0.05` for a single hemisphere;
+  anything stricter is valid too. Setting it to `0` reports every
+  cluster, unpruned. Default: `0.025`.
 
 - save_optional_cluster_info:
 
@@ -320,6 +349,62 @@ FreeView or other neuroimaging software.
   `chunk_size` and `n_cores` based on your system specifications.
 
 - For reproducibility, always specify a `seed`.
+
+## Multiple testing correction
+
+Not every pipeline supports every strategy:
+
+|  |  |  |  |
+|----|----|----|----|
+| **function** | **model** | **`mtc` options** | **default** |
+| [`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md) | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
+| [`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md) | linear mixed model, one random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
+| `run_vw_lmm()` | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+| [`run_vw_lmm2()`](https://seredef.github.io/verywise/reference/run_vw_lmm2.md) | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+| [`run_vw_meta()`](https://seredef.github.io/verywise/reference/run_vw_meta.md) | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+| [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md) | federated / distributed linear mixed model | `"fdr"` only | `"fdr"` |
+| [`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md) | voxel-wise linear mixed model | `"fdr"` only, not configurable | `"fdr"` |
+
+`mtc` accepts a **vector**, so several strategies can be combined in one
+run (e.g. `mtc = c("mcz", "rft")`); each writes its own output maps.
+
+**Why only some pipelines offer `"tfce"`.** It needs a permutation null,
+i.e. the whole statistic map refitted hundreds of times, which is only
+affordable where the model is solved in closed form and vectorized over
+vertices:
+[`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md)
+and
+[`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md).
+The [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html)-based
+pipelines fit one model per vertex, so the same null would mean hundreds
+of thousands of optimizer runs per permutation.
+
+For repeated measures, observations are also not freely exchangeable.
+[`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+handles that with restricted permutation, shuffling within and between
+the exchangeability blocks its grouping factor induces (see
+[`vw_perm_blocks()`](https://seredef.github.io/verywise/reference/vw_perm_blocks.md)).
+
+**Why the cluster-wise methods are unavailable in two pipelines.**
+[`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md)
+works on volumes, while the machinery here is surface-based (`mris_fwhm`
+and `mri_surfcluster`).
+[`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md)
+only ever sees per-site sufficient statistics, never individual-level
+data, so there are no residuals to estimate a smoothness from and
+nothing to permute.
+
+**Why `"mcz"` is not always available in practice.** It needs the Monte
+Carlo simulation tables that FreeSurfer only ships for `fsaverage`. At a
+lower-resolution `fs_template` there is nothing to look up, so
+`verywise` falls back to `"rft"`, which derives the same cluster-level
+inference analytically and needs no tables. The substitution is reported
+at runtime, and the outputs name the method that actually ran
+(`rft_clust`, `*.grf.*`, and `multiple_testing_correction` in the model
+summary).
+
+See `vignette("09-multiple-testing-correction")` for how to choose
+between them.
 
 ## See also
 

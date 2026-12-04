@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,6 +46,7 @@
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -71,7 +72,7 @@
                         <h4 data-toc-skip class="author">Serena
 Defina</h4>
             
-            <h4 data-toc-skip class="date">2026-12-02</h4>
+            <h4 data-toc-skip class="date">2026-12-04</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/01-format-data.Rmd" class="external-link"><code>vignettes/articles/01-format-data.Rmd</code></a></small>
       <div class="d-none name"><code>01-format-data.Rmd</code></div>
@@ -98,7 +99,7 @@ get both your <strong>neuro-imaging</strong> data and your
 </h2>
 <p>Here is an example of a typical <code>verywise</code> input
 directory:</p>
-<p><img src="01-folder-structure.png" class="r-plt" alt="Example of a verywise input directory structure." width="606"></p>
+<p><img src="img/01-folder-structure.png" class="r-plt" alt="Example of a verywise input directory structure." width="606"></p>
 <p>This is also what you will see if you use our data simulation
 functions (see tutorial <a href="02-simulate-data.html">here</a>).
 <ins>Note</ins>: the phenotype file does not <em>need</em> to be inside
@@ -159,7 +160,7 @@ site, diagnosis, etc.).</p>
 types: <code>.rds</code>, <code>.csv</code>, <code>.sav</code>,
 <code>.txt</code>), or it can be an object loaded in memory.</p>
 <p>Either way, it should it should look something like this:</p>
-<p><img src="01-pheno-structure.png" class="r-plt" alt="Example of a phenotype data frame." width="769"></p>
+<p><img src="img/01-pheno-structure.png" class="r-plt" alt="Example of a phenotype data frame." width="769"></p>
 <p>Some important characteristics of the phenotype data that we need to
 point out, so we can remain friends:</p>
 <div class="section level3">

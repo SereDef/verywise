@@ -124,6 +124,9 @@
   Run voxel-wise linear mixed model using
   [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html)
 
+- [`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+  : Run a vertex-wise linear mixed model in closed form (fast)
+
 - [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md)
   : Run federated aggregation for vertex-wise distributed LMM
 
@@ -186,6 +189,9 @@
 - [`vw_error()`](https://seredef.github.io/verywise/reference/vw_error.md)
   : Themed error
 
+- [`vw_lambda_search()`](https://seredef.github.io/verywise/reference/vw_lambda_search.md)
+  : Settings for the variance-ratio search
+
 - [`vw_message()`](https://seredef.github.io/verywise/reference/vw_message.md)
   : Print a styled message to the console
 
@@ -200,6 +206,12 @@
 
 - [`vw_summarize_outp_dir()`](https://seredef.github.io/verywise/reference/vw_summarize_outp_dir.md)
   : Summarise output directory: measures × hemispheres per subdirectory
+
+- [`vw_tfce_control()`](https://seredef.github.io/verywise/reference/vw_tfce_control.md)
+  : Settings for threshold-free cluster enhancement
+
+- [`vw_tfce_threshold()`](https://seredef.github.io/verywise/reference/vw_tfce_threshold.md)
+  : Re-threshold a TFCE result at a different p-value
 
 - [`with_parallel()`](https://seredef.github.io/verywise/reference/with_parallel.md)
   : Run a chunked foreach loop sequentially or in parallel

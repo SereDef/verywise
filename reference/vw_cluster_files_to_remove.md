@@ -9,7 +9,7 @@ cluster-wise correction, so that the caller can remove them on exit.
 vw_cluster_files_to_remove(
   result_path,
   outp_dir,
-  clust_name = "clust",
+  clust_name = MTC_CLUST_NAMES,
   masks = FALSE
 )
 ```
@@ -26,8 +26,9 @@ vw_cluster_files_to_remove(
 
 - clust_name:
 
-  Suffix of the cluster container whose backing file should be removed,
-  or `NULL` to keep it.
+  Suffix(es) of the cluster container(s) whose backing file should be
+  removed, or `NULL` to keep them. Accepts a vector, so that a run
+  applying several cluster-wise methods can clean up after all of them.
 
 - masks:
 

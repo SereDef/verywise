@@ -104,7 +104,25 @@ path/to/figures/age_area_cws.png\`
 This produces a static image in which all views of the brain are visible
 at once, which is usually easier to share and reproduce.
 
-![Example of a verywise input directory structure.](05-example-png.png)
+![Static output of plot_vw_map(): eight views of the cortical surface
+(left and right lateral, dorsal, anterior, left and right medial,
+ventral, posterior) showing the association between cortical thickness
+and attention score in the Generation R cohort. Significant vertices are
+coloured on a red-to-blue scale from +0.0048 to -0.0048, with
+non-significant vertices left grey.](img/05-example-png.png)
+
+The `title`, `cmap` and colorbar arguments are yours to set, so the same
+call produces a figure you can drop straight into a manuscript. Here is
+a one-sided effect, plotted on the pial surface with a sequential
+palette and a density plot of the coefficient distribution alongside the
+colorbar:
+
+![Static output of plot_vw_map(): eight views of the cortical surface
+showing the association between cortical surface area and ADHD symptoms.
+The effect is negative throughout, so the colour scale runs from 0 to
+-0.0045 in blues and purples, with non-significant vertices left grey. A
+density plot beside the colorbar shows how the coefficients are
+distributed.](img/att.agesqr.area.pial.png)
 
 ## Plotting on an HCP cluster
 

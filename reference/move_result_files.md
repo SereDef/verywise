@@ -33,8 +33,9 @@ successfully copied. Side effects: `.mgh` files are copied to `to_dir`.
 
 Files are matched using these regular expression patterns:
 
-- `"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.cache.th30.abs.sig.ocn.mgh"`:
-  cluster files
+- `"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.(cache|grf).th[0-9]+.[a-z]+.sig.ocn.mgh"`:
+  cluster files, from either cluster-wise correction method (`cache` =
+  Monte Carlo, `grf` = random field theory)
 
 - `"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.coef.mgh"`: coefficient (beta) maps
 

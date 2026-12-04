@@ -35,8 +35,10 @@ vw_validate_common(
 
 - mtc:
 
-  Multiple testing correction strategy, already resolved with
-  [`match.arg()`](https://rdrr.io/r/base/match.arg.html) by the caller.
+  Multiple testing correction strategies, already resolved with
+  [`check_mtc()`](https://seredef.github.io/verywise/reference/check_mtc.md)
+  by the caller. Any of `"mcz"`, `"rft"`, `"fdr"` (and `"tfce"`, which
+  needs no validation here), see Details. Default: `"mcz"`.
 
 - fwhm:
 
@@ -47,7 +49,7 @@ vw_validate_common(
 
 - mcz_thr, cwp_thr:
 
-  Monte Carlo and cluster-wise p-value thresholds.
+  Cluster-forming and cluster-wise p-value thresholds.
 
 - FS_HOME:
 
@@ -60,6 +62,14 @@ vw_validate_common(
 ## Value
 
 The (possibly reduced) number of cores to use, see `check_cores()`.
+
+## Details
+
+`mcz_thr` is validated differently depending on the method(s) requested.
+`"mcz"` can only use the thresholds FreeSurfer ships Monte Carlo
+simulation tables for, so it is restricted to that set. `"rft"` passes
+the threshold straight to `mri_surfcluster --thmin` as a continuous
+\\-\log\_{10}(p)\\ value, so any value in \[10, 50\] is allowed there.
 
 ## Author
 

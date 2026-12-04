@@ -19,9 +19,10 @@ vw_correct_clusters(
   cwp_thr,
   fs_template,
   n_verts,
+  method = c("mcz", "rft"),
   save_optional_cluster_info = FALSE,
   mask = NULL,
-  clust_name = "clust",
+  clust_name = NULL,
   fs_verbose = FALSE,
   verbose = TRUE
 )
@@ -52,11 +53,17 @@ vw_correct_clusters(
 
 - mcz_thr, cwp_thr:
 
-  Monte Carlo and cluster-wise p-value thresholds.
+  Cluster-forming and cluster-wise p-value thresholds.
 
 - n_verts:
 
   Number of vertices in the template.
+
+- method:
+
+  Which cluster-wise correction to apply: `"mcz"` (FreeSurfer Monte
+  Carlo simulations) or `"rft"` (Gaussian random field theory), see
+  [`compute_clusters()`](https://seredef.github.io/verywise/reference/compute_clusters.md).
 
 - save_optional_cluster_info:
 
@@ -69,7 +76,9 @@ vw_correct_clusters(
 
 - clust_name:
 
-  Suffix used for the cluster output container.
+  Suffix used for the cluster output container. Defaults to the
+  method-specific name in `MTC_CLUST_NAMES`, so that several methods can
+  be applied in one run without overwriting each other.
 
 - fs_verbose:
 

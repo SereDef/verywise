@@ -57,10 +57,12 @@ plot_vw_map(
 
   `"cws"` (default)
 
-  :   Cluster-wise significant. Loads the matching
-      `*.cache.*.sig.ocn.mgh` file and masks all vertices not belonging
-      to a significant cluster. If no OCN file is found, the unmasked
-      coefficients are plotted with a warning.
+  :   Cluster-wise significant. Loads whichever `*.cache.*.sig.ocn.mgh`
+      (`"mcz"`) or `*.grf.*.sig.ocn.mgh` (`"rft"`) file is present and
+      masks all vertices not belonging to a significant cluster. If no
+      OCN file is found, the unmasked coefficients are plotted with a
+      warning. Use `"cws_mcz"` or `"cws_rft"` to pick one method when a
+      run produced several.
 
   `"fdr <= 0.05"` or `"p < 0.01"` etc
 
@@ -68,6 +70,12 @@ plot_vw_map(
       or `*.p.mgh` file and masks all vertices not meeting the rule. If
       no file is found, the unmasked coefficients are plotted with a
       warning.
+
+  `"tfce < 0.05"` or `"maxt < 0.05"`
+
+  :   The permutation-based family-wise error p-values written by
+      `mtc = "tfce"`, from `*.tfce_p.mgh` and `*.maxt_p.mgh`
+      respectively. Note that these are vertex-level, unlike `"cws"`.
 
   Numeric
 

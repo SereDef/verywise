@@ -19,7 +19,7 @@ backend is invoked only through plot_vw_surf()."><meta property="og:image" conte
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,7 @@ backend is invoked only through plot_vw_surf()."><meta property="og:image" conte
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -108,14 +109,23 @@ entries in <code>stack_names.txt</code>).</p></dd>
 
 <dt id="arg-threshold">threshold<a class="anchor" aria-label="anchor" href="#arg-threshold"></a></dt>
 <dd><p>Controls vertex-level masking before plotting:</p><dl><dt><code>"cws"</code> (default)</dt>
-<dd><p>Cluster-wise significant. Loads the matching
-<code>*.cache.*.sig.ocn.mgh</code> file and masks all vertices not belonging to a significant
-cluster. If no OCN file is found, the unmasked coefficients are plotted with a warning.</p></dd>
+<dd><p>Cluster-wise significant. Loads whichever
+<code>*.cache.*.sig.ocn.mgh</code> (<code>"mcz"</code>) or <code>*.grf.*.sig.ocn.mgh</code> (<code>"rft"</code>)
+file is present and masks all vertices not belonging to a significant
+cluster. If no OCN file is found, the unmasked coefficients are plotted
+with a warning. Use <code>"cws_mcz"</code> or <code>"cws_rft"</code> to pick one method when a
+run produced several.</p></dd>
 
 <dt><code>"fdr &lt;= 0.05"</code> or <code>"p &lt; 0.01"</code> etc</dt>
 <dd><p>FDR or P values below a threshold. Loads the matching
 <code>*.fdr.mgh</code> or <code>*.p.mgh</code> file and masks all vertices not meeting the rule.
 If no file is found, the unmasked coefficients are plotted with a warning.</p></dd>
+
+<dt><code>"tfce &lt; 0.05"</code> or <code>"maxt &lt; 0.05"</code></dt>
+<dd><p>The permutation-based
+family-wise error p-values written by <code>mtc = "tfce"</code>, from
+<code>*.tfce_p.mgh</code> and <code>*.maxt_p.mgh</code> respectively. Note that these are
+vertex-level, unlike <code>"cws"</code>.</p></dd>
 
 <dt>Numeric</dt>
 <dd><p>Absolute-value threshold (vertices with <code>|value| &lt; threshold</code> are hidden).</p></dd>

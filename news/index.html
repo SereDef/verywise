@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -27,6 +27,7 @@
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -43,6 +44,38 @@
       <small>Source: <a href="https://github.com/SereDef/verywise/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.3.10" id="verywise-1310">verywise 1.3.10<a class="anchor" aria-label="anchor" href="#verywise-1310"></a></h2>
+<p><strong>New multiple testing correction:</strong></p>
+<ul><li>
+<strong><code>mtc</code> now accepts several strategies at once</strong>, e.g. <code>mtc = c("mcz", "rft")</code>. Each writes its own output maps, so corrections can be compared without re-running the analysis. The default is unchanged (<code>"mcz"</code>), and single strings keep working.</li>
+<li>
+<strong><code>mtc = "rft"</code></strong>: cluster-wise correction based on Gaussian random field theory, via <code>mri_surfcluster --fwhm</code>. Unlike <code>"mcz"</code>, it needs no pre-computed Monte Carlo simulation tables, so cluster-wise correction now works at every <code>fs_template</code> (<code>fsaverage3</code>-<code>fsaverage6</code>), not just <code>fsaverage</code>. <code>mtc = "mcz"</code> falls back to <code>"rft"</code> at a lower-resolution templates. Outputs a is stored in <code>&lt;hemi&gt;.&lt;measure&gt;.stack&lt;i&gt;.grf.th30.abs.sig.mgh</code>
+</li>
+<li>
+<code>mcz_thr</code> is now documented as the <em>cluster-forming</em> threshold, since both <code>"mcz"</code> and <code>"rft"</code> use it. For <code>"rft"</code> any value in [10, 50] is accepted, as it is passed straight to <code>--thmin</code>; <code>"mcz"</code> is still restricted to the thresholds FreeSurfer ships tables for.</li>
+<li>
+<strong><code>mtc = "tfce"</code></strong> (threshold-free cluster enhancement) is available for <code><a href="../reference/run_vw_lm.html">run_vw_lm()</a></code> and <code><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm()</a></code> (see below). Unlike the cluster-wise methods it needs no cluster-forming threshold, controls the FWE rate at the vertex level, and builds its null by permuting data instead of assuming a Gaussian random field. Configured with <code><a href="../reference/vw_tfce_control.html">vw_tfce_control()</a></code>, e.g. <code>mtc = c("mcz", "tfce"), tfce_control = vw_tfce_control(terms = "wisdom")</code>.</li>
+<li>
+<code><a href="../reference/plot_vw_map.html">plot_vw_map()</a></code> and friends accept <code>threshold = "cws_mcz"</code> and <code>"cws_rft"</code> to pick a specific cluster-wise method; plain <code>"cws"</code> uses whichever cluster map is present. They also accept <code>threshold = "tfce &lt; 0.05"</code> and <code>"maxt &lt; 0.05"</code>, reading the permutation-based family-wise error maps.</li>
+<li>
+<code><a href="../reference/vw_tfce_threshold.html">vw_tfce_threshold()</a></code> re-thresholds a TFCE result at a different FWE rate from the saved permutation null, without refitting or re-permuting.</li>
+<li>TFCE also writes a max-statistic vertex-wise FWE map (<code>*.maxt_p.mgh</code>) from the same permutations: no cluster assumptions at all, but less sensitive to spatially extended effects.</li>
+<li>Other building blocks are exported and usable: <code><a href="../reference/vw_mesh_edges.html">vw_mesh_edges()</a></code> (vertex adjacency of a FreeSurfer template, cached per machine), <code><a href="../reference/vw_clusters.html">vw_clusters()</a></code> (connected components on a surface), <code><a href="../reference/vw_tfce.html">vw_tfce()</a></code> and <code><a href="../reference/vw_tfce_dh.html">vw_tfce_dh()</a></code>.</li>
+<li>
+<code>freesurferformats</code> and <code>igraph</code> added to <code>Suggests</code>. They are only needed for TFCE, and only when the mesh is not <code>fsaverage3</code> (shipped with <code>verywise</code>).</li>
+</ul><p><strong>New pipeline: <code><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm()</a></code></strong></p>
+<ul><li>Fits simpler vertex-wise linear mixed model with (<em>one random intercept</em>) in closed form, vectorized over vertices, instead of calling <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code>. Less flexible, and approximation-based but <strong>~40x faster</strong> than <code><a href="../reference/run_vw_lmm.html">run_vw_lmm()</a></code>. This is also the only mixed-model pipeline that <strong>supports <code>mtc = "tfce"</code></strong> via restricted (block) permutation.</li>
+<li>
+<code><a href="../reference/run_vw_fed_aggr.html">run_vw_fed_aggr()</a></code> gains off-grid refinement and a <code>*.model.summary.yml</code> output. The variance-ratio search is now one shared function used by both <code><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm()</a></code> and the federated aggregator, so the two agree to machine precision on equivalent data, and both report the same five fit statistics (<code>lambda</code>, <code>icc</code>, <code>sigma2</code>, <code>tau2</code>, <code>aic</code>).</li>
+<li>
+<code><a href="../reference/vw_lambda_search.html">vw_lambda_search()</a></code> groups the settings of that search into a single <code>lambda_search</code> argument of <code><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm()</a></code> and <code><a href="../reference/run_vw_fed_aggr.html">run_vw_fed_aggr()</a></code>: the coarse <code>grid</code>, plus <code>n_refine</code> and <code>n_refine_rounds</code> for the off-grid refinement. A plain named list of any subset also works, completed with the defaults, e.g. <code>lambda_search = list(n_refine_rounds = 0)</code> for grid-only selection (the previous federated behaviour). These settings used are recorded in the model summary.</li>
+</ul><p><strong>Bug fixes</strong>:</p>
+<ul><li>
+<code>cwp_thr</code> is validated as a range rather than a choice of two values: anything in [0, 0.05] is accepted (<code>0.05</code> is the conventional maximum, <code>0.025</code> the default for two hemispheres, and stricter values are fine). <code>0</code> reports every cluster unpruned.</li>
+<li>a failed <code>mris_fwhm</code> call errored with “object ‘fwhm’ not found” instead of returning <code>NA</code>, because <code><a href="../reference/estimate_fwhm.html">estimate_fwhm()</a></code> assigned inside <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> rather than from it. A missing or unreadable smoothness estimate now reports what went wrong.</li>
+<li>The Monte Carlo table lookup now <em>rounds</em> the smoothness instead of truncating it, so a FWHM of 10.9 uses the <code>fwhm11</code> table rather than <code>fwhm10</code>. Only affects non-integer estimates, i.e. <code><a href="../reference/run_vw_meta.html">run_vw_meta()</a></code>.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.9" id="verywise-139">verywise 1.3.9<a class="anchor" aria-label="anchor" href="#verywise-139"></a></h2>
 <ul><li>

@@ -11,7 +11,7 @@ matrix with one row per stack."><meta property="og:image" content="https://sered
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,6 +31,7 @@ matrix with one row per stack."><meta property="og:image" content="https://sered
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -66,9 +67,10 @@ matrix with one row per stack.</p>
 <span>  <span class="va">cwp_thr</span>,</span>
 <span>  <span class="va">fs_template</span>,</span>
 <span>  <span class="va">n_verts</span>,</span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mcz"</span>, <span class="st">"rft"</span><span class="op">)</span>,</span>
 <span>  save_optional_cluster_info <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  mask <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  clust_name <span class="op">=</span> <span class="st">"clust"</span>,</span>
+<span>  clust_name <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  fs_verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -100,11 +102,17 @@ term).</p></dd>
 
 
 <dt id="arg-mcz-thr-cwp-thr">mcz_thr, cwp_thr<a class="anchor" aria-label="anchor" href="#arg-mcz-thr-cwp-thr"></a></dt>
-<dd><p>Monte Carlo and cluster-wise p-value thresholds.</p></dd>
+<dd><p>Cluster-forming and cluster-wise p-value thresholds.</p></dd>
 
 
 <dt id="arg-n-verts">n_verts<a class="anchor" aria-label="anchor" href="#arg-n-verts"></a></dt>
 <dd><p>Number of vertices in the template.</p></dd>
+
+
+<dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
+<dd><p>Which cluster-wise correction to apply: <code>"mcz"</code> (FreeSurfer
+Monte Carlo simulations) or <code>"rft"</code> (Gaussian random field theory), see
+<code><a href="compute_clusters.html">compute_clusters()</a></code>.</p></dd>
 
 
 <dt id="arg-save-optional-cluster-info">save_optional_cluster_info<a class="anchor" aria-label="anchor" href="#arg-save-optional-cluster-info"></a></dt>
@@ -116,7 +124,9 @@ term).</p></dd>
 
 
 <dt id="arg-clust-name">clust_name<a class="anchor" aria-label="anchor" href="#arg-clust-name"></a></dt>
-<dd><p>Suffix used for the cluster output container.</p></dd>
+<dd><p>Suffix used for the cluster output container. Defaults to
+the method-specific name in <code>MTC_CLUST_NAMES</code>, so that several methods can
+be applied in one run without overwriting each other.</p></dd>
 
 
 <dt id="arg-fs-verbose">fs_verbose<a class="anchor" aria-label="anchor" href="#arg-fs-verbose"></a></dt>

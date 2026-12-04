@@ -9,7 +9,7 @@ cluster-wise correction, so that the caller can remove them on exit."><meta prop
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -29,6 +29,7 @@ cluster-wise correction, so that the caller can remove them on exit."><meta prop
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -56,7 +57,7 @@ cluster-wise correction, so that the caller can remove them on exit.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">vw_cluster_files_to_remove</span><span class="op">(</span></span>
 <span>  <span class="va">result_path</span>,</span>
 <span>  <span class="va">outp_dir</span>,</span>
-<span>  clust_name <span class="op">=</span> <span class="st">"clust"</span>,</span>
+<span>  clust_name <span class="op">=</span> <span class="va">MTC_CLUST_NAMES</span>,</span>
 <span>  masks <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -74,8 +75,9 @@ cluster-wise correction, so that the caller can remove them on exit.</p>
 
 
 <dt id="arg-clust-name">clust_name<a class="anchor" aria-label="anchor" href="#arg-clust-name"></a></dt>
-<dd><p>Suffix of the cluster container whose backing file should
-be removed, or <code>NULL</code> to keep it.</p></dd>
+<dd><p>Suffix(es) of the cluster container(s) whose backing file
+should be removed, or <code>NULL</code> to keep them. Accepts a vector, so that a run
+applying several cluster-wise methods can clean up after all of them.</p></dd>
 
 
 <dt id="arg-masks">masks<a class="anchor" aria-label="anchor" href="#arg-masks"></a></dt>

@@ -128,11 +128,16 @@ Two of them are worth a second look here:
 And two more that are shared with the other pipelines but not covered in
 the LMM article:
 
-- **`mtc`**: the multiple testing correction strategy. Either `"mcz"`
-  (FreeSurfer Monte Carlo cluster-wise correction; default) or `"fdr"`
-  (False Discovery Rate). Note that `"mcz"` requires a working
-  FreeSurfer installation and the template-specific simulation files,
-  while `"fdr"` does not.
+- **`mtc`**: the multiple testing correction strategy, or several of
+  them: `"mcz"` (FreeSurfer Monte Carlo cluster-wise correction;
+  default), `"rft"` (Gaussian random field theory, which needs no
+  simulation files and so works at any `fs_template`), `"fdr"` (False
+  Discovery Rate) and `"tfce"` (threshold-free cluster enhancement,
+  available only in this single-level pipeline). Pass a vector to
+  compute more than one, e.g. `mtc = c("mcz", "rft")`. Note that `"mcz"`
+  requires a working FreeSurfer installation and the template-specific
+  simulation files, while the others do not. See [the multiple testing
+  article](https://seredef.github.io/verywise/articles/09-multiple-testing-correction.md).
 
 - **`save_cov`**: a pair of fixed-effect term names,
   e.g. `c("age", "sexMale")`. When given, the covariance between those

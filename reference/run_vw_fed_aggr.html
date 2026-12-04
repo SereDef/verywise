@@ -19,7 +19,7 @@ site communication)."><meta property="og:image" content="https://seredef.github.
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,7 @@ site communication)."><meta property="og:image" content="https://seredef.github.
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -79,7 +80,8 @@ site communication).</p>
 <span>  n_cores <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  chunk_size <span class="op">=</span> <span class="fl">1000</span>,</span>
 <span>  REML <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  lambda_grid <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  mtc <span class="op">=</span> <span class="st">"fdr"</span>,</span>
+<span>  lambda_search <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  chol_tol <span class="op">=</span> <span class="fl">1e-12</span>,</span>
 <span>  ridge <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
@@ -138,10 +140,17 @@ Larger values are faster but use more memory. Default: <code>1000</code>.</p></d
 likelihood (REML); otherwise use ML.</p></dd>
 
 
-<dt id="arg-lambda-grid">lambda_grid<a class="anchor" aria-label="anchor" href="#arg-lambda-grid"></a></dt>
-<dd><p>Numeric vector of candidate \(\lambda\) values for the
-grid search, or <code>NULL</code> to use the default log-spaced grid spanning
-\([10^{-6}, 10^{2}]\).</p></dd>
+<dt id="arg-mtc">mtc<a class="anchor" aria-label="anchor" href="#arg-mtc"></a></dt>
+<dd><p>Character vector: multiple testing correction strategy. Only
+<code>"fdr"</code> (the default) is available here, see Details.</p></dd>
+
+
+<dt id="arg-lambda-search">lambda_search<a class="anchor" aria-label="anchor" href="#arg-lambda-search"></a></dt>
+<dd><p>Settings for the variance-ratio
+(\(\lambda = \tau^2/\sigma^2\)) search: a <code><a href="vw_lambda_search.html">vw_lambda_search</a></code>
+object, a named <code>list</code> of its arguments (<code>grid</code>,
+<code>n_refine</code>, <code>n_refine_rounds</code>), or <code>NULL</code> (default) for
+the defaults. See Details.</p></dd>
 
 
 <dt id="arg-chol-tol">chol_tol<a class="anchor" aria-label="anchor" href="#arg-chol-tol"></a></dt>
@@ -162,22 +171,26 @@ predictors are near-collinear. Default: <code>0</code> (no regularisation).</p><
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A named list of four <code><a href="https://privefl.github.io/bigstatsr/reference/FBM-class.html" class="external-link">FBM</a></code> objects, each of
-dimension described below. Rows correspond to model terms; columns to
-vertices.</p><dl><dt><code>coef</code></dt>
+    <p>A named list of four <code><a href="https://privefl.github.io/bigstatsr/reference/FBM-class.html" class="external-link">FBM</a></code> objects. Columns
+are vertices throughout.</p><dl><dt><code>coef</code></dt>
 <dd><p>\(p \times V\) matrix of fixed-effect estimates \(\hat\beta\).</p></dd>
 
 <dt><code>se</code></dt>
 <dd><p>\(p \times V\) matrix of standard errors.</p></dd>
 
-<dt><code>pval</code></dt>
+<dt><code>p</code></dt>
 <dd><p>\(p \times V\) matrix of two-sided p-values (t-distribution, <code>df</code> degrees of freedom).</p></dd>
 
-<dt><code>variances</code></dt>
-<dd><p>\(2 \times V\) matrix; row 1 = \(\hat\sigma^2_\varepsilon\), row 2 = \(\hat\tau^2 = \hat\lambda \hat\sigma^2_\varepsilon\).</p></dd>
+<dt><code>mfit</code></dt>
+<dd><p>Fit statistics, one row per entry of
+<code>FASTLMM_FIT_STATS</code>: the variance ratio \(\hat\lambda\), the ICC,
+\(\hat\sigma^2_\varepsilon\), \(\hat\tau^2\) and the AIC. The same
+five statistics <code><a href="run_vw_fastlmm.html">run_vw_fastlmm</a></code> reports.</p></dd>
 
 
-</dl></div>
+</dl><p>The maps are also written as <code>.mgh</code> files in <code>outp_dir</code>,
+alongside <code>&lt;hemi&gt;.&lt;measure&gt;.model.summary.yml</code>.</p>
+    </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><strong>Model structure.</strong> The covariance matrix is assumed to follow
@@ -190,7 +203,36 @@ rather than \(O(N^3)\).</p>
 the global Hessian \(A(\lambda) = X^\top V^{-1} X\) and its Cholesky factor,
 then computes the profile (RE)ML log-likelihood per vertex in chunks. The
 \(\lambda\) that maximises the log-likelihood is selected independently for
-each vertex.</p>
+each vertex, and then <strong>refined off the grid</strong>: the winner is bracketed
+between its two neighbours and the bracket narrowed. Without this step the
+variance components carry the discretisation error of the grid, which is
+what happened before version 1.3.10.</p>
+<p><strong>Tuning the variance-ratio search.</strong> The defaults need no attention in
+normal use. <code>lambda_search</code> groups the three knobs that change them:</p>
+<div class="sourceCode"><pre><code><span></span>
+<span><span class="co"># Grid only, no refinement (the behaviour before version 1.3.10)</span></span>
+<span><span class="va">lambda_search</span> <span class="op">=</span> <span class="fu"><a href="../reference/vw_lambda_search.html">vw_lambda_search</a></span><span class="op">(</span>n_refine_rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># A plain named list works too, and is completed with the defaults</span></span>
+<span><span class="va">lambda_search</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">5</span>, by <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+
+<p><code>grid</code> is the coarse pass that locates the optimum; <code>n_refine</code> is
+how many points each refinement round places inside the winning bracket, and
+<code>n_refine_rounds</code> how many times that narrowing repeats. Precision is
+multiplicative in the rounds while the cost is only additive, which is why
+both are exposed rather than one. See <code><a href="vw_lambda_search.html">vw_lambda_search</a></code>.</p>
+<p>Note that this is the <em>same</em> search <code><a href="run_vw_fastlmm.html">run_vw_fastlmm</a></code> uses, only
+grouped by site rather than by participant, so the two pipelines take the
+same <code>lambda_search</code> settings and agree to machine precision on
+equivalent data.</p>
+<p><strong>Why <code>ridge</code> and <code>chol_tol</code> are separate arguments.</strong> They are not
+part of <code>lambda_search</code> because they govern the Cholesky factorisation
+of \(A(\lambda)\) at a <em>given</em> \(\lambda\), which also happens where
+nothing is being searched for (the final refit at the chosen \(\lambda\)).
+They describe the conditioning of the pooled design matrix, not the search.
+They matter more here than elsewhere: the aggregator only ever sees
+\(X^\top X\) summed over sites, so near-collinearity cannot be inspected
+directly and has to be handled numerically.</p>
 <p><strong>Chunked processing.</strong> Vertices are processed in chunks of size
 <code>chunk_size</code> to keep memory usage bounded regardless of surface
 resolution. Results are written directly to memory-mapped <span class="pkg">bigstatsr</span>

@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,6 +46,7 @@
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -71,7 +72,7 @@
                         <h4 data-toc-skip class="author">Serena
 Defina</h4>
             
-            <h4 data-toc-skip class="date">2026-12-02</h4>
+            <h4 data-toc-skip class="date">2026-12-04</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/05-visualize-results.Rmd" class="external-link"><code>vignettes/articles/05-visualize-results.Rmd</code></a></small>
       <div class="d-none name"><code>05-visualize-results.Rmd</code></div>
@@ -181,7 +182,13 @@ provide a file path to <code>to_file</code>, for <a href="example:%60to_file" cl
 path/to/figures/age_area_cws.png`</p>
 <p>This produces a static image in which all views of the brain are
 visible at once, which is usually easier to share and reproduce.</p>
-<p><img src="05-example-png.png" class="r-plt" alt="Example of a verywise input directory structure." width="1700"></p>
+<p><img src="img/05-example-png.png" class="r-plt" alt="Static output of plot_vw_map(): eight views of the cortical surface (left and right lateral, dorsal, anterior, left and right medial, ventral, posterior) showing the association between cortical thickness and attention score in the Generation R cohort. Significant vertices are coloured on a red-to-blue scale from +0.0048 to -0.0048, with non-significant vertices left grey." width="1700"></p>
+<p>The <code>title</code>, <code>cmap</code> and colorbar arguments are
+yours to set, so the same call produces a figure you can drop straight
+into a manuscript. Here is a one-sided effect, plotted on the pial
+surface with a sequential palette and a density plot of the coefficient
+distribution alongside the colorbar:</p>
+<p><img src="img/att.agesqr.area.pial.png" class="r-plt" alt="Static output of plot_vw_map(): eight views of the cortical surface showing the association between cortical surface area and ADHD symptoms. The effect is negative throughout, so the colour scale runs from 0 to -0.0045 in blues and purples, with non-significant vertices left grey. A density plot beside the colorbar shows how the coefficients are distributed." width="1760"></p>
 </div>
 </div>
 <div class="section level2">

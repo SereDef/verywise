@@ -20,3 +20,5 @@
   comparisons](https://seredef.github.io/verywise/articles/07-model-fit-comparison.md):
 - [Running vertex-wise linear
   models](https://seredef.github.io/verywise/articles/08-run-vw-lm.md):
+- [Choosing a multiple testing
+  correction](https://seredef.github.io/verywise/articles/09-multiple-testing-correction.md):

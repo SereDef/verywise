@@ -9,7 +9,7 @@ Monte Carlo cluster correction is requested, the FreeSurfer set-up."><meta prope
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -29,6 +29,7 @@ Monte Carlo cluster correction is requested, the FreeSurfer set-up."><meta prope
     <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
     <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
     <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -83,8 +84,10 @@ Monte Carlo cluster correction is requested, the FreeSurfer set-up.</p>
 
 
 <dt id="arg-mtc">mtc<a class="anchor" aria-label="anchor" href="#arg-mtc"></a></dt>
-<dd><p>Multiple testing correction strategy, already resolved with
-<code><a href="https://rdrr.io/r/base/match.arg.html" class="external-link">match.arg()</a></code> by the caller.</p></dd>
+<dd><p>Multiple testing correction strategies, already resolved with
+<code><a href="check_mtc.html">check_mtc()</a></code> by the caller. Any of <code>"mcz"</code>, <code>"rft"</code>, <code>"fdr"</code> (and
+<code>"tfce"</code>, which needs no validation here), see Details.
+Default: <code>"mcz"</code>.</p></dd>
 
 
 <dt id="arg-fwhm">fwhm<a class="anchor" aria-label="anchor" href="#arg-fwhm"></a></dt>
@@ -93,7 +96,7 @@ check (e.g. in <code><a href="run_vw_meta.html">run_vw_meta()</a></code>, where 
 
 
 <dt id="arg-mcz-thr-cwp-thr">mcz_thr, cwp_thr<a class="anchor" aria-label="anchor" href="#arg-mcz-thr-cwp-thr"></a></dt>
-<dd><p>Monte Carlo and cluster-wise p-value thresholds.</p></dd>
+<dd><p>Cluster-forming and cluster-wise p-value thresholds.</p></dd>
 
 
 <dt id="arg-fs-home">FS_HOME<a class="anchor" aria-label="anchor" href="#arg-fs-home"></a></dt>
@@ -107,6 +110,14 @@ check (e.g. in <code><a href="run_vw_meta.html">run_vw_meta()</a></code>, where 
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>The (possibly reduced) number of cores to use, see <code>check_cores()</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><code>mcz_thr</code> is validated differently depending on the method(s) requested.
+<code>"mcz"</code> can only use the thresholds FreeSurfer ships Monte Carlo simulation
+tables for, so it is restricted to that set. <code>"rft"</code> passes the threshold
+straight to <code>mri_surfcluster --thmin</code> as a continuous
+\(-\log_{10}(p)\) value, so any value in [10, 50] is allowed there.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
