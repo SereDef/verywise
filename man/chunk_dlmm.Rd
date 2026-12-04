@@ -14,7 +14,13 @@ chunk_dlmm(
   chunk_size,
   n_sites,
   REML,
-  df
+  df,
+  XtX = NULL,
+  n_per_group = NULL,
+  n_refine = 8L,
+  n_refine_rounds = 2L,
+  ridge = 0,
+  chol_tol = 1e-12
 )
 }
 \arguments{
@@ -44,6 +50,18 @@ of element-wise squared column sums \eqn{Y_k^\top Y_k}.}
 \item{REML}{Logical. Use REML (\code{TRUE}) or ML (\code{FALSE}) likelihood.}
 
 \item{df}{Integer. Residual degrees of freedom (\eqn{N - p} for REML, \eqn{N} for ML).}
+
+\item{XtX}{Numeric \eqn{p \times p} matrix: the pooled design cross-product
+\eqn{\sum_k X_k^\top X_k}. Required.}
+
+\item{n_per_group}{Integer vector of per-site sample sizes. Required.}
+
+\item{n_refine, n_refine_rounds}{Refinement settings for the variance ratio,
+see \code{\link{vw_lambda_search}}. Set \code{n_refine_rounds = 0} to
+select \eqn{\lambda} from the grid alone.}
+
+\item{ridge, chol_tol}{Numerical stability settings, see
+\code{\link{precompile_fastlmm}}.}
 }
 \value{
 A named list with four matrices, all with \eqn{C} columns:
@@ -51,7 +69,9 @@ A named list with four matrices, all with \eqn{C} columns:
 \item{\code{coef}}{\eqn{p \times C} fixed-effect estimates.}
 \item{\code{se}}{\eqn{p \times C} standard errors.}
 \item{\code{pval}}{\eqn{p \times C} two-sided p-values.}
-\item{\code{bw_var}}{\eqn{2 \times C} variance components; row 1 = \eqn{\hat\sigma^2_\varepsilon}, row 2 = \eqn{\hat\tau^2}.}
+\item{\code{mfit}}{Fit statistics, one row per entry of
+\code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the
+ICC, \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC.}
 }
 }
 \description{
@@ -67,8 +87,10 @@ For each candidate \eqn{\lambda} the dynamic quantities are:
 \deqn{B(\lambda) = X^\top V^{-1} Y = \sum_k \bigl(X_k^\top Y_k - w_k \mathbf{x}_{k1} \mathbf{1}_k^\top Y_k \bigr)}
 \deqn{C(\lambda) = Y^\top V^{-1} Y = \sum_k \bigl(Y_k^\top Y_k - w_k (\mathbf{1}_k^\top Y_k)^2 \bigr)}
 where \eqn{w_k = \lambda / (1 + n_k \lambda)} is the site weight.
-The profile (RE)ML log-likelihood is evaluated at each candidate \eqn{\lambda}
-and the maximiser selected per vertex via \code{\link[base]{max.col}}.
+The profile (RE)ML log-likelihood is evaluated at each candidate
+\eqn{\lambda} and the maximiser selected per vertex, then refined by
+bracket narrowing so that the estimate is not limited to the grid
+(see \code{.lambda_search()}).
 
 Standard errors are derived from \eqn{\text{Var}(\hat\beta) = \hat\sigma^2 A^{-1}},
 with \eqn{A^{-1}} obtained via \code{\link[base]{chol2inv}} from the

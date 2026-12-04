@@ -21,7 +21,41 @@
 #' the global Hessian \eqn{A(\lambda) = X^\top V^{-1} X} and its Cholesky factor,
 #' then computes the profile (RE)ML log-likelihood per vertex in chunks. The
 #' \eqn{\lambda} that maximises the log-likelihood is selected independently for
-#' each vertex.
+#' each vertex, and then **refined off the grid**: the winner is bracketed
+#' between its two neighbours and the bracket narrowed. Without this step the
+#' variance components carry the discretisation error of the grid, which is
+#' what happened before version 1.3.10.
+#'
+#' **Tuning the variance-ratio search.** The defaults need no attention in
+#' normal use. \code{lambda_search} groups the three knobs that change them:
+#'
+#' \preformatted{
+#' # Grid only, no refinement (the behaviour before version 1.3.10)
+#' lambda_search = vw_lambda_search(n_refine_rounds = 0)
+#'
+#' # A plain named list works too, and is completed with the defaults
+#' lambda_search = list(grid = seq(0, 5, by = 0.01))
+#' }
+#'
+#' \code{grid} is the coarse pass that locates the optimum; \code{n_refine} is
+#' how many points each refinement round places inside the winning bracket, and
+#' \code{n_refine_rounds} how many times that narrowing repeats. Precision is
+#' multiplicative in the rounds while the cost is only additive, which is why
+#' both are exposed rather than one. See \code{\link{vw_lambda_search}}.
+#'
+#' Note that this is the *same* search \code{\link{run_vw_fastlmm}} uses, only
+#' grouped by site rather than by participant, so the two pipelines take the
+#' same \code{lambda_search} settings and agree to machine precision on
+#' equivalent data.
+#'
+#' **Why \code{ridge} and \code{chol_tol} are separate arguments.** They are not
+#' part of \code{lambda_search} because they govern the Cholesky factorisation
+#' of \eqn{A(\lambda)} at a *given* \eqn{\lambda}, which also happens where
+#' nothing is being searched for (the final refit at the chosen \eqn{\lambda}).
+#' They describe the conditioning of the pooled design matrix, not the search.
+#' They matter more here than elsewhere: the aggregator only ever sees
+#' \eqn{X^\top X} summed over sites, so near-collinearity cannot be inspected
+#' directly and has to be handled numerically.
 #'
 #' **Chunked processing.** Vertices are processed in chunks of size
 #' \code{chunk_size} to keep memory usage bounded regardless of surface
@@ -46,9 +80,13 @@
 #'   Larger values are faster but use more memory. Default: \code{1000}.
 #' @param REML Logical. If \code{TRUE} (default), use restricted maximum
 #'   likelihood (REML); otherwise use ML.
-#' @param lambda_grid Numeric vector of candidate \eqn{\lambda} values for the
-#'   grid search, or \code{NULL} to use the default log-spaced grid spanning
-#'   \eqn{[10^{-6}, 10^{2}]}.
+#' @param mtc Character vector: multiple testing correction strategy. Only
+#'   \code{"fdr"} (the default) is available here, see Details.
+#' @param lambda_search Settings for the variance-ratio
+#'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{vw_lambda_search}}
+#'   object, a named \code{list} of its arguments (\code{grid},
+#'   \code{n_refine}, \code{n_refine_rounds}), or \code{NULL} (default) for
+#'   the defaults. See Details.
 #' @param chol_tol Numeric. Minimum diagonal pivot in the Cholesky factor below
 #'   which a \eqn{\lambda} value is rejected as numerically singular.
 #'   Default: \code{1e-12}.
@@ -57,15 +95,19 @@
 #'   predictors are near-collinear. Default: \code{0} (no regularisation).
 #' @param verbose Logical. Whether to print progress messages. Default: \code{TRUE}.
 #'
-#' @return A named list of four \code{\link[bigstatsr]{FBM}} objects, each of
-#'   dimension described below. Rows correspond to model terms; columns to
-#'   vertices.
+#' @return A named list of four \code{\link[bigstatsr]{FBM}} objects. Columns
+#'   are vertices throughout.
 #' \describe{
 #'   \item{\code{coef}}{\eqn{p \times V} matrix of fixed-effect estimates \eqn{\hat\beta}.}
 #'   \item{\code{se}}{\eqn{p \times V} matrix of standard errors.}
-#'   \item{\code{pval}}{\eqn{p \times V} matrix of two-sided p-values (t-distribution, \code{df} degrees of freedom).}
-#'   \item{\code{variances}}{\eqn{2 \times V} matrix; row 1 = \eqn{\hat\sigma^2_\varepsilon}, row 2 = \eqn{\hat\tau^2 = \hat\lambda \hat\sigma^2_\varepsilon}.}
+#'   \item{\code{p}}{\eqn{p \times V} matrix of two-sided p-values (t-distribution, \code{df} degrees of freedom).}
+#'   \item{\code{mfit}}{Fit statistics, one row per entry of
+#'     \code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the ICC,
+#'     \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC. The same
+#'     five statistics \code{\link{run_vw_fastlmm}} reports.}
 #' }
+#'   The maps are also written as \code{.mgh} files in \code{outp_dir},
+#'   alongside \code{<hemi>.<measure>.model.summary.yml}.
 #'
 #' @seealso \code{\link{chunk_dlmm}}, \code{\link{decompress_site_payloads}},
 #'   \code{\link{vw_logLL}}
@@ -88,8 +130,8 @@ run_vw_fed_aggr <- function(
   chunk_size = 1000,
   # Modeling 
   REML = TRUE,
-  lambda_grid = NULL,
-  # refine_steps = 2L,
+  mtc = 'fdr',
+  lambda_search = NULL,
   chol_tol = 1e-12,
   ridge = 0,
   verbose = TRUE) {
@@ -107,6 +149,8 @@ run_vw_fed_aggr <- function(
 
   vw_message(' ', verbose = verbose)
   if (verbose) cli::cli_progress_step('Load site payloads', spinner=TRUE)
+
+  start.time <- Sys.time()
 
   site_payloads <- decompress_site_payloads(site_names, inpt_dir, hemi, measure)
 
@@ -145,49 +189,47 @@ run_vw_fed_aggr <- function(
     'Aggregate "static" (i.e. not vertex-dependent) site stats', spinner=TRUE)
 
   # Auto grid: wide but not absurd; assumes lambda mostly in [1e-6, 1e2]
-  lambda_grid <- check_lambda_grid(lambda_grid)
+  mtc <- check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_fed_aggr")
 
-  # Profile lambda (static): w(λ), A(λ),
+  unavailable <- intersect(c(MTC_CLUSTER_METHODS, "tfce"), mtc)
+
+  if (length(unavailable)) {
+    vw_error(c(
+      "x" = "{.or {.val {unavailable}}} {?is/are} not available in
+             {.fn run_vw_fed_aggr}.",
+      "i" = "Cluster-wise correction needs an estimate of the residual
+             smoothness, and threshold-free cluster enhancement needs a
+             permutation null. Both require individual-level data, which the
+             aggregator never sees: it only receives each site's summary
+             statistics.",
+      ">" = "Use {.code mtc = \"fdr\"} here. For cluster-wise correction, run
+             the sites through {.fn run_vw_lmm} or {.fn run_vw_fastlmm} and
+             combine them with {.fn run_vw_meta}."))
+  }
+
+  lambda_search <- check_lambda_search(lambda_search)
+  lambda_grid <- lambda_search$grid
+
+  # Profile lambda (static): w(λ), A(λ), and the log-determinants.
+  #
+  # This is exactly the same algebra `run_vw_fastlmm()` uses, where the groups
+  # are participants rather than sites, so it lives in one place
+  # (`.fastlmm_lambda_profile()`) and is adapted to here. The federated payload
+  # arrives as one entry per site, which only has to be assembled into the
+  # p x K matrix of group sums and the pooled cross-product:
+  #
+  #   sum_k (X_k'X_k - w_k (X_k'1)(1'X_k))  =  X'X - G diag(w) G'
+  #
+  G_sites <- do.call(cbind, site_payloads$X1)          # p x K
+  XtX_all <- Reduce("+", site_payloads$XtX)            # p x p
+
   lambda_prof <- Filter(Negate(is.null), lapply(lambda_grid, function(lambda) {
-
-    # Site weight: how much "shrinkage" or correlation is attributed
-    # to the random effect for each site (under this ratio)
-    site_weights <- lambda / (1 + site_payloads$n_obs * lambda)  # dim: K
-
-    # Reconstruct the global Hessian matrix A(λ) from site-specific X matrices
-    Amat <- Reduce("+", Map(\(XtX, X1, wk) XtX - wk * tcrossprod(X1),
-                   site_payloads$XtX, site_payloads$X1, as.list(site_weights))) # dim: p x p
-
-    # (Optional) regularization
-    # Add a ridge penalty to the diagonal for numerical stability or regularization, 
-    # common in high-dimensional settings or when A is near-singular.
-    if (ridge > 0) Amat <- Amat + diag(ridge, p)
-    
-    # Cholesky factorization: decompose A into RtR
-    # This factorized form is used later to efficiently solve for β_hat(λ)
-    # via forward/backward substitution.
-    Rmat <- vw_chol(Amat, tol = chol_tol) # dim: p x p (upper triangle)
-
-    # If this A(λ) is not positive-definite (or is nearly singular),
-    # skip this λ value. I only consider variance ratios where the resulting model 
-    # is identifiable and stable.
-    if (is.null(Rmat)) return(NULL)
-    
-    # Compute log-determinant of A(λ), given its Cholesky factor R
-    # Note: I use the sum of the natural log of each diagonal element insted of 
-    # det(A) to avoid extreme numbers
-    logdetA <- 2 * sum(log(diag(Rmat))) # dim: 1
-    
-    # Compute log-determinant of the block-diagonal covariance matrix V(λ)
-    # (ignoring constant terms). In a LMM with random intercepts, the 
-    # covariance matrix for site i is Vi = σϵ^2 (Ini + λJni) where 
-    # Jni is ni × ni matrix of 1...
-    logdetV <- sum(log1p(site_payloads$n_obs * lambda)) # dim: 1
-
-    # logdetA and logdetV are used to compute the REML or ML profile likelihood 
-    # value for the current λ (so one can pick the best λ).
-
-    list(lambda = lambda, w = site_weights, R = Rmat, logdetA = logdetA, logdetV = logdetV)
+    .fastlmm_lambda_profile(lambda,
+                            XtX = XtX_all,
+                            G = G_sites,
+                            n_per_group = site_payloads$n_obs,
+                            ridge = ridge,
+                            chol_tol = chol_tol)
   }))
 
   # TODO: if all grid points fail (e.g., due to highly collinear predictors or insufficient data), 
@@ -216,7 +258,7 @@ run_vw_fed_aggr <- function(
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
   # Temporary output matrices
-  res_bk_names <- c("coef", "se", "p", 'var') #, "fitstats", "resid") # "t",
+  res_bk_names <- c("coef", "se", "p", "mfit")
   res_bk_paths <- build_output_bks(result_path, res_bk_names = res_bk_names,
                                    verbose = verbose)
 
@@ -228,8 +270,9 @@ run_vw_fed_aggr <- function(
                          backingfile = res_bk_paths["se"])    # Standard errors
   p_vw <- bigstatsr::FBM(p, vw_n, init = 1, type = fbm_precision,
                          backingfile = res_bk_paths["p"])     # P values
-  v_vw <- bigstatsr::FBM(2, vw_n, init = 0, type = fbm_precision,
-                         backingfile = res_bk_paths["var"]) # variances
+  v_vw <- bigstatsr::FBM(length(FASTLMM_FIT_STATS), vw_n, init = NA_real_,
+                         type = fbm_precision,
+                         backingfile = res_bk_paths["mfit"]) # variance components
   
   
   # log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
@@ -260,27 +303,87 @@ run_vw_fed_aggr <- function(
       sumY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[1, chunk]) # 1tY
       YtY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[2, chunk]) # sum sq Y
 
-      chunk_stats <- chunk_dlmm(lambda_prof = lambda_prof, 
+      chunk_stats <- chunk_dlmm(lambda_prof = lambda_prof,
                               X1 = site_payloads$X1,
                               XtY = XtY_chunk,
                               sumY = sumY_chunk,
                               YtY = YtY_chunk,
-                              n_terms = p, 
+                              n_terms = p,
                               chunk_size = actual_chunk_size,
-                              n_sites = K, 
-                              REML = REML, df = df)
+                              n_sites = K,
+                              REML = REML, df = df,
+                              # Let the solver refine the variance ratio off
+                              # the grid, rather than being limited to it
+                              XtX = XtX_all,
+                              n_per_group = site_payloads$n_obs,
+                              n_refine = lambda_search$n_refine,
+                              n_refine_rounds = lambda_search$n_refine_rounds,
+                              ridge = ridge, chol_tol = chol_tol)
       
       # # Write results to their respective FBM
       c_vw[, chunk] <- chunk_stats$coef
       s_vw[, chunk] <- chunk_stats$se
       p_vw[, chunk] <- chunk_stats$pval
-      v_vw[, chunk] <- chunk_stats$bw_var
+      v_vw[, chunk] <- chunk_stats$mfit
 
     } 
   })
   
   if (verbose) cli::cli_progress_done()
-  vw_message("Done! :)", type='step', verbose = verbose)
-  
-  list(coef = c_vw, se = s_vw, pval = p_vw, variances = v_vw)
+
+  # Post-processing ============================================================
+  vw_message("Post-processing", type = 'step', verbose = verbose)
+
+  out <- list(coef = c_vw, se = s_vw, p = p_vw, mfit = v_vw)
+
+  # Save model statistics as .mgh, plus whatever extra map `mtc` asks for
+  convert_to_mgh(out, result_path,
+                 fixed_terms = site_payloads$terms,
+                 mfit_names = FASTLMM_FIT_STATS,
+                 stat_names = c(names(out), vw_pval_transform(mtc)),
+                 verbose = verbose)
+
+  model_fit_summary <- vw_summarize_fastlmm_fit(fitstats = out$mfit,
+                                                verbose = verbose)
+
+  model_res_summary <- vw_summarize_model_est(coef = out$coef,
+                                              term_names = site_payloads$terms,
+                                              verbose = verbose)
+
+  end.time <- Sys.time()
+
+  # A record of the run, as every other pipeline writes. It matters more here
+  # than elsewhere: the aggregator is the only place where who contributed what
+  # is known, and the per-site payloads are usually discarded afterwards.
+  yaml::write_yaml(
+    list(
+      'model' = model_desc,
+      'model_type' = 'distributed linear mixed model',
+      'random_intercept' = 'site',
+      'n_sites' = K,
+      'sites' = as.list(stats::setNames(as.integer(site_payloads$n_obs),
+                                        site_names)),
+      'n_observations' = as.integer(N),
+      'residual_df' = as.integer(df),
+      'REML' = REML,
+      'lambda_search' = c(.lambda_search_summary(lambda_search),
+                          list('n_grid_usable' = length(lambda_prof))),
+      'n_vertices' = as.integer(count_vertices(fs_template)),
+      'n_vertices_effective' = length(good_verts),
+      'multiple_testing_correction' = mtc,
+      'model_fit' = model_fit_summary,
+      'results' = model_res_summary,
+      # Each site reports the version it ran, so a mismatch stays visible after
+      # the payloads are gone
+      'site_verywise_version' = as.list(site_payloads$verywise_version),
+      'site_date_created' = as.list(site_payloads$date_created),
+      'random_seed' = as.integer(seed),
+      'date' = as.character(Sys.Date()),
+      'computation_time_min' = difftime(end.time, start.time, units = "mins"),
+      'verywise_version' = as.character(utils::packageVersion('verywise'))),
+    file = paste0(result_path, ".model.summary.yml"), column.major = FALSE)
+
+  vw_message("Done! :)", type = 'step', verbose = verbose)
+
+  out
 }

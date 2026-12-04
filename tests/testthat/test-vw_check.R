@@ -223,3 +223,62 @@ test_that("check_numeric_param: passes for valid inputs", {
 #   expect_error(check_freesurfer_setup(not_fs_home),
 #                regexp = 'not a FREESURFER_HOME directory')
 # })
+
+# ==============================================================================
+# check_mtc
+# ==============================================================================
+
+test_that("check_mtc accepts a single strategy", {
+  expect_equal(check_mtc("mcz"), "mcz")
+  expect_equal(check_mtc("fdr"), "fdr")
+  expect_equal(check_mtc("rft"), "rft")
+})
+
+test_that("check_mtc accepts several strategies and canonicalises them", {
+  expect_equal(check_mtc(c("fdr", "rft")), c("rft", "fdr"))
+  # order follows MTC_METHODS, not the order the user typed
+  expect_equal(check_mtc(c("rft", "fdr", "mcz")), c("mcz", "rft", "fdr"))
+  # duplicates are dropped
+  expect_equal(check_mtc(c("fdr", "fdr", "mcz")), c("mcz", "fdr"))
+})
+
+test_that("check_mtc rejects unknown strategies", {
+  expect_error(check_mtc("nonsense"), regexp = "Unknown multiple testing correction")
+  # named even when mixed with valid ones
+  expect_error(check_mtc(c("fdr", "bogus")), regexp = "bogus")
+})
+
+test_that("check_mtc rejects non-character and empty input", {
+  expect_error(check_mtc(42), regexp = "must be a character vector")
+  expect_error(check_mtc(character(0)), regexp = "must be a character vector")
+  expect_error(check_mtc(NULL), regexp = "must be a character vector")
+})
+
+test_that("check_mtc gates tfce on the pipeline", {
+  # Not available in the lme4-based pipelines...
+  expect_error(check_mtc("tfce", allow_tfce = FALSE, call_fn = "run_vw_lmm"),
+               regexp = "not available in")
+  # ... and the message points at the pipeline that does support it
+  expect_error(check_mtc("tfce", allow_tfce = FALSE), regexp = "run_vw_lm")
+  # ... but fine where a permutation null is affordable
+  expect_equal(check_mtc("tfce", allow_tfce = TRUE), "tfce")
+  expect_equal(check_mtc(c("tfce", "fdr"), allow_tfce = TRUE), c("fdr", "tfce"))
+})
+
+# ==============================================================================
+# vw_pval_transform
+# ==============================================================================
+
+test_that("vw_pval_transform maps strategies to the extra output maps", {
+  # FDR needs its own adjusted map
+  expect_equal(vw_pval_transform("fdr"), "fdr")
+  # both cluster-wise methods read the -log10(p) map, and only need it once
+  expect_equal(vw_pval_transform("mcz"), "-log10p")
+  expect_equal(vw_pval_transform("rft"), "-log10p")
+  expect_equal(vw_pval_transform(c("mcz", "rft")), "-log10p")
+  # combinations
+  expect_equal(vw_pval_transform(c("fdr", "rft")), c("-log10p", "fdr"))
+  expect_equal(vw_pval_transform(c("fdr", "mcz", "rft")), c("-log10p", "fdr"))
+  # tfce builds its own maps from the permutation null
+  expect_equal(vw_pval_transform("tfce"), character(0))
+})

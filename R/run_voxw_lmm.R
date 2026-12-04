@@ -8,8 +8,14 @@
 #' the [single_lmm()] function.
 #'
 #' The function supports analysis of both single and multiple imputed datasets.
-#' --TODO-- It also automatically handles roi masking, and provides cluster-wise
-#' correction for multiple testing using cluster size permutation.
+#' --TODO-- It also automatically handles roi masking.
+#'
+#' Multiple testing correction here is **false discovery rate only, and not
+#' configurable**: unlike the surface pipelines there is no `mtc` argument. The
+#' cluster-wise methods rely on FreeSurfer's surface tools (`mris_fwhm` and
+#' `mri_surfcluster`), which do not apply to volumes, and threshold-free cluster
+#' enhancement would need voxel (rather than vertex) adjacency. See the section
+#' below for what the other pipelines offer.
 #'
 #' @param formula A model formula object. This should specify a linear mixed
 #'   model \code{lme4} syntax. The outcome variable should be one of the
@@ -61,8 +67,8 @@
 #' \strong{Statistical Approach:}
 #' The function uses \code{lme4::lmer()} for mixed-effects modeling, enabling
 #' analysis of longitudinal and hierarchical data. P-values are computed using
-#' the t-as-z approximation, with cluster-wise correction applied using
-#' --TODO--.
+#' the t-as-z approximation, and corrected for multiple testing with the
+#' Benjamini-Hochberg false discovery rate (written to the `*.fdr.mgh` maps).
 #'
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
@@ -115,6 +121,8 @@
 #' @seealso
 #' [single_lmm()] for single-voxel modeling
 #'
+#'
+#' @inheritSection check_mtc Multiple testing correction
 #'
 #' @author Serena Defina, 2026.
 #'

@@ -279,7 +279,170 @@ check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
   return(invisible(NULL))
 }
 
-check_numeric_param <- function(param, lower = -Inf, upper = Inf, 
+#' @title Validate the multiple testing correction strategy
+#'
+#' @description
+#' Resolves and validates the `mtc` argument of the `run_*` functions. Unlike a
+#' plain [match.arg()], `mtc` may name **several** strategies, so that a single
+#' run can produce e.g. both FDR-adjusted p-values and cluster-wise corrected
+#' maps (`mtc = c("mcz", "rft")`).
+#'
+#' @param mtc Character vector of correction strategies. Any of:
+#'   \itemize{
+#'     \item `"fdr"` - Benjamini-Hochberg false discovery rate (vertex-wise),
+#'     \item `"mcz"` - FreeSurfer Monte Carlo cluster correction (cluster-wise
+#'       FWE, requires the pre-computed CSD tables, i.e. `fsaverage` only),
+#'     \item `"rft"` - Gaussian random field theory cluster correction
+#'       (cluster-wise FWE, works at any `fs_template`),
+#'     \item `"tfce"` - threshold-free cluster enhancement (vertex-wise FWE,
+#'       permutation based; only available in the single-level pipelines).
+#'   }
+#' @param allow_tfce Logical. Whether the calling pipeline supports permutation
+#'   based TFCE. `TRUE` only for the closed-form pipelines (see Details).
+#' @param call_fn Character string naming the calling function, used in the
+#'   error message.
+#'
+#' @section Multiple testing correction:
+#'
+#' Not every pipeline supports every strategy:
+#'
+#' | **function** | **model** | **`mtc` options** | **default** |
+#' |---|---|---|---|
+#' | [run_vw_lm()] | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
+#' | [run_vw_fastlmm()] | linear mixed model, one random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
+#' | [run_vw_lmm()] | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+#' | [run_vw_lmm2()] | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+#' | [run_vw_meta()] | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+#' | [run_vw_fed_aggr()] | federated / distributed linear mixed model | `"fdr"` only | `"fdr"` |
+#' | [run_voxw_lmm()] | voxel-wise linear mixed model | `"fdr"` only, not configurable | `"fdr"` |
+#'
+#' `mtc` accepts a **vector**, so several strategies can be combined in one
+#' run (e.g. `mtc = c("mcz", "rft")`); each writes its own output maps.
+#'
+#' \strong{Why only some pipelines offer `"tfce"`.} It needs a permutation
+#' null, i.e. the whole statistic map refitted hundreds of times, which is only
+#' affordable where the model is solved in closed form and vectorized over
+#' vertices: [run_vw_lm()] and [run_vw_fastlmm()]. The [lme4::lmer()]-based
+#' pipelines fit one model per vertex, so the same null would mean hundreds of
+#' thousands of optimizer runs per permutation.
+#'
+#' For repeated measures, observations are also not freely exchangeable.
+#' [run_vw_fastlmm()] handles that with restricted permutation, shuffling within
+#' and between the exchangeability blocks its grouping factor induces (see
+#' [vw_perm_blocks()]).
+#'
+#' \strong{Why the cluster-wise methods are unavailable in two pipelines.}
+#' [run_voxw_lmm()] works on volumes, while the machinery here is surface-based
+#' (`mris_fwhm` and `mri_surfcluster`). [run_vw_fed_aggr()] only ever sees
+#' per-site sufficient statistics, never individual-level data, so there are no
+#' residuals to estimate a smoothness from and nothing to permute.
+#'
+#' \strong{Why `"mcz"` is not always available in practice.} It needs the Monte
+#' Carlo simulation tables that FreeSurfer only ships for `fsaverage`. At a
+#' lower-resolution `fs_template` there is nothing to look up, so `verywise`
+#' falls back to `"rft"`, which derives the same cluster-level inference
+#' analytically and needs no tables. The substitution is reported at runtime,
+#' and the outputs name the method that actually ran (`rft_clust`, `*.grf.*`,
+#' and `multiple_testing_correction` in the model summary).
+#'
+#' See `vignette("09-multiple-testing-correction")` for how to choose between
+#' them.
+#'
+#' @returns A de-duplicated character vector of valid strategies.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+check_mtc <- function(mtc, allow_tfce = FALSE, call_fn = "run_vw_lmm") {
+
+  if (!is.character(mtc) || !length(mtc)) {
+    vw_error(c("x" = "{.arg mtc} must be a character vector.",
+               "i" = "Choose one or more of: {.or {.val {MTC_METHODS}}}."))
+  }
+
+  unknown <- setdiff(mtc, MTC_METHODS)
+
+  if (length(unknown)) {
+    vw_error(c("x" = "Unknown multiple testing correction: {.or {.val {unknown}}}.",
+               "i" = "Choose one or more of: {.or {.val {MTC_METHODS}}}."))
+  }
+
+  # Keep the canonical order rather than the order the user typed them in, so
+  # that downstream output (and the yaml summary) is stable
+  mtc <- MTC_METHODS[MTC_METHODS %in% mtc]
+
+  if ("tfce" %in% mtc && !allow_tfce) {
+    vw_error(c(
+      "x" = "{.val tfce} is not available in {.fn {call_fn}}.",
+      "i" = "Threshold-free cluster enhancement needs a permutation null, which
+             is only affordable for models solved in closed form.",
+      ">" = "Use {.fn run_vw_lm} for single-level models, or choose
+             {.or {.val {setdiff(MTC_METHODS, 'tfce')}}} here."))
+  }
+
+  mtc
+}
+
+
+#' @title Validate the TFCE settings before a long run starts
+#'
+#' @description
+#' Checks that a `tfce_control` object is usable *before* the models are fitted:
+#' that the terms were named, and that the two suggested packages and the mesh
+#' adjacency a permutation run needs are actually available.
+#'
+#' Failing here costs seconds. Failing after the model fitting step would throw
+#' away however long that took.
+#'
+#' @param tfce_control A `vw_tfce_control` object, see [vw_tfce_control()], or
+#'   `NULL`.
+#' @param fs_template,hemi,FS_HOME Passed to [vw_mesh_edges()] to confirm the
+#'   mesh can be read (and to warm its cache).
+#' @param verbose Logical.
+#'
+#' @returns The validated `vw_tfce_control` object.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+check_tfce_control <- function(tfce_control, fs_template, hemi,
+                               FS_HOME = Sys.getenv("FREESURFER_HOME"),
+                               verbose = TRUE) {
+
+  if (is.null(tfce_control)) {
+    vw_error(c(
+      "x" = "{.code mtc} includes {.val tfce}, but no {.arg tfce_control} was given.",
+      ">" = "TFCE needs a permutation run per term, so the term(s) to correct
+             must be named: {.code tfce_control = vw_tfce_control(terms = \"age\")}."))
+  }
+
+  if (!inherits(tfce_control, "vw_tfce_control")) {
+    vw_error(c("x" = "{.arg tfce_control} must be built with {.fn vw_tfce_control}.",
+               "i" = "Got {.cls {class(tfce_control)}}."))
+  }
+
+  if (is.null(tfce_control$terms)) {
+    vw_error(c(
+      "x" = "{.arg tfce_control} does not name any term to correct.",
+      ">" = "Set {.code vw_tfce_control(terms = ...)} using the names in the
+             {.file stack_names.txt} output file."))
+  }
+
+  # Both are suggested dependencies, so check up front rather than mid-run
+  require_packages('igraph', call_fn = 'run_vw_lm')
+
+  # Confirm the mesh is readable (and cache it, so the workers do not each
+  # parse the surface file)
+  vw_mesh_edges(fs_template = fs_template, hemi = hemi, FS_HOME = FS_HOME,
+                verbose = verbose)
+
+  tfce_control
+}
+
+
+check_numeric_param <- function(param, lower = -Inf, upper = Inf,
   integer = FALSE, set = NULL) {
   
   param_name <- deparse(substitute(param))
@@ -352,13 +515,79 @@ check_row_match <- function(ss_file, pheno, folder_ids) {
 
 check_lambda_grid <- function(lambda_grid) {
 
-  # Auto grid: wide but not absurd; assumes lambda mostly in [1e-6, 1e2]
+  # The default grid is written once, in the signature of `vw_lambda_search()`,
+  # where `?vw_lambda_search` and `args()` show it. Read it from there rather
+  # than keeping a second copy here that could drift.
   if (is.null(lambda_grid)) {
-    lambda_grid <- c(0, 10^seq(-6, 2, length.out = 40))
+    lambda_grid <- eval(formals(vw_lambda_search)$grid)
   } else {
     lambda_grid <- as.numeric(lambda_grid)
-    if (any(!is.finite(lambda_grid)) || any(lambda_grid < 0)) stop("lambda_grid must be finite and >= 0.")
+    if (!length(lambda_grid) || any(!is.finite(lambda_grid)) ||
+        any(lambda_grid < 0)) {
+      vw_error(c("x" = "{.arg grid} must be finite and non-negative.",
+                 "i" = "See {.fn vw_lambda_search}."))
+    }
+    lambda_grid <- sort(unique(lambda_grid))
   }
 
   lambda_grid
+}
+
+
+#' @title Validate the variance-ratio search settings
+#'
+#' @description
+#' Accepts either a [vw_lambda_search()] object or a plain named `list` holding
+#' any subset of its arguments, so both of these work:
+#'
+#' ```r
+#' lambda_search = vw_lambda_search(n_refine_rounds = 0)
+#' lambda_search = list(n_refine_rounds = 0)
+#' ```
+#'
+#' A partial list is completed with the defaults. `NULL` gives the defaults.
+#'
+#' @param lambda_search A `vw_lambda_search` object, a named `list`, or `NULL`.
+#'
+#' @returns A validated `vw_lambda_search` object.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+check_lambda_search <- function(lambda_search) {
+
+  if (is.null(lambda_search)) return(vw_lambda_search())
+
+  if (inherits(lambda_search, "vw_lambda_search")) return(lambda_search)
+
+  if (!is.list(lambda_search)) {
+    vw_error(c(
+      "x" = "{.arg lambda_search} must be built with {.fn vw_lambda_search},
+             or be a named list of its arguments.",
+      "i" = "Got {.cls {class(lambda_search)}}.",
+      ">" = "A bare grid now goes in the {.field grid} element:
+             {.code lambda_search = list(grid = ...)}."))
+  }
+
+  known <- names(formals(vw_lambda_search))
+  given <- names(lambda_search)
+
+  if (is.null(given) || any(!nzchar(given))) {
+    vw_error(c("x" = "Every element of {.arg lambda_search} must be named.",
+               "i" = "Expected {.or {.field {known}}}."))
+  }
+
+  # Reject rather than ignore: a typo here would silently leave the default in
+  # place, and the run would look like it honoured the request
+  unknown <- setdiff(given, known)
+
+  if (length(unknown)) {
+    vw_error(c("x" = "Unknown {.arg lambda_search} element{?s}:
+                      {.field {unknown}}.",
+               "i" = "Expected {.or {.field {known}}}.",
+               ">" = "See {.fn vw_lambda_search}."))
+  }
+
+  do.call(vw_lambda_search, lambda_search)
 }

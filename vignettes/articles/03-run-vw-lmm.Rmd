@@ -199,7 +199,7 @@ Once `run_vw_lmm` has done its thing, you should find a series of files in your 
 ```{r, echo = FALSE}
 #| fig.alt: >
 #|   Example of a phenotype data frame.
-knitr::include_graphics("03-output-structure.png", dpi=200)
+knitr::include_graphics("img/03-output-structure.png", dpi=200)
 ```
 
 Each fixed effect term you have included in the model, will get its set of vertex-wise coefficients, SEs, p-values and (optionally) significant clusters. The `stack_names.txt` file contains the mapping that you (and `verywise`) an use to identify which stack corresponds to what term. 
@@ -218,6 +218,173 @@ The model fit outputs are discussed more in detail in [this article](07-model-fi
 In `verywise` p-values are are calculated using the **t-as-z** approximation (i.e. assuming a Gaussian distribution of observations conditional on fixed and random effects). This approximation works well for under certain conditions (i.e. large sample sizes, and balanced designs with single or nested random effects only; see [Luke (2017)](https://doi-org.eur.idm.oclc.org/10.3758/s13428-016-0809-y)). 
 
 Please note that more complex designs benefit from alternative approximations (Satterthwaite, Kenward-Roger) that are not yet implemented directly in `verywise` (but can be obtained using the `pbkrtest` or `lmerTest` packages)
+
+## Three engines for the same model
+
+`verywise` ships three functions that fit a vertex-wise linear mixed model.
+They are not alternatives in the usual sense: two of them are very close cousins, 
+the third one trades flexibility for speed.
+
+| function | how it fits | random effects | `mtc = "tfce"` |
+|---|---|---|---|
+| `run_vw_lmm` | `lme4::lmer()` per vertex, refitted from a pre-compiled template with `stats::update()` | anything `lme4` accepts | no |
+| `run_vw_lmm2` | `lme4::lmer()` per vertex, built from scratch each time | anything `lme4` accepts | no |
+| `run_vw_fastlmm` | closed form, vectorized over vertices | **one random intercept only** | **yes** |
+
+### `run_vw_lmm` vs `run_vw_lmm2`
+
+These two run the same optimizer and are both maximally flexible in terms of model 
+specification. The difference is that `run_vw_lmm` saves time by compiling the model 
+once and updating it at each vertex (via `refit_lmm()`), whereas `run_vw_lmm2` 
+rebuilds the model every time (via `single_lmm()`).
+
+If you suspect the random-effect structure to be genuinely different across vertices
+use `run_vw_lmm2`, to avoid the template reuse masking that variability. Otherwise
+`run_vw_lmm` will give you the same answer for less compute.
+
+### `run_vw_fastlmm`
+
+Simpler models with a **single random intercept** (e.g. classic longitudinal 
+design: `(1 | id)`) can be solved in closed form rather than by an optimizer, 
+and can be vectorized so that a whole chunk of vertices is fitted with a
+handful of matrix products. In a nutshell, this can be done much quicker.
+
+```{r fast, eval=FALSE}
+run_vw_fastlmm(
+  formula = vw_thickness ~ age + sex + site + (1 | id),
+  pheno = pheno,
+  subj_dir = "/path/to/freesurfer/subjects",
+  outp_dir = "/path/to/output"
+)
+```
+
+The arguments are the same as `run_vw_lmm`, except for `lmm_control` and `weights`
+(per-observation weights break the covariance structure the closed form relies on).
+There is one extra argument, `lambda_search`, described
+[below](#tuning-the-variance-ratio-search).
+
+> Note: `run_vw_fastlmm` <ins>cannot</ins> handle random slopes (e.g.
+`(age | id)`), nested (`(1 | site/id)`) or crossed (` (1 | id) + (1 | site)`) random
+intercepts.
+
+#### Tuning the variance-ratio search {#tuning-the-variance-ratio-search}
+
+**You can skip this section.** The defaults are fine for essentially any
+dataset; this is here for the rare case where they are not, and because it
+explains where `run_vw_fastlmm`'s one approximation comes from.
+
+The closed form needs only a single unknown to be searched for: the **variance
+ratio** $\lambda = \tau^2/\sigma^2$, the between-group variance relative to the
+residual variance. (Equivalently the ICC, $\lambda/(1+\lambda)$.) Everything
+else follows from it in closed form. `verywise` finds it per vertex in two
+stages:
+
+1. **A coarse grid.** Every $\lambda$ in `grid` is evaluated at every vertex.
+   This only has to find the right basin. The default grid is $0$ plus 40
+   log-spaced values from $10^{-6}$ to $10^{2}$ — an ICC from 0 to 0.99.
+2. **Refinement.** Each vertex's winner is bracketed between its two grid
+   neighbours, and that bracket is narrowed.
+
+`vw_lambda_search()` groups the three knobs:
+
+```{r lambda-search, eval=FALSE}
+run_vw_fastlmm(
+  ...,
+  lambda_search = vw_lambda_search(
+    grid = NULL,          # NULL = the default grid above
+    n_refine = 8,         # new values tried inside the bracket, per round
+    n_refine_rounds = 2   # how many times to narrow it
+  )
+)
+```
+
+A plain named list works too, and is completed with the defaults — so the
+common case is short:
+
+```{r lambda-search-short, eval=FALSE}
+# Grid only, no refinement
+run_vw_fastlmm(..., lambda_search = list(n_refine_rounds = 0))
+```
+
+**Why two refinement arguments and not one?** Because they are different axes.
+`n_refine` is the *width* of a round: placing `n_refine` points inside a
+bracket splits it into `n_refine + 1` pieces, so one round narrows it by that
+factor. `n_refine_rounds` is the *depth*. Precision is therefore
+multiplicative in the rounds while the cost grows only additively, and that is
+worth a lot. Counting the matrix factorizations that dominate the work:
+
+| `n_refine` | `n_refine_rounds` | bracket narrowed by | factorizations |
+|---|---|---|---|
+| 8 | 1 | 9× | 85 |
+| **8** | **2** | **81×** | **294** |
+| 80 | 1 | 81× | 361 |
+| 2 | 6 | 729× | 487 |
+| 728 | 1 | 729× | 2399 |
+
+The same precision costs 5–8× more if you are forced to buy it in a single wide
+round. (Default row in bold.)
+
+**When to actually change this.**
+
+- `n_refine_rounds = 0` turns refinement off and takes $\hat\lambda$ straight
+  from the grid. It is faster, and it is where the `3.3e-03` SE disagreement
+  with `run_vw_lmm` in the table above would grow to a few percent on
+  $\hat\tau^2$. Reach for it only to reproduce an older run, or if you care
+  about $\hat\beta$ alone — the fixed effects are far less sensitive to
+  $\lambda$ than the variance components are.
+- **Raising** them is almost never worth it. $\hat\lambda$ has a sampling
+  standard error of order $\sqrt{2/K}$ with $K$ groups — about 22% with 40
+  participants — and the default 81-fold narrowing is already orders of
+  magnitude inside that. Refining further resolves noise, not signal.
+- **`grid`** is the one worth touching. If the reported $\hat\lambda$ piles up
+  at the first or last grid value, the optimum lies outside the grid and no
+  amount of refinement will find it: widen `grid` instead.
+
+Whatever you use is recorded under `lambda_search` in
+`<hemi>.<measure>.model.summary.yml`, so a run documents its own settings.
+
+### Agreement and benchmarking
+
+On 100 participants with 3 sessions at `fsaverage4`, fitting `vw_area ~ age + sex + (1 | id)`:
+
+| comparison | coefficient difference, in units of its own SE | agreement on *p* < 0.05 |
+|---|---|---|
+| `run_vw_lmm` vs `run_vw_lmm2` | 1.1e-05 | 100% |
+| `run_vw_lmm` vs `run_vw_fastlmm` | 3.3e-03 | 100% |
+
+The first pair agree to numerical precision (as they should). `run_vw_fastlmm` agrees to 
+within the resolution of its variance-ratio search (aka the approximation it makes).
+
+*What?* There is a coefficient difference of 3.3e-03 SEs, i.e. a disagreement 3000 times 
+smaller than the uncertainty you already have on that coefficient. Inference is largely 
+unaffected (the two agree on every vertex at *p* < 0.05).
+
+*How much faster?* On a single core:
+
+| engine | `fsaverage4` (2,562 vertices) | `fsaverage5` (10,242 vertices) |
+|---|---|---|
+| `run_vw_lmm` | 2.8 s | 9.4 s |
+| `run_vw_lmm2` | 3.4 s | 13.1 s |
+| `run_vw_fastlmm` | 0.4 s | 0.8 s |
+| speedup | 7.7x | 11.6x |
+
+The gap widens at higher resolutions (where the cost of building the super-subject matrix 
+stops dominating) and with higher sample size (because an optimizer run per vertex gets more 
+expensive as *n* grows while the closed form stays vectorized).
+
+### Which should I use?
+
+- **One random intercept?** `run_vw_fastlmm`. It is much faster, agrees with
+  `lme4` far inside the uncertainty of your own estimates, and is the only
+  mixed-model pipeline that offers threshold-free cluster enhancement
+  (see [the correction article](09-multiple-testing-correction.html)).
+- **Random slopes, or nested / crossed effects?** `run_vw_lmm`.
+- **Suspect the random structure varies across vertices?** `run_vw_lmm2`.
+
+One difference worth knowing: `run_vw_fastlmm` reports the variance ratio
+$\lambda$, the ICC, $\sigma^2$, $\tau^2$ and AIC per vertex,
+where `run_vw_lmm` reports singular-fit flags, AIC and marginal / conditional
+$R^2$. See the [model fit article](07-model-fit-comparison.html).
 
 ## Resources
 

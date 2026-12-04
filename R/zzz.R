@@ -45,4 +45,6 @@
 
 }
 
-utils::globalVariables(c("roi_lobe", "vw_count", "vw_prop", "chunk", "i"))
+# `chunk`, `i` and `pp` are `foreach()` loop variables, bound by the backend
+utils::globalVariables(c("roi_lobe", "vw_count", "vw_prop",
+                         "chunk", "i", "pp"))

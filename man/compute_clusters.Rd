@@ -10,6 +10,7 @@ compute_clusters(
   fwhm,
   FS_HOME,
   fs_template = "fsaverage",
+  method = c("mcz", "rft"),
   cwp_thr = 0.025,
   mcz_thr = 30,
   csd_sign = "abs",
@@ -30,11 +31,23 @@ results are generated.}
 
 \item{fs_template}{: (default = "fsaverage") data template.}
 
-\item{cwp_thr}{: (default = 0.025, when both hemispheres are ran, else 0.05)
-the cluster-wise p-value threshold on top of all corrections.}
+\item{method}{: (default = "mcz") how the cluster-wise p-values are obtained:
+\itemize{
+\item \code{"mcz"}: FreeSurfer's pre-computed \strong{M}onte \strong{C}arlo
+\strong{Z}-simulation tables (\code{--csd}). Only available for templates that
+ship Cluster Simulation Data, i.e. \code{fsaverage} (see Details).
+\item \code{"rft"}: closed-form Gaussian \strong{r}andom \strong{f}ield \strong{t}heory
+(\code{--fwhm}). Needs no simulation tables, so it works at any
+\code{fs_template}.
+}}
 
-\item{mcz_thr}{: (default = 0.001) numeric value for the Monte Carlo simulation threshold.
-Any of the following are accepted (equivalent values separate by \code{/}):
+\item{cwp_thr}{: (default = 0.025, when both hemispheres are ran, else 0.05)
+the cluster-wise p-value threshold on top of all corrections. Set to \code{0} to
+report every cluster without pruning.}
+
+\item{mcz_thr}{: (default = 30) the cluster-forming threshold, expressed as
+\eqn{-10 \times \log_{10}(p)}. For \code{method = "mcz"} any of the following are
+accepted (equivalent values separated by \code{/}):
 \itemize{
 \item 13 / 1.3 / 0.05,
 \item 20 / 2.0 / 0.01,
@@ -42,13 +55,16 @@ Any of the following are accepted (equivalent values separate by \code{/}):
 \item 30 / 3.0 / 0.001, \* default
 \item 33 / 3.3 / 0.0005,
 \item 40 / 4.0 / 0.0001.
-}}
+}
 
-\item{csd_sign}{: (default = "abs")}
+For \code{method = "rft"} the threshold is continuous, so any value is accepted.}
+
+\item{csd_sign}{: (default = "abs") one of \code{"abs"}, \code{"pos"} or \code{"neg"}.}
 
 \item{full_surfcluster_output}{: (default = FALSE) whether to save additional
 files: \code{.cluster.mgh}: a map of cluster-wise significances
 files: \code{.voxel.mgh}: a map of corrected voxel-wise significance
+(only for \code{method = "mcz"}, see Details)
 files: \code{.ocn.annot}: output clusters as an annotation
 files: \code{.masked.mgh}: input with non-clusters set to 0}
 
@@ -58,5 +74,25 @@ files: \code{.masked.mgh}: input with non-clusters set to 0}
 }
 \description{
 This function is a wrapper for the FreeSurfer command \code{mri_surfcluster}.
-It computes the clusters of significant vertices.
+It computes the clusters of significant vertices, and their cluster-wise
+p-values, either from FreeSurfer's pre-computed Monte Carlo simulations
+(\code{method = "mcz"}) or from Gaussian random field theory
+(\code{method = "rft"}).
+}
+\details{
+Both methods call the same FreeSurfer tool and write the same set of output
+files; only the null distribution of the cluster size differs. The file names
+carry an infix that identifies the method (\code{cache} for \code{"mcz"}, FreeSurfer's
+own convention for the cached simulations, and \code{grf} for \code{"rft"}) so that
+results from both can coexist in a single output directory.
+
+\code{method = "mcz"} needs a \code{mc-z.csd} table for the exact combination of
+template, hemisphere, smoothness and threshold. FreeSurfer only distributes
+these for \code{fsaverage}; for any other template this function emits a message
+and returns \code{NULL} (unless you generate the tables yourself with
+\code{mri_glmfit --sim}). \code{method = "rft"} has no such requirement.
+
+Note that \code{--vwsig} (the corrected vertex-wise significance map) is only
+available with \code{--csd}, so it is silently skipped when
+\code{method = "rft"} and \code{full_surfcluster_output = TRUE}.
 }

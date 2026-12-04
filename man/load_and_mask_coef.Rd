@@ -15,9 +15,19 @@ load_and_mask_coef(hemi, measure, stack, res_dir, threshold)
 
 \item{res_dir}{Path to the directory containing the \code{.mgh} results files.}
 
-\item{threshold}{The threshold criteria. Can be \code{"cws"} for cluster-wise
-significance, a string expression like \code{"fdr < 0.05"} or \code{"p < 0.01"},
-a numeric absolute value, or \code{NULL} for no thresholding.}
+\item{threshold}{The threshold criteria. Can be:
+\itemize{
+\item \code{"cws"} for cluster-wise significance, using whichever cluster map
+is present in \code{res_dir};
+\item \code{"cws_mcz"} or \code{"cws_rft"} to select a specific cluster-wise
+correction method, when a run produced several (see the \code{mtc} argument
+of \code{\link[=run_vw_lm]{run_vw_lm()}});
+\item a string expression like \code{"fdr < 0.05"} or \code{"p < 0.01"};
+\item \code{"tfce < 0.05"} or \code{"maxt < 0.05"} for the permutation-based
+family-wise error maps written by \code{mtc = "tfce"};
+\item a numeric absolute value;
+\item \code{NULL} for no thresholding.
+}}
 }
 \value{
 A named list containing:

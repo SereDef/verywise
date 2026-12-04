@@ -28,8 +28,9 @@ sub-directory structure in the source results folder.
 \details{
 Files are matched using these regular expression patterns:
 \itemize{
-\item \code{"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.cache.th30.abs.sig.ocn.mgh"}:
-cluster files
+\item \code{"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.(cache|grf).th[0-9]+.[a-z]+.sig.ocn.mgh"}:
+cluster files, from either cluster-wise correction method
+(\code{cache} = Monte Carlo, \code{grf} = random field theory)
 \item \code{"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.coef.mgh"}:
 coefficient (beta) maps
 \item \code{"stack_names.txt"}:

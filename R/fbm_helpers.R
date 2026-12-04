@@ -161,7 +161,24 @@ build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
 
   if (verbose) cli::cli_progress_step('Generate file-backed output containers', spinner=TRUE)
   
-  init <- switch(type, p = 1, meta.p = 1, resid = 0, clust = 0, meta.clust = 0, NA_real_)
+  # Containers holding p-values start at 1 (= not significant), while cluster
+  # numbers and residuals start at 0 (0 = "not in any cluster"). Anything else
+  # starts missing, so that vertices which were never fitted stay
+  # distinguishable from fitted ones.
+  pval_types <- c("p", "meta.p",
+                  "tfce_p", "maxt_p")              # permutation FWE maps
+  zero_types <- c("resid",
+                  "clust", "meta.clust",           # kept for back-compatibility
+                  unname(MTC_CLUST_NAMES),         # "mcz_clust", "rft_clust"
+                  "tfce_clust")
+
+  init <- if (type %in% pval_types) {
+    1
+  } else if (type %in% zero_types) {
+    0
+  } else {
+    NA_real_
+  }
 
   res_bk_path <- paste(result_path, type, sep = ".")
 

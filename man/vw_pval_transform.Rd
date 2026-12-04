@@ -2,21 +2,27 @@
 % Please edit documentation in R/pipeline_helpers.R
 \name{vw_pval_transform}
 \alias{vw_pval_transform}
-\title{Name of the p-value transformation required by a correction strategy}
+\title{Names of the p-value transformations required by the correction strategies}
 \usage{
 vw_pval_transform(mtc)
 }
 \arguments{
-\item{mtc}{Multiple testing correction strategy: \code{"mcz"} or \code{"fdr"}.}
+\item{mtc}{Character vector of correction strategies, see \code{\link[=check_mtc]{check_mtc()}}.}
 }
 \value{
-A character string, one of \code{"fdr"} or \code{"-log10p"}.
+A character vector containing any of \code{"fdr"} and \code{"-log10p"}.
+\code{"tfce"} needs no extra transformation here: it builds its own maps from
+the permutation null.
 }
 \description{
-Maps the \code{mtc} argument of the \verb{run_*} functions to the extra "statistic"
+Maps the \code{mtc} argument of the \verb{run_*} functions to the extra "statistics"
 that \code{\link[=convert_to_mgh]{convert_to_mgh()}} should write out: FDR-adjusted p-values for
-\code{"fdr"}, or \eqn{-\log_{10}(p)} maps (the input of FreeSurfer's
-\code{mri_surfcluster}) for \code{"mcz"}.
+\code{"fdr"}, and \eqn{-\log_{10}(p)} maps (the input of FreeSurfer's
+\code{mri_surfcluster}) for \code{"mcz"} and \code{"rft"}.
+
+Since \code{mtc} may name several strategies, this returns a (possibly empty)
+\emph{vector}, which the callers splice into the \code{stat_names} of
+\code{\link[=convert_to_mgh]{convert_to_mgh()}}.
 }
 \author{
 Serena Defina, 2026.

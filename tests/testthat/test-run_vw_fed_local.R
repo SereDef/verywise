@@ -7,7 +7,9 @@ subj_dir <- test_path('fixtures', 'fed')
 
 test_formula <- vw_area ~ sex + age
 # fs_home = '/Applications/freesurfer/7.4.1' # mac only
-outp_dir <- file.path(subj_dir, 'results')
+# Output to a temp dir: nothing reads these payloads back as a fixture, and
+# writing them into `fixtures/fed/` dirtied the repo on every test run.
+outp_dir <- withr::local_tempdir(.local_envir = teardown_env())
 
 # ── 1. Input validation ────────────────────────────────────────────────────────
 

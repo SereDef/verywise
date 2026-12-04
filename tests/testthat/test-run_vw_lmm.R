@@ -28,9 +28,12 @@ test_that("run_vw_lmm runs end-to-end with simulated data", {
   # skip_on_os("linux") # System settings implicit parallelism
   fs_home <- skip_if_no_freesurfer()
 
-  # outp_dir <- withr::local_tempdir()
-  # If you need to inspect results (note: running test() instead of check())
-  outp_dir <- file.path(subj_dir, 'results')
+  # NOTE: a temporary directory on purpose. `fixtures/fs7/results` is an *input*
+  # fixture that the plotting tests read, so writing results there made this
+  # test overwrite their inputs (and the pipeline's mask clean-up deleted a
+  # committed file), leaving those tests dependent on execution order.
+  # To inspect results by hand, point this at a path you keep.
+  outp_dir <- withr::local_tempdir()
 
   # Run function
   result <- run_vw_lmm(
@@ -61,13 +64,13 @@ test_that("run_vw_lmm runs end-to-end with simulated data", {
 
   # Structure tests
   expect_type(result, "list")
-  expect_named(result, c("coef", "se", "p", "mfit", "resid", "clust"))
+  expect_named(result, c("coef", "se", "p", "mfit", "resid", "mcz_clust"))
   expect_s4_class(result$coef, "FBM")
   expect_s4_class(result$se, "FBM")
   expect_s4_class(result$p, "FBM")
   expect_s4_class(result$mfit, "FBM")
   expect_s4_class(result$resid, "FBM")
-  expect_s4_class(result$clust, "FBM")
+  expect_s4_class(result$mcz_clust, "FBM")
 
   expect_true(file.exists(
     file.path(outp_dir, 'lh.area.stack1.coef.mgh')))

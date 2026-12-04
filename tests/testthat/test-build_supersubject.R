@@ -8,7 +8,18 @@ subj_dir <- test_path("fixtures", "fs3")
 pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
 folder_ids <- pheno$folder_id
 
-supsubj_dir <- file.path(subj_dir, "ss")
+# Where *this* file writes its super-subjects.
+#
+# NOTE: deliberately not `fixtures/fs3/ss`. That directory is a committed,
+# read-only fixture: six other test files attach the super-subject in it rather
+# than rebuilding one, so a test that writes there silently replaces an input
+# the rest of the suite depends on (and leaves the working tree dirty). Building
+# it here instead costs ~0.2 s at this fixture's size.
+#
+# File-scoped, *not* per-test: the `save_rds = TRUE` block below writes the
+# super-subject that the `subset_supersubject` tests later read back with
+# `big_attach()`, so it has to outlive the test that creates it.
+supsubj_dir <- withr::local_tempdir(.local_envir = teardown_env())
 measure <- "area"
 hemi <- "lh"
 n_cores <- 1
@@ -140,9 +151,6 @@ test_that("build_supersubject works with parallel processing", {
 })
 
 test_that("build_supersubject creates output files when save_rds = TRUE", {
-
-  # cleanup_output(supsubj_dir, hemi, measure, fs_template)
-  supsubj_dir <- file.path(subj_dir, 'ss')
 
   ss <- build_supersubject(
     subj_dir = subj_dir,

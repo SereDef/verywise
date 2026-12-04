@@ -25,7 +25,7 @@ Here is an example of a typical `verywise` input directory:
 ```{r, echo = FALSE}
 #| fig.alt: >
 #|   Example of a verywise input directory structure.
-knitr::include_graphics("01-folder-structure.png", dpi=200)
+knitr::include_graphics("img/01-folder-structure.png", dpi=200)
 ```
 
 This is also what you will see if you use our data simulation functions (see tutorial [here](02-simulate-data.html)). <ins>Note</ins>: the phenotype file does not *need* to be inside the same folder as the neuroimaging data, but we placed it in there to keep things tidy.
@@ -63,7 +63,7 @@ Either way, it should it should look something like this:
 ```{r, echo = FALSE}
 #| fig.alt: >
 #|   Example of a phenotype data frame.
-knitr::include_graphics("01-pheno-structure.png", dpi=200)
+knitr::include_graphics("img/01-pheno-structure.png", dpi=200)
 ```
 
 Some important characteristics of the phenotype data that we need to point out, so we can remain friends:

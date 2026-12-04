@@ -30,12 +30,19 @@ entries in \code{stack_names.txt}).}
 
 \item{threshold}{Controls vertex-level masking before plotting:
 \describe{
-\item{\code{"cws"} (default)}{Cluster-wise significant. Loads the matching
-\verb{*.cache.*.sig.ocn.mgh} file and masks all vertices not belonging to a significant
-cluster. If no OCN file is found, the unmasked coefficients are plotted with a warning.}
+\item{\code{"cws"} (default)}{Cluster-wise significant. Loads whichever
+\verb{*.cache.*.sig.ocn.mgh} (\code{"mcz"}) or \verb{*.grf.*.sig.ocn.mgh} (\code{"rft"})
+file is present and masks all vertices not belonging to a significant
+cluster. If no OCN file is found, the unmasked coefficients are plotted
+with a warning. Use \code{"cws_mcz"} or \code{"cws_rft"} to pick one method when a
+run produced several.}
 \item{\code{"fdr <= 0.05"} or \code{"p < 0.01"} etc}{FDR or P values below a threshold. Loads the matching
 \verb{*.fdr.mgh} or \verb{*.p.mgh} file and masks all vertices not meeting the rule.
 If no file is found, the unmasked coefficients are plotted with a warning.}
+\item{\code{"tfce < 0.05"} or \code{"maxt < 0.05"}}{The permutation-based
+family-wise error p-values written by \code{mtc = "tfce"}, from
+\verb{*.tfce_p.mgh} and \verb{*.maxt_p.mgh} respectively. Note that these are
+vertex-level, unlike \code{"cws"}.}
 \item{Numeric}{Absolute-value threshold (vertices with \verb{|value| < threshold} are hidden).}
 \item{\code{NULL}}{No masking; all vertices are rendered.}
 }}

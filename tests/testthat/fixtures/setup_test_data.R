@@ -115,8 +115,17 @@ for (hemi in c('lh','rh')) {
 }
 
 # ----------------------------------------------------------------------------
-# 3. test distributed modeling functionality (also using the "full" fsaverage 
+# 3. test distributed modeling functionality (also using the "full" fsaverage
 #    template (163842 vertices) but a single region
+#
+# IMPORTANT: tests on this fixture must run at `fs_template = "fsaverage"`.
+#
+# `roi_subset = 'frontalpole'` means only the 272 vertices of that ROI hold
+# simulated data; the other 163,570 are exactly 0, and `vw_select_vertices()`
+# drops them (so "2 good vertices" in a test log is the fixture talking, not a
+# bug in the model). Downsampling to a lower template keeps the *first* N vertex
+# indices, and the frontal pole sits late in that ordering, so `fsaverage4`
+# leaves 5 usable vertices and `fsaverage3` leaves 2 -- too few to fit anything.
 fed_data_path <- file.path(temp_test_dir, "fed")
 if (dir.exists(fed_data_path)) {unlink(fed_data_path, recursive = TRUE)}
 

@@ -20,12 +20,19 @@
 #' @param surface Character. Surface mesh: `"pial"` (default) or `"inflated"`.
 #' @param threshold Controls vertex-level masking before plotting:
 #'   \describe{
-#'     \item{`"cws"` (default)}{Cluster-wise significant. Loads the matching 
-#'       `*.cache.*.sig.ocn.mgh` file and masks all vertices not belonging to a significant 
-#'       cluster. If no OCN file is found, the unmasked coefficients are plotted with a warning.}
-#'    \item{`"fdr <= 0.05"` or `"p < 0.01"` etc}{FDR or P values below a threshold. Loads the matching 
-#'       `*.fdr.mgh` or `*.p.mgh` file and masks all vertices not meeting the rule. 
+#'     \item{`"cws"` (default)}{Cluster-wise significant. Loads whichever
+#'       `*.cache.*.sig.ocn.mgh` (`"mcz"`) or `*.grf.*.sig.ocn.mgh` (`"rft"`)
+#'       file is present and masks all vertices not belonging to a significant
+#'       cluster. If no OCN file is found, the unmasked coefficients are plotted
+#'       with a warning. Use `"cws_mcz"` or `"cws_rft"` to pick one method when a
+#'       run produced several.}
+#'    \item{`"fdr <= 0.05"` or `"p < 0.01"` etc}{FDR or P values below a threshold. Loads the matching
+#'       `*.fdr.mgh` or `*.p.mgh` file and masks all vertices not meeting the rule.
 #'       If no file is found, the unmasked coefficients are plotted with a warning.}
+#'     \item{`"tfce < 0.05"` or `"maxt < 0.05"`}{The permutation-based
+#'       family-wise error p-values written by `mtc = "tfce"`, from
+#'       `*.tfce_p.mgh` and `*.maxt_p.mgh` respectively. Note that these are
+#'       vertex-level, unlike `"cws"`.}
 #'     \item{Numeric}{Absolute-value threshold (vertices with `|value| < threshold` are hidden).}
 #'     \item{`NULL`}{No masking; all vertices are rendered.}
 #'   }

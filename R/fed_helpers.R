@@ -1,4 +1,9 @@
 
+# NOTE: the federated aggregator reports the same fit statistics as
+# `run_vw_fastlmm()` (see `FASTLMM_FIT_STATS`). It is the same model -- one
+# random intercept, solved by the same `.lambda_search()` -- just grouped by
+# study site rather than by participant.
+
 # ══ LOCAL SITE ════════════════════════════════════════════════════════════════
 
 #' @title Compute the sum and sum of squares of Y
@@ -191,8 +196,10 @@ decompress_site_payloads <- function(site_names, input_dir, hemi, measure) {
 #' \deqn{B(\lambda) = X^\top V^{-1} Y = \sum_k \bigl(X_k^\top Y_k - w_k \mathbf{x}_{k1} \mathbf{1}_k^\top Y_k \bigr)}
 #' \deqn{C(\lambda) = Y^\top V^{-1} Y = \sum_k \bigl(Y_k^\top Y_k - w_k (\mathbf{1}_k^\top Y_k)^2 \bigr)}
 #' where \eqn{w_k = \lambda / (1 + n_k \lambda)} is the site weight.
-#' The profile (RE)ML log-likelihood is evaluated at each candidate \eqn{\lambda}
-#' and the maximiser selected per vertex via \code{\link[base]{max.col}}.
+#' The profile (RE)ML log-likelihood is evaluated at each candidate
+#' \eqn{\lambda} and the maximiser selected per vertex, then refined by
+#' bracket narrowing so that the estimate is not limited to the grid
+#' (see \code{.lambda_search()}).
 #'
 #' Standard errors are derived from \eqn{\text{Var}(\hat\beta) = \hat\sigma^2 A^{-1}},
 #' with \eqn{A^{-1}} obtained via \code{\link[base]{chol2inv}} from the
@@ -215,100 +222,105 @@ decompress_site_payloads <- function(site_names, input_dir, hemi, measure) {
 #' @param n_sites Integer. Number of sites \eqn{K}.
 #' @param REML Logical. Use REML (\code{TRUE}) or ML (\code{FALSE}) likelihood.
 #' @param df Integer. Residual degrees of freedom (\eqn{N - p} for REML, \eqn{N} for ML).
+#' @param XtX Numeric \eqn{p \times p} matrix: the pooled design cross-product
+#'   \eqn{\sum_k X_k^\top X_k}. Required.
+#' @param n_per_group Integer vector of per-site sample sizes. Required.
+#' @param n_refine,n_refine_rounds Refinement settings for the variance ratio,
+#'   see \code{\link{vw_lambda_search}}. Set \code{n_refine_rounds = 0} to
+#'   select \eqn{\lambda} from the grid alone.
+#' @param ridge,chol_tol Numerical stability settings, see
+#'   \code{\link{precompile_fastlmm}}.
 #'
 #' @return A named list with four matrices, all with \eqn{C} columns:
 #' \describe{
 #'   \item{\code{coef}}{\eqn{p \times C} fixed-effect estimates.}
 #'   \item{\code{se}}{\eqn{p \times C} standard errors.}
 #'   \item{\code{pval}}{\eqn{p \times C} two-sided p-values.}
-#'   \item{\code{bw_var}}{\eqn{2 \times C} variance components; row 1 = \eqn{\hat\sigma^2_\varepsilon}, row 2 = \eqn{\hat\tau^2}.}
+#'   \item{\code{mfit}}{Fit statistics, one row per entry of
+#'     \code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the
+#'     ICC, \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC.}
 #' }
 #'
 #' @keywords internal
 #' 
-chunk_dlmm <- function(lambda_prof, X1, XtY, sumY, YtY, n_terms, chunk_size, n_sites, REML, df) {
+chunk_dlmm <- function(lambda_prof, X1, XtY, sumY, YtY, n_terms, chunk_size,
+                       n_sites, REML, df,
+                       XtX = NULL, n_per_group = NULL,
+                       n_refine = 8L, n_refine_rounds = 2L,
+                       ridge = 0, chol_tol = 1e-12) {
 
-  # (to preallocate dims)
-  # Y_size <- ncol(XtY[[1]]) # effective chunk size ~ 1000 
+  # Assemble the per-site statistics into the pooled form the solver uses:
+  #   XtY_all = sum_k X_k'Y_k          (p x C)
+  #   S       = rows of 1'Y_k          (K x C)
+  #   YtY_all = sum_k Y_k'Y_k          (C)
+  # The site weights then enter through G diag(w) S, see `.fastlmm_eval()`.
+  XtY_all <- Reduce(`+`, XtY)
+  S <- do.call(rbind, sumY)
+  YtY_all <- Reduce(`+`, YtY)
 
-  # Profile lambda (dynamic): B, C, log-likelihood
-  
-  lambda_profY <- lapply(lambda_prof, function(lambda) {
-    # static elements: lambda, w, R, logdetA, logdetV
+  G <- do.call(cbind, X1)
 
-    site_weights <- as.list(lambda$w)
+  # `XtX` and `n_per_group` let the search build profiles at variance ratios
+  # that are not on the grid. Without them it could only pick a grid point,
+  # which leaves a discretisation error on the variance components.
+  if (is.null(XtX) || is.null(n_per_group)) {
+    vw_error(c(
+      "x" = "{.fn chunk_dlmm} needs {.arg XtX} and {.arg n_per_group}.",
+      "i" = "They are the pooled design cross-product and the per-site sample
+             sizes, used to refine the variance ratio off the grid."))
+  }
 
-    # for each variance ratio λ, compute: XtV-1Y (Bmat) and YtV-1Y (Cvec)
-    Bmat <- Reduce("+", Map(\(XtY, X1, sumY, wk) XtY - wk * (X1 %o% sumY),
-                        XtY, X1, sumY, site_weights)) # dim: p x chunk_size
-    
-    Cvec <- Reduce("+", Map(\(YtY, sumY, wk) YtY - wk * sumY^2,
-                        YtY, sumY, site_weights)) # dim: chunk
-
-    beta <- vw_chol_solve(lambda$R, Bmat)  # dim: p x chunk_size
-
-    # Residual Sum of Squares (= sigma2 * df at optimum sigma2)
-    Q <- Cvec - colSums(beta * Bmat)  # dim: chunk_size 
-    # Numerical safety
-    Q[Q <= 0 | !is.finite(Q)] <- NA_real_
-
-    # Profile log-likelihood (constants dropped) --> maximize this
-    logLL <- vw_logLL(REML = REML, df = df, Q = Q, 
-      lambda$logdetV, lambda$logdetA)
-
-    c(lambda, list(logLL = logLL, Bmat = Bmat, Cvec = Cvec, beta = beta, Q = Q))
-    # logLL
-  })
-
-  # Pick best grid lambda per vertex
-  lambda_logLL <- vapply(lambda_profY, `[[`, numeric(chunk_size), "logLL")
-  # plot(lambda_logLL[1, ]) # see tuning
-  maxlogLL_idx <- max.col(lambda_logLL)
-  
-  # lambda_hat  <- all_lambdas[maxlogLL_idx] # dim: chunk_size
-
-  # Optional small refinement: local 1D search around lam_hat using a tiny bracket
-  # (kept simple and robust; still block-wise)
-
-  # Finally, compute at lamda_hat: vertex-wise but in grouped lambdas to stay efficient
-  # Group by unique lambdas (rounded) reuse A factorization.
-  # lambda_key <- round(lambda_hat, digits = 12)
-  unique_best_lambdas <- sort(unique(maxlogLL_idx))
+  best <- .lambda_search(XtY = XtY_all, S = S, YtY = YtY_all,
+                         lambda_prof = lambda_prof,
+                         XtX = XtX, G = G, n_per_group = n_per_group,
+                         REML = REML, df = df,
+                         n_refine = n_refine,
+                         n_refine_rounds = n_refine_rounds,
+                         ridge = ridge, chol_tol = chol_tol)
 
   # Storage
   coef <- matrix(NA_real_, nrow = n_terms, ncol = chunk_size)
   se <- matrix(NA_real_, nrow = n_terms, ncol = chunk_size)
   pval <- matrix(NA_real_, nrow = n_terms, ncol = chunk_size)
-  bw_var <- matrix(NA_real_, nrow = 2, ncol = chunk_size) # sigma2 and tau2
+  mfit <- matrix(NA_real_, nrow = length(FASTLMM_FIT_STATS), ncol = chunk_size)
 
-  for (idx in unique_best_lambdas) {
+  # Finish the vertices that share a variance ratio together, so that each
+  # Cholesky factor is formed once
+  for (lam in sort(unique(stats::na.omit(best$lambda)))) {
 
-    vw_filter <- maxlogLL_idx == idx
+    sel <- which(best$lambda == lam)
 
-    stats <- with(lambda_profY[[idx]], {
-      # lambda_hat <- lambda # lambda$lambda to be clear 
+    lp <- .fastlmm_lambda_profile(lam, XtX = XtX, G = G,
+                                  n_per_group = n_per_group,
+                                  ridge = ridge, chol_tol = chol_tol)
+    if (is.null(lp)) next
 
-      # SE: Var(beta) = sigma2 * A^{-1}; diagonal of A^{-1} from cho
-      sigma2 <- Q[vw_filter] / df
-      tau2 <- lambda * sigma2
-      Ainv_diag <- diag(chol2inv(R))
+    # Var(beta) = sigma2 * A^-1
+    sigma2 <- best$Q[sel] / df
+    tau2 <- lam * sigma2
 
-      se <- sqrt(outer(Ainv_diag, sigma2, `*`))
+    beta <- best$beta[, sel, drop = FALSE]
+    se_sel <- sqrt(outer(lp$Ainv_diag, sigma2))
+    tval <- beta / se_sel
 
-      coef <- beta[, vw_filter, drop = FALSE] 
-      tval <- coef / se
-      pval <- 2 * stats::pt(abs(tval), df = df, lower.tail = FALSE)
+    coef[, sel] <- beta
+    se[, sel] <- se_sel
+    pval[, sel] <- 2 * stats::pt(abs(tval), df = df, lower.tail = FALSE)
 
-      list(coef = coef, se = se, pval = pval, sigma2 = sigma2, tau2 = tau2)
-    })
+    # Log-likelihood with the constants restored, for a reportable AIC. Same
+    # expression as `chunk_fastlmm()` uses.
+    log_lik <- -0.5 * (df * log(2 * pi) + df * log(sigma2) + lp$logdetV +
+                         if (REML) lp$logdetA else 0) - 0.5 * df
 
-    coef[, vw_filter] <- stats$coef
-    se[, vw_filter] <- stats$se
-    pval[, vw_filter] <- stats$pval
-    bw_var[, vw_filter] <- rbind(stats$sigma2, stats$tau2)
+    mfit[, sel] <- rbind(lam,
+                         lam / (1 + lam),               # ICC
+                         sigma2,
+                         tau2,
+                         -2 * log_lik + 2 * (n_terms + 2),   # AIC
+                         deparse.level = 0)
   }
-  
-  list(coef = coef, se = se, pval = pval, bw_var = bw_var)
+
+  list(coef = coef, se = se, pval = pval, mfit = mfit)
 }
 
 

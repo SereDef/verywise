@@ -80,8 +80,29 @@ This produces a static image in which all views of the brain are visible at once
 
 ```{r, echo = FALSE}
 #| fig.alt: >
-#|   Example of a verywise input directory structure.
-knitr::include_graphics("05-example-png.png", dpi=200)
+#|   Static output of plot_vw_map(): eight views of the cortical surface (left
+#|   and right lateral, dorsal, anterior, left and right medial, ventral,
+#|   posterior) showing the association between cortical thickness and
+#|   attention score in the Generation R cohort. Significant vertices are
+#|   coloured on a red-to-blue scale from +0.0048 to -0.0048, with
+#|   non-significant vertices left grey.
+knitr::include_graphics("img/05-example-png.png", dpi=200)
+```
+
+The `title`, `cmap` and colorbar arguments are yours to set, so the same call
+produces a figure you can drop straight into a manuscript. Here is a one-sided
+effect, plotted on the pial surface with a sequential palette and a density
+plot of the coefficient distribution alongside the colorbar:
+
+```{r, echo = FALSE}
+#| fig.alt: >
+#|   Static output of plot_vw_map(): eight views of the cortical surface
+#|   showing the association between cortical surface area and ADHD symptoms.
+#|   The effect is negative throughout, so the colour scale runs from 0 to
+#|   -0.0045 in blues and purples, with non-significant vertices left grey. A
+#|   density plot beside the colorbar shows how the coefficients are
+#|   distributed.
+knitr::include_graphics("img/att.agesqr.area.pial.png", dpi=200)
 ```
 
 ## Plotting on an HCP cluster 

@@ -1,7 +1,7 @@
 Package: verywise
 Type: Package
 Title: Vertex-wise Statistical Analysis of Neuroimaging data
-Version: 1.3.9
+Version: 1.3.10
 Authors@R: c(
     person("Serena", "Defina", 
             email = "s.defina@erasmusmc.nl", role = c("cre", "aut"), 
@@ -17,17 +17,21 @@ Authors@R: c(
            )
 Description: Whole-brain (i.e. cerebrum) vertex-wise multilevel modeling. 
  The package allows for vertex- (or voxel-)wise application of several statistical models, 
- including (distributed) linear mixed models and random-effect meta-analyses. 
+ including regression, (distributed) linear mixed models and random-effect meta-analyses. 
  It reads brain data from FreeSurfer MGH format or plain matrices. 
  It can handle imputed datasets from several packages (mice, mi, amelia, etc.). 
- Multiple testing correction is achieved using FDR or MCZ simulations from FreeSurfer.
+ Multiple testing correction is achieved using cluster-wise correction (FreeSurfer MCZ
+ simulations or Gaussian random field theory), FDR, or threshold-free cluster
+ enhancement.
 License: Apache License (>= 2)
 Encoding: UTF-8
 LazyData: true
 Suggests:
     bigreadr,
+    freesurferformats,
     haven,
     here,
+    igraph,
     metafor,
     mi (>= 1.1),
     mice (>= 3.16.0),

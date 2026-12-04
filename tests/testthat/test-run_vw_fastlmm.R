@@ -1,0 +1,248 @@
+# The fsaverage3 fixture is small enough to run the whole pipeline, and the
+# shipped mesh edge list means TFCE needs no FreeSurfer either.
+fs3_dir <- test_path("fixtures", "fs3")
+fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
+
+test_formula <- vw_area ~ sex + age + (1 | id)
+
+
+test_that("run_vw_fastlmm rejects formulas it cannot solve in closed form", {
+
+  outp_dir <- withr::local_tempdir()
+
+  bad <- function(fml) {
+    run_vw_fastlmm(fml, fs3_pheno, subj_dir = fs3_dir, outp_dir = outp_dir,
+                   hemi = "lh", fs_template = "fsaverage3", mtc = "fdr",
+                   FS_HOME = "", verbose = FALSE)
+  }
+
+  # No random effect at all
+  expect_error(bad(vw_area ~ sex + age), regexp = "no random effect")
+  # Random slope
+  expect_error(bad(vw_area ~ age + (age | id)), regexp = "slope")
+  # Crossed
+  expect_error(bad(vw_area ~ age + (1 | id) + (1 | site)),
+               regexp = "random-effect terms")
+  # Interaction grouping
+  expect_error(bad(vw_area ~ age + (1 | site:id)), regexp = "single variable")
+})
+
+
+test_that("run_vw_fastlmm runs end-to-end", {
+
+  outp_dir <- withr::local_tempdir()
+
+  result <- run_vw_fastlmm(
+    formula = test_formula,
+    pheno = fs3_pheno,
+    subj_dir = fs3_dir,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = "fsaverage3",
+    mtc = "fdr",
+    FS_HOME = "",
+    n_cores = 1,
+    verbose = FALSE
+  )
+
+  n_verts <- count_vertices("fsaverage3")
+
+  expect_type(result, "list")
+  expect_named(result, c("coef", "se", "p", "mfit", "resid"))
+  for (nm in c("coef", "se", "p", "mfit", "resid")) {
+    expect_s4_class(result[[nm]], "FBM")
+  }
+
+  # 3 terms: intercept, sexMale, age
+  expect_equal(dim(result$coef), c(3L, n_verts))
+  # 5 fit statistics: lambda, icc, sigma2, tau2, aic
+  expect_equal(dim(result$mfit), c(length(FASTLMM_FIT_STATS), n_verts))
+  expect_equal(nrow(result$resid), nrow(fs3_pheno))
+
+  # Fit statistic maps are named after the mixed-model statistics
+  for (stat in FASTLMM_FIT_STATS) {
+    expect_true(file.exists(file.path(outp_dir, paste0("lh.area.", stat, ".mgh"))),
+                info = stat)
+  }
+
+  expect_true(file.exists(file.path(outp_dir, "lh.area.stack2.coef.mgh")))
+  expect_true(file.exists(file.path(outp_dir, "lh.area.stack2.fdr.mgh")))
+
+  # ICC must be the monotone transform of the variance ratio.
+  # NOTE: the output containers are single precision (see `build_output_fbm()`),
+  # so lambda and icc each keep about 7 significant digits and recomputing one
+  # from the other cannot match to double precision.
+  lambda <- result$mfit[1, ]
+  icc <- result$mfit[2, ]
+  ok <- is.finite(lambda) & is.finite(icc)
+  expect_equal(icc[ok], lambda[ok] / (1 + lambda[ok]), tolerance = 1e-6)
+
+  # Variances are non-negative, ICC in [0, 1]
+  expect_true(all(result$mfit[3, ok] >= 0))
+  expect_true(all(result$mfit[4, ok] >= 0))
+  expect_true(all(icc[ok] >= 0 & icc[ok] <= 1))
+
+  # The summary records the random-effect structure
+  smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
+  expect_equal(smry$model_type, "linear mixed model (closed form)")
+  expect_equal(smry$random_intercept, "id")
+  expect_equal(smry$n_groups, length(unique(fs3_pheno$id)))
+  expect_true(smry$REML)
+})
+
+
+test_that("run_vw_fastlmm agrees with run_vw_lmm", {
+
+  skip_if_not_installed("lme4")
+
+  # This is the test that the closed form really is the same model: the two
+  # pipelines must give the same maps on the same data.
+  sim_dir <- withr::local_tempdir()
+
+  set.seed(808)
+  suppressMessages(simulate_longit_dataset(
+    path = sim_dir,
+    data_structure = list(site1 = list(sessions = c("01", "02", "03"),
+                                       n_subjects = 25)),
+    roi_associations = list(precentral = c(age = 1.0)),
+    hemi = "lh", measure = "area", fs_template = "fsaverage3",
+    fwhmc = "fwhm10", vw_mean = 6.5, vw_sd = 0.5, verbose = FALSE))
+
+  pheno <- read.csv(file.path(sim_dir, "phenotype.csv"))
+  fml <- vw_area ~ age + sex + (1 | id)
+
+  d_fast <- withr::local_tempdir()
+  d_lmer <- withr::local_tempdir()
+
+  fast <- run_vw_fastlmm(fml, pheno, subj_dir = sim_dir, outp_dir = d_fast,
+    hemi = "lh", fs_template = "fsaverage3", mtc = "fdr", FS_HOME = "",
+    verbose = FALSE)
+
+  lmm <- run_vw_lmm(fml, pheno, subj_dir = sim_dir, outp_dir = d_lmer,
+    hemi = "lh", fs_template = "fsaverage3", mtc = "fdr", FS_HOME = "",
+    verbose = FALSE)
+
+  for (j in 1:3) {
+    a <- fast$coef[j, ]; b <- lmm$coef[j, ]
+    sa <- fast$se[j, ]; sb <- lmm$se[j, ]
+    ok <- is.finite(a) & is.finite(b) & is.finite(sb) & sb > 0
+
+    # Judge the coefficient difference in units of its own standard error:
+    # that is what any inference actually depends on
+    expect_lt(max(abs(a[ok] - b[ok]) / sb[ok]), 0.05)
+    expect_lt(max(abs(sa[ok] - sb[ok]) / sb[ok]), 0.05)
+    expect_gt(cor(a[ok], b[ok]), 0.999)
+  }
+
+  # p-values, and the decisions they lead to
+  pa <- fast$p[2, ]; pb <- lmm$p[2, ]
+  ok <- is.finite(pa) & is.finite(pb)
+  expect_gt(cor(pa[ok], pb[ok]), 0.999)
+  expect_gt(mean((pa[ok] < 0.05) == (pb[ok] < 0.05)), 0.98)
+
+  # The ICC: row 2 here, row 5 of run_vw_lmm's mfit
+  ia <- fast$mfit[2, ]; ib <- lmm$mfit[5, ]
+  ok <- is.finite(ia) & is.finite(ib)
+  expect_lt(median(abs(ia[ok] - ib[ok])), 0.02)
+})
+
+
+test_that("run_vw_fastlmm supports TFCE with block permutation", {
+
+  skip_if_not_installed("igraph")
+
+  outp_dir <- withr::local_tempdir()
+
+  result <- run_vw_fastlmm(
+    formula = test_formula,
+    pheno = fs3_pheno,
+    subj_dir = fs3_dir,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = "fsaverage3",
+    mtc = "tfce",
+    tfce_control = vw_tfce_control(terms = "age", nperm = 30, n_steps = 25,
+                                   p = 0.5, perm_type = "within_between"),
+    FS_HOME = "",
+    n_cores = 1,
+    verbose = FALSE
+  )
+
+  expect_true(all(c("tfce", "tfce_p", "maxt_p", "tfce_clust") %in% names(result)))
+
+  stacks <- utils::read.table(file.path(outp_dir, "stack_names.txt"),
+                              header = TRUE, sep = "\t")
+  k <- stacks$stack_number[stacks$stack_name == "age"]
+
+  p <- result$tfce_p[k, ]
+  expect_true(all(is.finite(p)))
+  expect_true(all(p >= 1 / 31 & p <= 1))
+
+  # Uncorrected terms keep their initial value
+  other <- setdiff(seq_len(3L), k)[1]
+  expect_true(all(result$tfce_p[other, ] == 1))
+
+  expect_true(file.exists(
+    file.path(outp_dir, paste0("lh.area.stack", k, ".tfce.mgh"))))
+
+  # The saved null records the permutation scheme that produced it
+  saved <- readRDS(file.path(outp_dir,
+                             paste0("lh.area.stack", k, ".tfce.perm.rds")))
+  expect_length(saved$null_tfce, 30L)
+  expect_equal(saved$control$perm_type, "within_between")
+
+  smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
+  expect_equal(smry$tfce_correction$nperm, 30)
+})
+
+
+test_that("every permutation scheme runs in the pipeline", {
+
+  skip_if_not_installed("igraph")
+
+  for (ty in c("within", "between", "within_between")) {
+    outp_dir <- withr::local_tempdir()
+    res <- suppressMessages(run_vw_fastlmm(
+      formula = test_formula, pheno = fs3_pheno, subj_dir = fs3_dir,
+      outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
+      mtc = "tfce",
+      tfce_control = vw_tfce_control(terms = "age", nperm = 10, n_steps = 10,
+                                     p = 0.5, perm_type = ty),
+      FS_HOME = "", verbose = FALSE))
+
+    p <- res$tfce_p[3, ]
+    expect_true(all(p >= 1 / 11 & p <= 1), info = ty)
+  }
+})
+
+
+test_that("run_vw_fastlmm is reproducible and rejects bad input", {
+
+  skip_if_not_installed("igraph")
+
+  run_once <- function(seed) {
+    outp_dir <- withr::local_tempdir()
+    res <- run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
+      outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
+      mtc = "tfce",
+      tfce_control = vw_tfce_control(terms = "age", nperm = 20, n_steps = 10,
+                                     p = 0.5),
+      FS_HOME = "", seed = seed, verbose = FALSE)
+    res$tfce_p[3, ]
+  }
+
+  expect_equal(run_once(42), run_once(42))
+
+  # Unknown correction, and tfce without settings
+  expect_error(
+    run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
+      outp_dir = withr::local_tempdir(), hemi = "lh",
+      fs_template = "fsaverage3", mtc = "bogus", FS_HOME = "", verbose = FALSE),
+    regexp = "Unknown multiple testing correction")
+
+  expect_error(
+    run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
+      outp_dir = withr::local_tempdir(), hemi = "lh",
+      fs_template = "fsaverage3", mtc = "tfce", FS_HOME = "", verbose = FALSE),
+    regexp = "tfce_control")
+})

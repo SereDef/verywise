@@ -14,9 +14,10 @@ vw_correct_clusters(
   cwp_thr,
   fs_template,
   n_verts,
+  method = c("mcz", "rft"),
   save_optional_cluster_info = FALSE,
   mask = NULL,
-  clust_name = "clust",
+  clust_name = NULL,
   fs_verbose = FALSE,
   verbose = TRUE
 )
@@ -33,15 +34,21 @@ term).}
 
 \item{FS_HOME}{FreeSurfer home directory.}
 
-\item{mcz_thr, cwp_thr}{Monte Carlo and cluster-wise p-value thresholds.}
+\item{mcz_thr, cwp_thr}{Cluster-forming and cluster-wise p-value thresholds.}
 
 \item{n_verts}{Number of vertices in the template.}
+
+\item{method}{Which cluster-wise correction to apply: \code{"mcz"} (FreeSurfer
+Monte Carlo simulations) or \code{"rft"} (Gaussian random field theory), see
+\code{\link[=compute_clusters]{compute_clusters()}}.}
 
 \item{save_optional_cluster_info}{Logical, see \code{\link[=compute_clusters]{compute_clusters()}}.}
 
 \item{mask}{Optional mask file passed to \code{mri_surfcluster}.}
 
-\item{clust_name}{Suffix used for the cluster output container.}
+\item{clust_name}{Suffix used for the cluster output container. Defaults to
+the method-specific name in \code{MTC_CLUST_NAMES}, so that several methods can
+be applied in one run without overwriting each other.}
 
 \item{fs_verbose}{Logical, verbosity of the FreeSurfer calls.}
 

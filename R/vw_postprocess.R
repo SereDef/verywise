@@ -144,8 +144,9 @@ convert_to_mgh <- function(vw_results,
 #' @details
 #' Files are matched using these regular expression patterns:
 #' \itemize{
-#'   \item \code{"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.cache.th30.abs.sig.ocn.mgh"}:
-#'         cluster files
+#'   \item \code{"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.(cache|grf).th[0-9]+.[a-z]+.sig.ocn.mgh"}:
+#'         cluster files, from either cluster-wise correction method
+#'         (\code{cache} = Monte Carlo, \code{grf} = random field theory)
 #'   \item \code{"[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.coef.mgh"}:
 #'         coefficient (beta) maps
 #'   \item \code{"stack_names.txt"}:
@@ -170,9 +171,15 @@ move_result_files <- function(from_dir, to_dir){
   all_files <- list.files(from_dir, recursive = TRUE)
 
   # Match only necessary files for plotting
-  match_files <- c("[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.cache.th30.abs.sig.ocn.mgh", # clusters
-                   "[a-z]{1}h.[a-z]+.stack[0-9]{1,2}.coef.mgh", # betas
-                   "stack_names.txt") # fixed terms names
+  # NOTE: the cluster files carry a method infix (`cache` for Monte Carlo,
+  # `grf` for random field theory) and the threshold they were built at, so
+  # both are matched loosely rather than hard-coded to `cache.th30.abs`.
+  match_files <- c(
+    paste0("[a-z]{1}h\\.[a-z.]+\\.stack[0-9]{1,2}\\.(",
+           paste(MTC_FILE_INFIX, collapse = "|"),
+           ")\\.th[0-9]+\\.[a-z]+\\.sig\\.ocn\\.mgh"), # clusters
+    "[a-z]{1}h\\.[a-z.]+\\.stack[0-9]{1,2}\\.coef\\.mgh", # betas
+    "stack_names\\.txt") # fixed terms names
 
   files_to_move <- grep(paste(match_files, collapse="|"),
                         all_files, value = TRUE)

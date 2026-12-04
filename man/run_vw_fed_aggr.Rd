@@ -15,7 +15,8 @@ run_vw_fed_aggr(
   n_cores = 1,
   chunk_size = 1000,
   REML = TRUE,
-  lambda_grid = NULL,
+  mtc = "fdr",
+  lambda_search = NULL,
   chol_tol = 1e-12,
   ridge = 0,
   verbose = TRUE
@@ -50,9 +51,14 @@ Larger values are faster but use more memory. Default: \code{1000}.}
 \item{REML}{Logical. If \code{TRUE} (default), use restricted maximum
 likelihood (REML); otherwise use ML.}
 
-\item{lambda_grid}{Numeric vector of candidate \eqn{\lambda} values for the
-grid search, or \code{NULL} to use the default log-spaced grid spanning
-\eqn{[10^{-6}, 10^{2}]}.}
+\item{mtc}{Character vector: multiple testing correction strategy. Only
+\code{"fdr"} (the default) is available here, see Details.}
+
+\item{lambda_search}{Settings for the variance-ratio
+(\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{vw_lambda_search}}
+object, a named \code{list} of its arguments (\code{grid},
+\code{n_refine}, \code{n_refine_rounds}), or \code{NULL} (default) for
+the defaults. See Details.}
 
 \item{chol_tol}{Numeric. Minimum diagonal pivot in the Cholesky factor below
 which a \eqn{\lambda} value is rejected as numerically singular.
@@ -65,15 +71,19 @@ predictors are near-collinear. Default: \code{0} (no regularisation).}
 \item{verbose}{Logical. Whether to print progress messages. Default: \code{TRUE}.}
 }
 \value{
-A named list of four \code{\link[bigstatsr]{FBM}} objects, each of
-dimension described below. Rows correspond to model terms; columns to
-vertices.
+A named list of four \code{\link[bigstatsr]{FBM}} objects. Columns
+are vertices throughout.
 \describe{
 \item{\code{coef}}{\eqn{p \times V} matrix of fixed-effect estimates \eqn{\hat\beta}.}
 \item{\code{se}}{\eqn{p \times V} matrix of standard errors.}
-\item{\code{pval}}{\eqn{p \times V} matrix of two-sided p-values (t-distribution, \code{df} degrees of freedom).}
-\item{\code{variances}}{\eqn{2 \times V} matrix; row 1 = \eqn{\hat\sigma^2_\varepsilon}, row 2 = \eqn{\hat\tau^2 = \hat\lambda \hat\sigma^2_\varepsilon}.}
+\item{\code{p}}{\eqn{p \times V} matrix of two-sided p-values (t-distribution, \code{df} degrees of freedom).}
+\item{\code{mfit}}{Fit statistics, one row per entry of
+\code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the ICC,
+\eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC. The same
+five statistics \code{\link{run_vw_fastlmm}} reports.}
 }
+The maps are also written as \code{.mgh} files in \code{outp_dir},
+alongside \code{<hemi>.<measure>.model.summary.yml}.
 }
 \description{
 Performs the aggregation step of a privacy-preserving federated linear mixed
@@ -96,7 +106,41 @@ rather than \eqn{O(N^3)}.
 the global Hessian \eqn{A(\lambda) = X^\top V^{-1} X} and its Cholesky factor,
 then computes the profile (RE)ML log-likelihood per vertex in chunks. The
 \eqn{\lambda} that maximises the log-likelihood is selected independently for
-each vertex.
+each vertex, and then \strong{refined off the grid}: the winner is bracketed
+between its two neighbours and the bracket narrowed. Without this step the
+variance components carry the discretisation error of the grid, which is
+what happened before version 1.3.10.
+
+\strong{Tuning the variance-ratio search.} The defaults need no attention in
+normal use. \code{lambda_search} groups the three knobs that change them:
+
+\preformatted{
+# Grid only, no refinement (the behaviour before version 1.3.10)
+lambda_search = vw_lambda_search(n_refine_rounds = 0)
+
+# A plain named list works too, and is completed with the defaults
+lambda_search = list(grid = seq(0, 5, by = 0.01))
+}
+
+\code{grid} is the coarse pass that locates the optimum; \code{n_refine} is
+how many points each refinement round places inside the winning bracket, and
+\code{n_refine_rounds} how many times that narrowing repeats. Precision is
+multiplicative in the rounds while the cost is only additive, which is why
+both are exposed rather than one. See \code{\link{vw_lambda_search}}.
+
+Note that this is the \emph{same} search \code{\link{run_vw_fastlmm}} uses, only
+grouped by site rather than by participant, so the two pipelines take the
+same \code{lambda_search} settings and agree to machine precision on
+equivalent data.
+
+\strong{Why \code{ridge} and \code{chol_tol} are separate arguments.} They are not
+part of \code{lambda_search} because they govern the Cholesky factorisation
+of \eqn{A(\lambda)} at a \emph{given} \eqn{\lambda}, which also happens where
+nothing is being searched for (the final refit at the chosen \eqn{\lambda}).
+They describe the conditioning of the pooled design matrix, not the search.
+They matter more here than elsewhere: the aggregator only ever sees
+\eqn{X^\top X} summed over sites, so near-collinearity cannot be inspected
+directly and has to be handled numerically.
 
 \strong{Chunked processing.} Vertices are processed in chunks of size
 \code{chunk_size} to keep memory usage bounded regardless of surface

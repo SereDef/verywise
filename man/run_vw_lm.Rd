@@ -19,7 +19,8 @@ run_vw_lm(
   seed = 3108,
   n_cores = 1,
   chunk_size = 1000,
-  mtc = c("mcz", "fdr"),
+  mtc = "mcz",
+  tfce_control = NULL,
   FS_HOME = Sys.getenv("FREESURFER_HOME"),
   fwhm = 10,
   mcz_thr = 30,
@@ -114,9 +115,37 @@ typically faster (the whole chunk is solved with a single set of matrix
 products).
 Default: 1000.}
 
-\item{mtc}{Character string: multiple testing correction strategy.
-Options: \code{"mcz"} (FreeSurfer MonteCarlo-based cluster correction: default),
-\code{"fdr"} (False Discovery Rate).}
+\item{mtc}{Character vector: multiple testing correction strategy (or
+strategies). Several can be requested in a single run, e.g.
+\code{mtc = c("mcz", "rft")}, in which case each writes its own output maps.
+Options:
+\itemize{
+\item \code{"mcz"} (default) = FreeSurfer Monte Carlo based cluster correction.
+Controls the family-wise error rate at the \strong{cluster} level. Requires
+the pre-computed simulation tables that FreeSurfer only ships for
+\code{fs_template = "fsaverage"}.
+\item \code{"rft"} = Gaussian random field theory cluster correction. Same
+cluster-level family-wise control as \code{"mcz"}, but derived analytically
+from the estimated smoothness, so it needs no simulation tables and
+works at \strong{any} \code{fs_template}.
+\item \code{"fdr"} = Benjamini-Hochberg false discovery rate. Controls the FDR
+at the \strong{vertex} level.
+\item \code{"tfce"} = threshold-free cluster enhancement. Controls the
+family-wise error rate at the \strong{vertex} level, using a permutation null
+built from your own data rather than an assumed random field, and needs
+no cluster-forming threshold. The most sensitive option for spatially
+extended effects, and the only one that both localises to a vertex and
+controls FWE -- but it costs a permutation run per term, so it also needs
+\code{tfce_control}. Only available in this (single-level) pipeline, see
+Details.
+}
+This is the only pipeline that offers \code{"tfce"}, see the section below.
+\code{vignette("09-multiple-testing-correction")} covers how to choose.}
+
+\item{tfce_control}{Settings for \code{mtc = "tfce"}, built with
+\code{\link[=vw_tfce_control]{vw_tfce_control()}}. Required when \code{"tfce" \%in\% mtc}, ignored otherwise.
+At minimum name the term(s) to correct, e.g.
+\code{vw_tfce_control(terms = "age")}.}
 
 \item{FS_HOME}{Character string specifying the FreeSurfer home directory.
 Defaults to \code{FREESURFER_HOME} environment variable.}
@@ -124,8 +153,10 @@ Defaults to \code{FREESURFER_HOME} environment variable.}
 \item{fwhm}{Numeric value specifying the full-width half-maximum for
 smoothing kernel. Default: 10.}
 
-\item{mcz_thr}{Numeric value for the Monte Carlo simulation threshold.
-Any of the following are accepted (equivalent values are separated by \code{/}):
+\item{mcz_thr}{Numeric value for the cluster-forming threshold, expressed as
+\eqn{-10 \times \log_{10}(p)}. Used by both \code{"mcz"} and \code{"rft"}.
+When \code{"mcz"} is requested, only the thresholds FreeSurfer ships simulation
+tables for are accepted (equivalent values are separated by \code{/}):
 \itemize{
 \item 13 / 1.3 / 0.05,
 \item 20 / 2.0 / 0.01,
@@ -133,11 +164,15 @@ Any of the following are accepted (equivalent values are separated by \code{/}):
 \item 30 / 3.0 / 0.001, \* default
 \item 33 / 3.3 / 0.0005,
 \item 40 / 4.0 / 0.0001.
-}}
+}
+For \code{"rft"} alone, any value between 10 and 50 is accepted, since the
+threshold is passed straight to \code{mri_surfcluster --thmin}.}
 
-\item{cwp_thr}{Numeric value for cluster-wise p-value threshold (on top of all
-corrections). This should be set to \code{0.025} when both hemispheres are
-analyzed, and \code{0.05} for single hemisphere analyses.
+\item{cwp_thr}{Numeric value for the cluster-wise p-value threshold (on top of
+all corrections). Must be between 0 and \code{0.05}, the conventional maximum.
+Use \code{0.025} when both hemispheres are analyzed (a Bonferroni correction for
+the two tests) and \code{0.05} for a single hemisphere; anything stricter is
+valid too. Setting it to \code{0} reports every cluster, unpruned.
 Default: \code{0.025}.}
 
 \item{save_optional_cluster_info}{Logical indicating whether to save additional
@@ -164,6 +199,8 @@ Default: \code{TRUE}.}
 A list of file-backed matrices (\link[bigstatsr:FBM-class]{bigstatsr::FBM} objects)
 containing pooled coefficients, SEs, p-values, model fit statistics
 (\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals.
+Each cluster-wise correction requested in \code{mtc} adds one further element of
+cluster numbers: \code{mcz_clust} for \code{"mcz"} and \code{rft_clust} for \code{"rft"}.
 Results are also automatically saved to disk in .mgh format.
 }
 \description{
@@ -174,9 +211,10 @@ linear model at each vertex of the specified hemisphere, extract key
 statistics and perform multiple testing correction.
 
 The function supports analysis of both single and multiple imputed datasets.
-It also automatically handles cortical masking, and provides two multiple
-testing strategies: FDR or cluster-wise correction using FreeSurfer's Monte
-Carlo simulation approach.
+It also automatically handles cortical masking, and provides several
+multiple testing strategies: vertex-wise FDR, and cluster-wise correction
+using either FreeSurfer's Monte Carlo simulations or Gaussian random field
+theory. Several can be combined in a single run, see the \code{mtc} argument.
 
 \code{run_vw_lm} is the \code{verywise} counterpart of \code{QDECR::qdecr_fastlm} and it
 uses the same (very fast) closed-form strategy: see Details.
@@ -262,6 +300,54 @@ FreeView or other neuroimaging software.
 \code{chunk_size} and \code{n_cores} based on your system specifications.
 }
 }
+\section{Multiple testing correction}{
+
+
+Not every pipeline supports every strategy:\tabular{llll}{
+   \strong{function} \tab \strong{model} \tab \strong{\code{mtc} options} \tab \strong{default} \cr
+   \code{\link[=run_vw_lm]{run_vw_lm()}} \tab single-level linear model \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"}, \code{"tfce"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} \tab linear mixed model, one random intercept, closed form \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"}, \code{"tfce"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_lmm]{run_vw_lmm()}} \tab linear mixed model, any \code{lme4} structure \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_lmm2]{run_vw_lmm2()}} \tab linear mixed model, no template refit \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_meta]{run_vw_meta()}} \tab random-effects meta-analysis \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} \tab federated / distributed linear mixed model \tab \code{"fdr"} only \tab \code{"fdr"} \cr
+   \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} \tab voxel-wise linear mixed model \tab \code{"fdr"} only, not configurable \tab \code{"fdr"} \cr
+}
+
+
+\code{mtc} accepts a \strong{vector}, so several strategies can be combined in one
+run (e.g. \code{mtc = c("mcz", "rft")}); each writes its own output maps.
+
+\strong{Why only some pipelines offer \code{"tfce"}.} It needs a permutation
+null, i.e. the whole statistic map refitted hundreds of times, which is only
+affordable where the model is solved in closed form and vectorized over
+vertices: \code{\link[=run_vw_lm]{run_vw_lm()}} and \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}}. The \code{\link[lme4:lmer]{lme4::lmer()}}-based
+pipelines fit one model per vertex, so the same null would mean hundreds of
+thousands of optimizer runs per permutation.
+
+For repeated measures, observations are also not freely exchangeable.
+\code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
+and between the exchangeability blocks its grouping factor induces (see
+\code{\link[=vw_perm_blocks]{vw_perm_blocks()}}).
+
+\strong{Why the cluster-wise methods are unavailable in two pipelines.}
+\code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
+(\code{mris_fwhm} and \code{mri_surfcluster}). \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} only ever sees
+per-site sufficient statistics, never individual-level data, so there are no
+residuals to estimate a smoothness from and nothing to permute.
+
+\strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
+Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a
+lower-resolution \code{fs_template} there is nothing to look up, so \code{verywise}
+falls back to \code{"rft"}, which derives the same cluster-level inference
+analytically and needs no tables. The substitution is reported at runtime,
+and the outputs name the method that actually ran (\code{rft_clust}, \verb{*.grf.*},
+and \code{multiple_testing_correction} in the model summary).
+
+See \code{vignette("09-multiple-testing-correction")} for how to choose between
+them.
+}
+
 \seealso{
 \code{\link[=precompile_lm]{precompile_lm()}} and \code{\link[=chunk_lm]{chunk_lm()}} for the computational core,
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for (multi-level) linear mixed models.

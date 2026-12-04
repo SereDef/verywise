@@ -23,13 +23,15 @@ vw_validate_common(
 
 \item{n_cores}{Number of CPU cores requested.}
 
-\item{mtc}{Multiple testing correction strategy, already resolved with
-\code{\link[=match.arg]{match.arg()}} by the caller.}
+\item{mtc}{Multiple testing correction strategies, already resolved with
+\code{\link[=check_mtc]{check_mtc()}} by the caller. Any of \code{"mcz"}, \code{"rft"}, \code{"fdr"} (and
+\code{"tfce"}, which needs no validation here), see Details.
+Default: \code{"mcz"}.}
 
 \item{fwhm}{Smoothing kernel full-width half-maximum, or \code{NULL} to skip the
 check (e.g. in \code{\link[=run_vw_meta]{run_vw_meta()}}, where it is read from the input studies).}
 
-\item{mcz_thr, cwp_thr}{Monte Carlo and cluster-wise p-value thresholds.}
+\item{mcz_thr, cwp_thr}{Cluster-forming and cluster-wise p-value thresholds.}
 
 \item{FS_HOME}{FreeSurfer home directory.}
 
@@ -41,6 +43,13 @@ The (possibly reduced) number of cores to use, see \code{check_cores()}.
 \description{
 Checks the numeric parameters that every \verb{run_*} function accepts and, when
 Monte Carlo cluster correction is requested, the FreeSurfer set-up.
+}
+\details{
+\code{mcz_thr} is validated differently depending on the method(s) requested.
+\code{"mcz"} can only use the thresholds FreeSurfer ships Monte Carlo simulation
+tables for, so it is restricted to that set. \code{"rft"} passes the threshold
+straight to \code{mri_surfcluster --thmin} as a continuous
+\eqn{-\log_{10}(p)} value, so any value in [10, 50] is allowed there.
 }
 \author{
 Serena Defina, 2026.

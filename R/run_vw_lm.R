@@ -8,9 +8,10 @@
 #' statistics and perform multiple testing correction.
 #'
 #' The function supports analysis of both single and multiple imputed datasets.
-#' It also automatically handles cortical masking, and provides two multiple
-#' testing strategies: FDR or cluster-wise correction using FreeSurfer's Monte
-#' Carlo simulation approach.
+#' It also automatically handles cortical masking, and provides several
+#' multiple testing strategies: vertex-wise FDR, and cluster-wise correction
+#' using either FreeSurfer's Monte Carlo simulations or Gaussian random field
+#' theory. Several can be combined in a single run, see the `mtc` argument.
 #'
 #' `run_vw_lm` is the `verywise` counterpart of `QDECR::qdecr_fastlm` and it
 #' uses the same (very fast) closed-form strategy: see Details.
@@ -85,15 +86,44 @@
 #'   typically faster (the whole chunk is solved with a single set of matrix
 #'   products).
 #'   Default: 1000.
-#' @param mtc Character string: multiple testing correction strategy.
-#'   Options: `"mcz"` (FreeSurfer MonteCarlo-based cluster correction: default),
-#'   `"fdr"` (False Discovery Rate).
+#' @param mtc Character vector: multiple testing correction strategy (or
+#'   strategies). Several can be requested in a single run, e.g.
+#'   `mtc = c("mcz", "rft")`, in which case each writes its own output maps.
+#'   Options:
+#'   \itemize{
+#'   \item `"mcz"` (default) = FreeSurfer Monte Carlo based cluster correction.
+#'     Controls the family-wise error rate at the **cluster** level. Requires
+#'     the pre-computed simulation tables that FreeSurfer only ships for
+#'     `fs_template = "fsaverage"`.
+#'   \item `"rft"` = Gaussian random field theory cluster correction. Same
+#'     cluster-level family-wise control as `"mcz"`, but derived analytically
+#'     from the estimated smoothness, so it needs no simulation tables and
+#'     works at **any** `fs_template`.
+#'   \item `"fdr"` = Benjamini-Hochberg false discovery rate. Controls the FDR
+#'     at the **vertex** level.
+#'   \item `"tfce"` = threshold-free cluster enhancement. Controls the
+#'     family-wise error rate at the **vertex** level, using a permutation null
+#'     built from your own data rather than an assumed random field, and needs
+#'     no cluster-forming threshold. The most sensitive option for spatially
+#'     extended effects, and the only one that both localises to a vertex and
+#'     controls FWE -- but it costs a permutation run per term, so it also needs
+#'     `tfce_control`. Only available in this (single-level) pipeline, see
+#'     Details.
+#'   }
+#'   This is the only pipeline that offers `"tfce"`, see the section below.
+#'   `vignette("09-multiple-testing-correction")` covers how to choose.
+#' @param tfce_control Settings for `mtc = "tfce"`, built with
+#'   [vw_tfce_control()]. Required when `"tfce" %in% mtc`, ignored otherwise.
+#'   At minimum name the term(s) to correct, e.g.
+#'   `vw_tfce_control(terms = "age")`.
 #' @param FS_HOME Character string specifying the FreeSurfer home directory.
 #'   Defaults to `FREESURFER_HOME` environment variable.
 #' @param fwhm Numeric value specifying the full-width half-maximum for
 #'   smoothing kernel. Default: 10.
-#' @param mcz_thr Numeric value for the Monte Carlo simulation threshold.
-#' Any of the following are accepted (equivalent values are separated by `/`):
+#' @param mcz_thr Numeric value for the cluster-forming threshold, expressed as
+#' \eqn{-10 \times \log_{10}(p)}. Used by both `"mcz"` and `"rft"`.
+#' When `"mcz"` is requested, only the thresholds FreeSurfer ships simulation
+#' tables for are accepted (equivalent values are separated by `/`):
 #'   \itemize{
 #'   \item 13 / 1.3 / 0.05,
 #'   \item 20 / 2.0 / 0.01,
@@ -102,9 +132,13 @@
 #'   \item 33 / 3.3 / 0.0005,
 #'   \item 40 / 4.0 / 0.0001.
 #' }
-#' @param cwp_thr Numeric value for cluster-wise p-value threshold (on top of all
-#'  corrections). This should be set to `0.025` when both hemispheres are
-#'  analyzed, and `0.05` for single hemisphere analyses.
+#' For `"rft"` alone, any value between 10 and 50 is accepted, since the
+#' threshold is passed straight to `mri_surfcluster --thmin`.
+#' @param cwp_thr Numeric value for the cluster-wise p-value threshold (on top of
+#'  all corrections). Must be between 0 and `0.05`, the conventional maximum.
+#'  Use `0.025` when both hemispheres are analyzed (a Bonferroni correction for
+#'  the two tests) and `0.05` for a single hemisphere; anything stricter is
+#'  valid too. Setting it to `0` reports every cluster, unpruned.
 #'  Default: `0.025`.
 #' @param save_optional_cluster_info Logical indicating whether to save additional
 #'  output form `mri_surfcluster` call. See [compute_clusters()]
@@ -196,6 +230,8 @@
 #' @return A list of file-backed matrices ([bigstatsr::FBM] objects)
 #' containing pooled coefficients, SEs, p-values, model fit statistics
 #' (\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals.
+#' Each cluster-wise correction requested in `mtc` adds one further element of
+#' cluster numbers: `mcz_clust` for `"mcz"` and `rft_clust` for `"rft"`.
 #' Results are also automatically saved to disk in .mgh format.
 #'
 #' @note
@@ -218,6 +254,8 @@
 # #'   outp_dir = "/path/to/output",
 # #'   hemi = "lh",
 # #'   n_cores = 4)
+#'
+#' @inheritSection check_mtc Multiple testing correction
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -245,7 +283,8 @@ run_vw_lm <- function(
   n_cores = 1,
   chunk_size = 1000,
   # Cluster estimation
-  mtc = c('mcz', 'fdr'),
+  mtc = 'mcz',
+  tfce_control = NULL,
   FS_HOME = Sys.getenv("FREESURFER_HOME"),
   fwhm = 10,
   mcz_thr = 30,
@@ -287,7 +326,13 @@ run_vw_lm <- function(
   # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
 
-  mtc <- match.arg(mtc)
+  mtc <- check_mtc(mtc, allow_tfce = TRUE, call_fn = "run_vw_lm")
+
+  if ("tfce" %in% mtc) {
+    tfce_control <- check_tfce_control(tfce_control, fs_template = fs_template,
+                                      hemi = hemi, FS_HOME = FS_HOME,
+                                      verbose = verbose)
+  }
 
   n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
@@ -488,27 +533,63 @@ run_vw_lm <- function(
                  save_resid = save_residuals,
                  verbose = verbose)
 
-  # clusters
-  ct_vw <- NULL
+  # Print the model fit summary before the (possibly slow) correction step, so
+  # that the console output keeps reading "fit, then estimates"
+  model_fit_summary <- vw_summarize_lm_fit(fitstats = out$mfit, verbose = verbose)
 
-  if (mtc == 'mcz') {
-    # Estimate full-width half maximum (using FreeSurfer)
-    fwhm <- vw_estimate_smoothness(result_path = result_path, hemi = hemi,
-      mask = good_verts, fs_template = fs_template, verbose = verbose)
+  # Cluster-wise correction (using FreeSurfer) =================================
+  # `mtc` may request several methods; each gets its own cluster container.
+  # Note: this has to run before the residuals.mgh file is removed below, since
+  # the smoothness estimation reads it.
+  corrected <- vw_correct_and_summarize(out = out,
+    mtc = mtc,
+    result_path = result_path,
+    outp_dir = outp_dir,
+    term_names = fixed_terms,
+    stack_paths = paste0(result_path, ".stack", seq_along(fixed_terms)),
+    hemi = hemi,
+    fs_template = fs_template,
+    n_verts = vw_n,
+    good_verts = good_verts,
+    FS_HOME = FS_HOME,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    save_optional_cluster_info = save_optional_cluster_info,
+    mask = paste0(result_path, ".finalMask.mgh"),
+    verbose = verbose)
 
-    # Apply cluster-wise correction (using FreeSurfer) =========================
-    ct_vw <- vw_correct_clusters(result_path = result_path,
-      stack_paths = paste0(result_path, ".stack", seq_along(fixed_terms)),
-      hemi = hemi,
-      fwhm = fwhm,
-      FS_HOME = FS_HOME,
-      mcz_thr = mcz_thr,
-      cwp_thr = cwp_thr,
-      fs_template = fs_template,
+  out <- corrected$out
+  fwhm <- corrected$fwhm
+
+  on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
+
+  # Threshold-free cluster enhancement ========================================
+  # Unlike the cluster-wise methods, this needs the brain data again (to build
+  # a permutation null), so it runs here rather than inside
+  # `vw_correct_and_summarize()`.
+  tfce_info <- ''
+  tfce_results <- ''
+
+  if ("tfce" %in% mtc) {
+
+    tfce_out <- vw_tfce_correct(out = out,
+      ss = ss,
+      model_template = model_template,
+      fixed_terms = fixed_terms,
+      control = tfce_control,
+      good_verts = good_verts,
+      chunk_seq = chunk_seq,
+      edges = vw_mesh_edges(fs_template = fs_template, hemi = hemi,
+                            FS_HOME = FS_HOME, verbose = FALSE),
+      result_path = result_path,
       n_verts = vw_n,
-      save_optional_cluster_info = save_optional_cluster_info,
-      mask = paste0(result_path, ".finalMask.mgh"),
+      n_cores = n_cores,
+      seed = seed,
       verbose = verbose)
+
+    out <- tfce_out$out
+    tfce_info <- tfce_out$info
+    tfce_results <- tfce_out$results
   }
 
   file.remove(paste(result_path, "residuals.mgh", sep = "."))
@@ -516,31 +597,6 @@ run_vw_lm <- function(
     out$resid$save()
     vw_message("Residual matrix saved to {.file {out$resid$rds}}",
                verbose = verbose, type = 'note')
-  }
-
-  # Print summary
-  model_fit_summary <- vw_summarize_lm_fit(fitstats = out$mfit, verbose = verbose)
-
-  if (!is.null(ct_vw)) {
-    out[['clust']] <- ct_vw
-
-    model_res_summary <- vw_summarize_model_clusters(coef = out$coef, clust = out$clust,
-      term_names = fixed_terms, result_path = result_path, verbose = verbose)
-
-    cluster_correction_info <- list(
-      'fwhm' = fwhm,
-      'mcz_threshold' = mcz_thr,
-      'cwp_threshold' = cwp_thr)
-
-    files_to_remove <- vw_cluster_files_to_remove(result_path, outp_dir,
-      clust_name = 'clust', masks = !save_optional_cluster_info)
-
-    on.exit(file.remove(files_to_remove), add = TRUE)
-
-  } else {
-    model_res_summary <- vw_summarize_model_est(coef = out$coef, term_names = fixed_terms, verbose = verbose)
-
-    cluster_correction_info <- ''
   }
 
   end.time <- Sys.time()
@@ -557,9 +613,14 @@ run_vw_lm <- function(
       'n_vertices'=as.integer(count_vertices(fs_template)),
       'n_vertices_effective'=length(good_verts),
       'pvalue_method'=pvalue_method,
+      # What was actually applied, which can differ from what was asked
+      # for when a cluster method had no simulation table available
+      'multiple_testing_correction'=corrected$mtc,
       'model_fit' = model_fit_summary,
-      'results'= model_res_summary,
-      'cluster_correction' = cluster_correction_info,
+      'results'= corrected$results,
+      'cluster_correction' = corrected$cluster_correction,
+      'tfce_correction' = tfce_info,
+      'tfce_results' = tfce_results,
       'covariance_between_terms'=paste(cov_terms, collapse='and'),
       'random_seed' = as.integer(seed),
       'date'=as.character(Sys.Date()),

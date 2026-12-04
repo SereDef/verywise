@@ -8,14 +8,15 @@ message: 'To cite package "verywise" in publications use:'
 type: software
 license: Apache-2.0
 title: 'verywise: Vertex-wise Statistical Analysis of Neuroimaging data'
-version: 1.3.9
+version: 1.3.10
 doi: 10.5281/zenodo.18496337
 abstract: Whole-brain (i.e. cerebrum) vertex-wise multilevel modeling. The package
   allows for vertex- (or voxel-)wise application of several statistical models, including
-  (distributed) linear mixed models and random-effect meta-analyses. It reads brain
-  data from FreeSurfer MGH format or plain matrices. It can handle imputed datasets
-  from several packages (mice, mi, amelia, etc.). Multiple testing correction is achieved
-  using FDR or MCZ simulations from FreeSurfer.
+  regression, (distributed) linear mixed models and random-effect meta-analyses. It
+  reads brain data from FreeSurfer MGH format or plain matrices. It can handle imputed
+  datasets from several packages (mice, mi, amelia, etc.). Multiple testing correction
+  is achieved using cluster-wise correction (FreeSurfer MCZ simulations or Gaussian
+  random field theory), FDR, or threshold-free cluster enhancement.
 authors:
 - family-names: Defina
   given-names: Serena
@@ -30,7 +31,7 @@ preferred-citation:
     email: s.defina@erasmusmc.nl
     orcid: https://orcid.org/0000-0003-3344-6597
   year: '2026'
-  notes: R package version 1.3.9
+  notes: R package version 1.3.10
   doi: 10.5281/zenodo.18496337
   url: https://doi.org/10.5281/zenodo.18496337
 repository-code: https://github.com/SereDef/verywise
@@ -53,6 +54,19 @@ references:
     email: florian.prive.21@gmail.com
   year: '2026'
   doi: 10.32614/CRAN.package.bigreadr
+- type: software
+  title: freesurferformats
+  abstract: 'freesurferformats: Read and Write ''FreeSurfer'' Neuroimaging File Formats'
+  notes: Suggests
+  url: https://github.com/dfsp-spirit/freesurferformats
+  repository: https://CRAN.R-project.org/package=freesurferformats
+  authors:
+  - family-names: Schäfer
+    given-names: Tim
+    email: ts+code@rcmd.org
+    orcid: https://orcid.org/0000-0002-3683-8070
+  year: '2026'
+  doi: 10.32614/CRAN.package.freesurferformats
 - type: software
   title: haven
   abstract: 'haven: Import and Export ''SPSS'', ''Stata'' and ''SAS'' Files'
@@ -82,6 +96,48 @@ references:
     orcid: https://orcid.org/0000-0002-1416-3412
   year: '2026'
   doi: 10.32614/CRAN.package.here
+- type: software
+  title: igraph
+  abstract: 'igraph: Network Analysis and Visualization'
+  notes: Suggests
+  url: https://r.igraph.org/
+  repository: https://CRAN.R-project.org/package=igraph
+  authors:
+  - family-names: Csárdi
+    given-names: Gábor
+    email: csardi.gabor@gmail.com
+    orcid: https://orcid.org/0000-0001-7098-9676
+  - family-names: Nepusz
+    given-names: Tamás
+    email: ntamas@gmail.com
+    orcid: https://orcid.org/0000-0002-1451-338X
+  - family-names: Traag
+    given-names: Vincent
+    orcid: https://orcid.org/0000-0003-3170-3879
+  - family-names: Horvát
+    given-names: Szabolcs
+    email: szhorvat@gmail.com
+    orcid: https://orcid.org/0000-0002-3100-523X
+  - family-names: Zanini
+    given-names: Fabio
+    email: fabio.zanini@unsw.edu.au
+    orcid: https://orcid.org/0000-0001-7097-8539
+  - family-names: Noom
+    given-names: Daniel
+  - family-names: Müller
+    given-names: Kirill
+    email: kirill@cynkra.com
+    orcid: https://orcid.org/0000-0002-1416-3412
+  - family-names: Schoch
+    given-names: David
+    email: david.schoch@cynkra.com
+    orcid: https://orcid.org/0000-0003-2952-4812
+  - family-names: Salmon
+    given-names: Maëlle
+    email: maelle@cynkra.com
+    orcid: https://orcid.org/0000-0002-2815-0399
+  year: '2026'
+  doi: 10.32614/CRAN.package.igraph
 - type: software
   title: metafor
   abstract: 'metafor: Meta-Analysis Package for R'

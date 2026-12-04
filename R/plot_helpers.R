@@ -140,15 +140,25 @@ resolve_mesh <- function(fs_template, fs_home, verbose = TRUE) {
 #' @param measure The morphological measure (e.g., `"thickness"`, `"area"`).
 #' @param stack The stack or contrast identifier.
 #' @param res_dir Path to the directory containing the `.mgh` results files.
-#' @param threshold The threshold criteria. Can be `"cws"` for cluster-wise 
-#'   significance, a string expression like `"fdr < 0.05"` or `"p < 0.01"`, 
-#'   a numeric absolute value, or `NULL` for no thresholding.
+#' @param threshold The threshold criteria. Can be:
+#'   \itemize{
+#'     \item `"cws"` for cluster-wise significance, using whichever cluster map
+#'       is present in `res_dir`;
+#'     \item `"cws_mcz"` or `"cws_rft"` to select a specific cluster-wise
+#'       correction method, when a run produced several (see the `mtc` argument
+#'       of [run_vw_lm()]);
+#'     \item a string expression like `"fdr < 0.05"` or `"p < 0.01"`;
+#'     \item `"tfce < 0.05"` or `"maxt < 0.05"` for the permutation-based
+#'       family-wise error maps written by `mtc = "tfce"`;
+#'     \item a numeric absolute value;
+#'     \item `NULL` for no thresholding.
+#'   }
 #'
 #' @return A named list containing:
 #'   * `coef`: The numeric vector of loaded coefficients.
 #'   * `mask`: A logical vector indicating significant vertices, or `NULL`.
 #' @export
-#' 
+#'
 load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
 
   coef_file <- file.path(res_dir, paste(hemi, measure, stack, "coef.mgh", sep = "."))
@@ -157,15 +167,21 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
     vw_message(c("!" = "Coefficient file not found for {hemi}, skipping: {.file {coef_file}}"))
     return(list(coef = NULL, mask = NULL))
   }
-  
+
   coef <- load.mgh(coef_file)
 
   if (is.null(threshold)) return(list(coef = coef, mask = NULL))
-  
-  mask <- if (identical(threshold, "cws")) {
 
-    ocn <- .load_threshold_file(type='OCN', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
-    
+  # "cws" = any cluster map; "cws_mcz" / "cws_rft" = that method's cluster map
+  cws_methods <- paste0("cws_", names(MTC_FILE_INFIX))
+
+  mask <- if (identical(threshold, "cws") || threshold %in% cws_methods) {
+
+    method <- if (identical(threshold, "cws")) NULL else sub("^cws_", "", threshold)
+
+    ocn <- .load_threshold_file(type='OCN', res_dir=res_dir, hemi=hemi,
+                                measure=measure, stack=stack, method=method)
+
     # keep only vertices belonging to a significant cluster (ocn is a
     # positive integer label; non-significant vertices are 0) # coef[ocn==0] <- NA
 
@@ -175,11 +191,19 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
     if (startsWith(threshold, "fdr")) {
       fdr <- .load_threshold_file(type='FDR', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
       if (!is.null(fdr)) eval(str2lang(threshold)) else NULL
+    } else if (startsWith(threshold, "tfce")) {
+      tfce <- .load_threshold_file(type='TFCE', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
+      if (!is.null(tfce)) eval(str2lang(threshold)) else NULL
+    } else if (startsWith(threshold, "maxt")) {
+      maxt <- .load_threshold_file(type='MAXT', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
+      if (!is.null(maxt)) eval(str2lang(threshold)) else NULL
     } else if (startsWith(threshold, "p")) {
       p <- .load_threshold_file(type='P', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
       if (!is.null(p)) eval(str2lang(threshold)) else NULL
     } else {
-      vw_message("Invalid threshold specified: {threshold}. We currently support fdr or p-based thresholds. No mask will be applied.")
+      vw_message("Invalid threshold specified: {threshold}. We currently support
+                 {.or {.val {c('cws', cws_methods)}}}, or fdr-, tfce-, maxt- and
+                 p-based thresholds. No mask will be applied.")
       NULL
     }
   } else if (is.numeric(threshold)) {
@@ -194,30 +218,61 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
 
 #' Load threshold significance maps
 #'
-#' Internal helper to locate and load specific threshold `.mgh` files 
+#' Internal helper to locate and load specific threshold `.mgh` files
 #' (OCN, FDR, or P-value maps).
+#'
+#' @param type One of `"OCN"` (cluster numbers), `"FDR"`, `"P"`, `"TFCE"`
+#'   (TFCE family-wise error p-values) or `"MAXT"` (max-statistic family-wise
+#'   error p-values).
+#' @param res_dir,hemi,measure,stack Where to look and what for.
+#' @param method For `type = "OCN"` only: restrict the search to one
+#'   cluster-wise correction method (`"mcz"` or `"rft"`). `NULL` (default)
+#'   matches any method.
 #'
 #' @keywords internal
 #' @noRd
-.load_threshold_file <- function(type, res_dir, hemi, measure, stack) {
+.load_threshold_file <- function(type, res_dir, hemi, measure, stack,
+                                 method = NULL) {
 
-  file_type <- switch(type, 
-    OCN = "\\.cache\\..*\\.sig\\.ocn\\.mgh$",
-    FDR = "\\.fdr.mgh$",
-    P = "\\.p.mgh$"
+  # Cluster maps are tagged with the method that produced them, see
+  # `MTC_FILE_INFIX`. With no `method` given, accept any of them.
+  ocn_infix <- if (is.null(method)) {
+    paste(MTC_FILE_INFIX, collapse = "|")
+  } else if (method %in% names(MTC_FILE_INFIX)) {
+    MTC_FILE_INFIX[[method]]
+  } else {
+    vw_message(c("!" = "Unknown cluster correction method {.val {method}}.",
+                 "i" = "Expected {.or {.val {names(MTC_FILE_INFIX)}}}."))
+    return(NULL)
+  }
+
+  file_type <- switch(type,
+    OCN = paste0("\\.(", ocn_infix, ")\\..*\\.sig\\.ocn\\.mgh$"),
+    FDR = "\\.fdr\\.mgh$",
+    P = "\\.p\\.mgh$",
+    # Permutation-based family-wise error maps, written by `vw_tfce_correct()`.
+    # NOTE: these have to be anchored at the `_`, or the `P` pattern above would
+    # also match them.
+    TFCE = "\\.tfce_p\\.mgh$",
+    MAXT = "\\.maxt_p\\.mgh$"
   )
 
   file <- list.files(res_dir,
       pattern = paste0("^", hemi, "\\.", measure, "\\.", stack, file_type),
       full.names = TRUE)
-      
+
   if (length(file) == 0) {
-    vw_message(c("!" = "No {type} file found for {hemi}.", "i" = "Plotting unmasked coefficients."))
+    label <- if (is.null(method)) type else paste(type, method)
+    vw_message(c("!" = "No {label} file found for {hemi}.",
+                 "i" = "Plotting unmasked coefficients."))
     return(NULL)
-  } 
-      
+  }
+
   if (length(file) > 1) {
-    vw_message("!" = "Multiple {type} files found for {hemi}, using: {.file {basename(file[1])}}")
+    vw_message(c("!" = "Multiple {type} files found for {hemi}, using:
+                        {.file {basename(file[1])}}",
+                 "i" = "Use {.code threshold = \"cws_mcz\"} or
+                        {.code \"cws_rft\"} to pick a specific method."))
     file <- file[1]
   }
 

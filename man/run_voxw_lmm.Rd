@@ -85,8 +85,8 @@ Default: \code{TRUE}.
 \strong{Statistical Approach:}
 The function uses \code{lme4::lmer()} for mixed-effects modeling, enabling
 analysis of longitudinal and hierarchical data. P-values are computed using
-the t-as-z approximation, with cluster-wise correction applied using
---TODO--.
+the t-as-z approximation, and corrected for multiple testing with the
+Benjamini-Hochberg false discovery rate (written to the \verb{*.fdr.mgh} maps).
 
 \strong{Multiple Imputation:}
 The function automatically detects and handles multiple imputed datasets
@@ -137,8 +137,14 @@ the phenotype data(list) and run a linear mixed model at each voxel using
 the \code{\link[=single_lmm]{single_lmm()}} function.
 
 The function supports analysis of both single and multiple imputed datasets.
---TODO-- It also automatically handles roi masking, and provides cluster-wise
-correction for multiple testing using cluster size permutation.
+--TODO-- It also automatically handles roi masking.
+
+Multiple testing correction here is \strong{false discovery rate only, and not
+configurable}: unlike the surface pipelines there is no \code{mtc} argument. The
+cluster-wise methods rely on FreeSurfer's surface tools (\code{mris_fwhm} and
+\code{mri_surfcluster}), which do not apply to volumes, and threshold-free cluster
+enhancement would need voxel (rather than vertex) adjacency. See the section
+below for what the other pipelines offer.
 }
 \note{
 \itemize{
@@ -147,6 +153,54 @@ correction for multiple testing using cluster size permutation.
 \item For reproducibility, always specify a \code{seed}.
 }
 }
+\section{Multiple testing correction}{
+
+
+Not every pipeline supports every strategy:\tabular{llll}{
+   \strong{function} \tab \strong{model} \tab \strong{\code{mtc} options} \tab \strong{default} \cr
+   \code{\link[=run_vw_lm]{run_vw_lm()}} \tab single-level linear model \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"}, \code{"tfce"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} \tab linear mixed model, one random intercept, closed form \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"}, \code{"tfce"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_lmm]{run_vw_lmm()}} \tab linear mixed model, any \code{lme4} structure \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_lmm2]{run_vw_lmm2()}} \tab linear mixed model, no template refit \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_meta]{run_vw_meta()}} \tab random-effects meta-analysis \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} \tab federated / distributed linear mixed model \tab \code{"fdr"} only \tab \code{"fdr"} \cr
+   \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} \tab voxel-wise linear mixed model \tab \code{"fdr"} only, not configurable \tab \code{"fdr"} \cr
+}
+
+
+\code{mtc} accepts a \strong{vector}, so several strategies can be combined in one
+run (e.g. \code{mtc = c("mcz", "rft")}); each writes its own output maps.
+
+\strong{Why only some pipelines offer \code{"tfce"}.} It needs a permutation
+null, i.e. the whole statistic map refitted hundreds of times, which is only
+affordable where the model is solved in closed form and vectorized over
+vertices: \code{\link[=run_vw_lm]{run_vw_lm()}} and \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}}. The \code{\link[lme4:lmer]{lme4::lmer()}}-based
+pipelines fit one model per vertex, so the same null would mean hundreds of
+thousands of optimizer runs per permutation.
+
+For repeated measures, observations are also not freely exchangeable.
+\code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
+and between the exchangeability blocks its grouping factor induces (see
+\code{\link[=vw_perm_blocks]{vw_perm_blocks()}}).
+
+\strong{Why the cluster-wise methods are unavailable in two pipelines.}
+\code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
+(\code{mris_fwhm} and \code{mri_surfcluster}). \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} only ever sees
+per-site sufficient statistics, never individual-level data, so there are no
+residuals to estimate a smoothness from and nothing to permute.
+
+\strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
+Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a
+lower-resolution \code{fs_template} there is nothing to look up, so \code{verywise}
+falls back to \code{"rft"}, which derives the same cluster-level inference
+analytically and needs no tables. The substitution is reported at runtime,
+and the outputs name the method that actually ran (\code{rft_clust}, \verb{*.grf.*},
+and \code{multiple_testing_correction} in the model summary).
+
+See \code{vignette("09-multiple-testing-correction")} for how to choose between
+them.
+}
+
 \seealso{
 \code{\link[=single_lmm]{single_lmm()}} for single-voxel modeling
 }

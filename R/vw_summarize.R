@@ -4,37 +4,133 @@
   q
 }
 
-.compute_cluster_stats <- function(ocn, coef, idx, result_path, digits = 4) {
+#' Read an `mri_surfcluster` cluster summary table
+#'
+#' @description
+#' Parses the `.cluster.summary` file written by `mri_surfcluster`, taking the
+#' column names from the commented header line rather than assuming fixed
+#' positions.
+#'
+#' This matters because the layout **differs between correction methods**: the
+#' Monte Carlo summary has 13 columns
+#' (`ClusterNo Max VtxMax Size(mm^2) MNIX MNIY MNIZ CWP CWPLow CWPHi NVtxs
+#' WghtVtx Annot`) while the random field theory summary has 11, dropping
+#' `CWPLow`/`CWPHi` (the simulation confidence interval, which has no analytic
+#' equivalent) and naming the p-value column `GRFCWP`. Reading by name keeps
+#' this robust to both, and to future FreeSurfer changes.
+#'
+#' @param file Path to the `.cluster.summary` file.
+#'
+#' @returns A `data.frame` with named columns, or `NULL` if the header could not
+#'   be found.
+#'
+#' @keywords internal
+#' @noRd
+.read_cluster_summary <- function(file) {
+
+  lines <- readLines(file, warn = FALSE)
+
+  # The last commented line before the data is the column header
+  header_line <- grep("^#\\s*ClusterNo", lines, value = TRUE)
+
+  tab <- utils::read.table(file)
+
+  if (length(header_line) != 1L) {
+    vw_message(c("!" = "Could not find the column header in
+                        {.file {basename(file)}}.",
+                 "i" = "Reporting the cluster summary without column names."))
+    return(tab)
+  }
+
+  nms <- strsplit(trimws(sub("^#\\s*", "", header_line)), "\\s+")[[1]]
+
+  if (length(nms) != ncol(tab)) {
+    vw_message(c("!" = "{.file {basename(file)}} has {ncol(tab)} columns but
+                        {length(nms)} header names.",
+                 "i" = "Reporting the cluster summary without column names."))
+    return(tab)
+  }
+
+  names(tab) <- nms
+  tab
+}
+
+
+.compute_cluster_stats <- function(ocn, coef, idx, result_path,
+                                   stack_path = NULL,
+                                   method = 'mcz', digits = 4) {
 
   clust <- ocn[idx, ]
   betas <- coef[idx, ]
 
   n_clusters <- if (is.null(clust)) 0L else max(clust, na.rm = TRUE)
 
-  out <- list(n_clusters = as.integer(n_clusters), 
+  out <- list(n_clusters = as.integer(n_clusters),
               coef_summary = .compute_median_range(vec=betas, digits=digits))
-  
+
   if (n_clusters > 0) {
 
-    fs_summary_file <- list.files(path=dirname(result_path), 
-      pattern = paste0(basename(result_path), '.*\\.stack', idx, '\\.cache.*\\.cluster.summary$'), 
-      recursive = TRUE, full.names = TRUE)
-    
+    # Each cluster-wise method writes its own summary, tagged with the infix in
+    # `MTC_FILE_INFIX` (`cache` for mcz, `grf` for rft), so that several
+    # methods can coexist in one output directory.
+    infix <- MTC_FILE_INFIX[[method]]
+
+    # Look next to the file `compute_clusters()` actually wrote. The stack path
+    # is passed in rather than rebuilt here, because it is not always
+    # `<result_path>.stack<idx>`: `run_vw_meta()` estimates a single term and
+    # writes `<result_path>.*` with no stack infix at all.
+    stack_path <- stack_path %||% paste0(result_path, ".stack", idx)
+
+    # Stack names are full of dots, which are regex metacharacters here
+    stack_rx <- gsub(".", "\\.", basename(stack_path), fixed = TRUE)
+
+    fs_summary_file <- list.files(path=dirname(stack_path),
+      pattern = paste0("^", stack_rx, '\\.', infix, '.*\\.cluster\\.summary$'),
+      full.names = TRUE)
+
     if (length(fs_summary_file) != 1L) {
-      vw_message(c('!' = 'Expected exactly 1 cluster summary for stack {idx}',
+      vw_message(c('!' = 'Expected exactly 1 {method} cluster summary for stack {idx}',
                    'i' = '{length(fs_summary_file)} found: {fs_summary_file}',
                    '>' = 'Skipping summary.'))
     } else {
-      fs_summary <- utils::read.table(fs_summary_file)
+
+      fs_summary <- .read_cluster_summary(fs_summary_file)
+
+      # Coefficient distribution within each cluster. Vertices not in any
+      # cluster are labelled 0; drop that group explicitly rather than by
+      # position, since it is absent when every masked vertex is in a cluster.
       my_summary <- tapply(betas, clust, summary)
-      comb_summary <- cbind(fs_summary, 
-        as.data.frame(do.call(rbind, my_summary[-1]))) # remove non-significant
-      # fnames <- c('ClusterNo','Max','VtxMax','Size(mm^2)','MNIX','MNIY','MNIZ','CWP',
-      #   'CWPLow','CWPHi','NVtxs','WghtVtx','Annot')
-      summary_map <- c('cluster_id'='V1', 'cluster_size'='V11', 'cluster_area'='V4', 'cluster_p'='V8',
-                       'peak_id'='V3', 'peak_ROI'='V13', 
-                       'min_coef'='Min.', 'median_coef'='Median', 'max_coef'='Max.')
-      out[['cluster_summary']] <- setNames(comb_summary[summary_map], names(summary_map))
+      my_summary <- my_summary[names(my_summary) != "0"]
+
+      comb_summary <- cbind(fs_summary,
+                            as.data.frame(do.call(rbind, my_summary)))
+
+      # The cluster-wise p-value column is named after the method that produced
+      # it: `CWP` for the Monte Carlo simulations, `GRFCWP` for random field
+      # theory. Everything else is shared, see `.read_cluster_summary()`.
+      p_col <- intersect(c("CWP", "GRFCWP"), names(comb_summary))[1]
+
+      summary_map <- c('cluster_id' = 'ClusterNo',
+                       'cluster_size' = 'NVtxs',
+                       'cluster_area' = 'Size(mm^2)',
+                       'cluster_p' = p_col,
+                       'peak_id' = 'VtxMax',
+                       'peak_ROI' = 'Annot',
+                       'min_coef' = 'Min.',
+                       'median_coef' = 'Median',
+                       'max_coef' = 'Max.')
+
+      missing_cols <- setdiff(summary_map, names(comb_summary))
+
+      if (length(missing_cols)) {
+        vw_message(c('!' = 'Unexpected {method} cluster summary layout: missing
+                            {.val {missing_cols}}.',
+                     '>' = 'Reporting the raw summary table instead.'))
+        out[['cluster_summary']] <- comb_summary
+      } else {
+        out[['cluster_summary']] <- stats::setNames(comb_summary[summary_map],
+                                                    names(summary_map))
+      }
     }
   }
   out
@@ -57,10 +153,12 @@
   q
 }
 
-.print_cluster_stats <- function(ocn_mat, coef_mat, idx, name='', result_path='.', digits = 4, pad = 15, note = '',
+.print_cluster_stats <- function(ocn_mat, coef_mat, idx, name='', result_path='.',
+     stack_path = NULL, method = 'mcz', digits = 4, pad = 15, note = '',
      verbose = TRUE) {
-  
-  clust_stats <- .compute_cluster_stats(ocn=ocn_mat, coef=coef_mat, idx=idx, result_path=result_path, digits=digits) 
+
+  clust_stats <- .compute_cluster_stats(ocn=ocn_mat, coef=coef_mat, idx=idx,
+    result_path=result_path, stack_path=stack_path, method=method, digits=digits)
 
   n_clusters <- clust_stats[['n_clusters']]
   q <- clust_stats[['coef_summary']]
@@ -82,7 +180,11 @@
 
 vw_summarize_model_fit <- function(fitstats, random_terms, verbose = TRUE){
 
-  if (!verbose) return(invisible(NULL))
+  # NOTE: no early return on `verbose`. These statistics also go into the
+  # `.model.summary.yml`, so they have to be *computed* either way;
+  # `.print_median_range()` already returns its value whatever `verbose` is and
+  # only gates the printing. Bailing out here left `model_fit: ~` in the yaml
+  # of every run made with `verbose = FALSE`.
 
   # Row 1: singular fits -------------------------------------------------------------
   singular_fits <- table(fitstats[1, ], useNA = 'no')
@@ -92,15 +194,18 @@ vw_summarize_model_fit <- function(fitstats, random_terms, verbose = TRUE){
   singular_count <- if (is.na(singular_fits['1'])) 0 else singular_fits['1']
   singular_perc <- round(singular_count / total_ran * 100)
 
-  vw_message('\nModel fit summary')
-  vw_message('* {.strong Singular model fits}: {singular_count} ({.warn {singular_perc}}%)')
+  vw_message('\nModel fit summary', verbose = verbose)
+  vw_message('* {.strong Singular model fits}: {singular_count} ({.warn {singular_perc}}%)',
+             verbose = verbose)
 
-  aic <- .print_median_range(fitstats, 2, 'AIC', pad = 1, note = '* median [range]')
-  cR2 <- .print_median_range(fitstats, 3, 'Conditional R\u00b2')
-  mR2 <- .print_median_range(fitstats, 4, 'Marginal R\u00b2')
-  
+  aic <- .print_median_range(fitstats, 2, 'AIC', pad = 1, note = '* median [range]',
+                             verbose = verbose)
+  cR2 <- .print_median_range(fitstats, 3, 'Conditional R\u00b2', verbose = verbose)
+  mR2 <- .print_median_range(fitstats, 4, 'Marginal R\u00b2', verbose = verbose)
+
   icc <- lapply(seq_along(random_terms), function(i) {
-    .print_median_range(fitstats, (4L + i), paste('ICC', random_terms[i]))
+    .print_median_range(fitstats, (4L + i), paste('ICC', random_terms[i]),
+                        verbose = verbose)
   })
   names(icc) <- random_terms
 
@@ -122,9 +227,13 @@ vw_summarize_model_fit <- function(fitstats, random_terms, verbose = TRUE){
 #' @keywords internal
 vw_summarize_lm_fit <- function(fitstats, verbose = TRUE){
 
-  if (!verbose) return(invisible(NULL))
+  # NOTE: no early return on `verbose`. These statistics also go into the
+  # `.model.summary.yml`, so they have to be *computed* either way;
+  # `.print_median_range()` already returns its value whatever `verbose` is and
+  # only gates the printing. Bailing out here left `model_fit: ~` in the yaml
+  # of every run made with `verbose = FALSE`.
 
-  vw_message('\nModel fit summary')
+  vw_message('\nModel fit summary', verbose = verbose)
 
   pad <- max(nchar(LM_FIT_LABELS)) + 1L
 
@@ -175,12 +284,20 @@ vw_summarize_model_est <- function(coef, term_names, verbose = TRUE) {
     }, verbose = verbose)
 }
 
-vw_summarize_model_clusters <- function(coef, clust, term_names, result_path, verbose = TRUE) {
+vw_summarize_model_clusters <- function(coef, clust, term_names, result_path,
+                                        stack_paths = NULL,
+                                        method = 'mcz', verbose = TRUE) {
+
+  if (verbose) {
+    vw_message("\n{toupper(method)} cluster-wise correction", type = 'note')
+  }
 
   .summarize_terms(term_names, first_note = '* median coef [range]',
     print_fun = function(idx, name, pad, note) {
       .print_cluster_stats(ocn_mat = clust, coef_mat = coef, idx = idx,
-                           name = name, result_path = result_path, pad = pad,
+                           name = name, result_path = result_path,
+                           stack_path = stack_paths[idx],
+                           method = method, pad = pad,
                            note = note, verbose = verbose)
     }, verbose = verbose)
 }
@@ -319,4 +436,40 @@ vw_summarize_outp_dir <- function(outp_dir) {
   ))
 
   invisible(NULL)
+}
+vw_summarize_fastlmm_fit <- function(fitstats, verbose = TRUE){
+
+  # NOTE: no early return on `verbose`. These statistics also go into the
+  # `.model.summary.yml`, so they have to be *computed* either way;
+  # `.print_median_range()` already returns its value whatever `verbose` is and
+  # only gates the printing. Bailing out here left `model_fit: ~` in the yaml
+  # of every run made with `verbose = FALSE`.
+
+  vw_message('\nModel fit summary', verbose = verbose)
+
+  out <- list()
+
+  for (i in seq_along(FASTLMM_FIT_STATS)) {
+    stat <- FASTLMM_FIT_STATS[i]
+    out[[stat]] <- .print_median_range(
+      fitstats, i, FASTLMM_FIT_LABELS[[stat]],
+      pad = max(nchar(FASTLMM_FIT_LABELS)) + 1L,
+      note = if (i == 1L) '* median [range]' else '',
+      verbose = verbose)
+  }
+
+  # A variance ratio pinned at 0 means the random intercept added nothing there,
+  # i.e. the vertex-wise equivalent of a singular fit in `lme4`
+  lambda <- fitstats[1, ]
+  n_fitted <- sum(!is.na(lambda))
+  n_zero <- sum(lambda == 0, na.rm = TRUE)
+
+  if (n_fitted > 0L) {
+    vw_message('* {.strong Zero random variance}: {n_zero}
+               ({.warn {round(n_zero / n_fitted * 100)}}%)', verbose = verbose)
+  }
+
+  out[['n_zero_random_variance']] <- as.integer(n_zero)
+
+  invisible(out)
 }

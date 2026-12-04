@@ -1,0 +1,39 @@
+Vertex adjacency (edge lists) for FreeSurfer template surfaces.
+
+Only 'fsaverage3' (642 vertices) is shipped:
+- it is small (4 KB per hemisphere), and
+- it lets the test suite exercise the whole cluster/TFCE path with no
+  FreeSurfer installation and without the 'freesurferformats' package.
+The full 'fsaverage' edge list would add roughly 4 MB per hemisphere, so larger
+templates are derived on first use instead and cached per machine under
+  tools::R_user_dir("verywise", "cache")
+See `?vw_mesh_edges`.
+
+The rds files contain integer matrices with two columns and one row per
+undirected edge (1-based vertex indices, each row ordered low -> high, rows
+sorted). They are derived from the mesh *faces* of the '[lh|rh].white' surface
+distributed with FreeSurfer (version 7.4.1): each triangle contributes three
+edges, which are then de-duplicated since every interior edge is shared by two
+triangles.
+
+Note that any surface of a given template has the same topology, so '.white' is
+an arbitrary (but stable) choice.
+
+Sanity check: a closed triangulated surface satisfies V - E + F = 2 (the Euler
+characteristic). For fsaverage3 that is 642 - 1920 + 1280 = 2. This is verified
+by `create_mesh_edges()` and would catch a mis-parsed or non-manifold mesh.
+
+Code to generate them:
+
+```{r}
+freesurfer_home = "/Applications/freesurfer/7.4.1"
+outp_path = "/Users/Serena/Desktop/Packages/verywise/inst/extdata/mesh_edges/"
+
+for (h in c('lh','rh')) {
+  verywise:::create_mesh_edges(
+                      freesurfer_home = freesurfer_home,
+                      fs_template = 'fsaverage3',
+                      hemi = h,
+                      outp_path = outp_path)
+}
+```

@@ -7,7 +7,7 @@
 vw_cluster_files_to_remove(
   result_path,
   outp_dir,
-  clust_name = "clust",
+  clust_name = MTC_CLUST_NAMES,
   masks = FALSE
 )
 }
@@ -16,8 +16,9 @@ vw_cluster_files_to_remove(
 
 \item{outp_dir}{Output directory of the analysis.}
 
-\item{clust_name}{Suffix of the cluster container whose backing file should
-be removed, or \code{NULL} to keep it.}
+\item{clust_name}{Suffix(es) of the cluster container(s) whose backing file
+should be removed, or \code{NULL} to keep them. Accepts a vector, so that a run
+applying several cluster-wise methods can clean up after all of them.}
 
 \item{masks}{Logical, whether to also remove the input / final mask files.}
 }
