@@ -142,15 +142,15 @@
   Run vertex-wise linear mixed model using
   [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html)
 
-- [`run_vw_lmm2()`](https://seredef.github.io/verywise/reference/run_vw_lmm2.md)
+- [`run_vw_meta()`](https://seredef.github.io/verywise/reference/run_vw_meta.md)
+  : Vertex-wise Random-Effects Meta-Analysis Across Studies
+
+- [`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md)
   :
 
   Run vertex-wise linear mixed model using
   [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) (without
   refitting)
-
-- [`run_vw_meta()`](https://seredef.github.io/verywise/reference/run_vw_meta.md)
-  : Vertex-wise Random-Effects Meta-Analysis Across Studies
 
 - [`save.mgh()`](https://seredef.github.io/verywise/reference/save.mgh.md)
   : Save an MGH file from memory

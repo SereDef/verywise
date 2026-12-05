@@ -5,7 +5,7 @@ Fits a linear mixed model to a single vertex outcome using
 fixed effects and model fit statistics. This function is called
 repeatedly across all cortical vertices during vertex-wise analysis in
 the
-[`run_vw_lmm2()`](https://seredef.github.io/verywise/reference/run_vw_lmm2.md)
+[`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md)
 pipeline.
 
 ## Usage
@@ -85,5 +85,5 @@ per fixed-effect term), `resid`, `model_fit`, `cov` and `warning`.
 
 ## See also
 
-[`run_vw_lmm2()`](https://seredef.github.io/verywise/reference/run_vw_lmm2.md)
+[`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md)
 for the main interface.

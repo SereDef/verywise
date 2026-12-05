@@ -70,11 +70,18 @@
 <code><a href="../reference/run_vw_fed_aggr.html">run_vw_fed_aggr()</a></code> gains off-grid refinement and a <code>*.model.summary.yml</code> output. The variance-ratio search is now one shared function used by both <code><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm()</a></code> and the federated aggregator, so the two agree to machine precision on equivalent data, and both report the same five fit statistics (<code>lambda</code>, <code>icc</code>, <code>sigma2</code>, <code>tau2</code>, <code>aic</code>).</li>
 <li>
 <code><a href="../reference/vw_lambda_search.html">vw_lambda_search()</a></code> groups the settings of that search into a single <code>lambda_search</code> argument of <code><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm()</a></code> and <code><a href="../reference/run_vw_fed_aggr.html">run_vw_fed_aggr()</a></code>: the coarse <code>grid</code>, plus <code>n_refine</code> and <code>n_refine_rounds</code> for the off-grid refinement. A plain named list of any subset also works, completed with the defaults, e.g. <code>lambda_search = list(n_refine_rounds = 0)</code> for grid-only selection (the previous federated behaviour). These settings used are recorded in the model summary.</li>
+<li>
+<code>run_vw_lmm2()</code> is renamed <code><a href="../reference/run_vw_slowlmm.html">run_vw_slowlmm()</a></code>.</li>
 </ul><p><strong>Bug fixes</strong>:</p>
 <ul><li>
 <code>cwp_thr</code> is validated as a range rather than a choice of two values: anything in [0, 0.05] is accepted (<code>0.05</code> is the conventional maximum, <code>0.025</code> the default for two hemispheres, and stricter values are fine). <code>0</code> reports every cluster unpruned.</li>
 <li>a failed <code>mris_fwhm</code> call errored with “object ‘fwhm’ not found” instead of returning <code>NA</code>, because <code><a href="../reference/estimate_fwhm.html">estimate_fwhm()</a></code> assigned inside <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> rather than from it. A missing or unreadable smoothness estimate now reports what went wrong.</li>
 <li>The Monte Carlo table lookup now <em>rounds</em> the smoothness instead of truncating it, so a FWHM of 10.9 uses the <code>fwhm11</code> table rather than <code>fwhm10</code>. Only affects non-integer estimates, i.e. <code><a href="../reference/run_vw_meta.html">run_vw_meta()</a></code>.</li>
+</ul><p><strong>Other updates</strong>:</p>
+<ul><li>
+<strong>Compatibility with lme4 &gt;= 2.1-0.</strong> lme4 2.1-0 stopped copying <code>weights</code> from the calling frame into the environment of the model formula. This affected (weighted and unweighted) fits <code><a href="../reference/run_vw_slowlmm.html">run_vw_slowlmm()</a></code> (via <code><a href="../reference/single_lmm.html">single_lmm()</a></code>). <code>weights</code> is now bound in a child of the formula’s environment, which works on both old and new lme4.</li>
+<li>
+<code>findbars()</code> and <code>nobars()</code> are now called from <code>reformulas</code>, rather than through <code>lme4</code>’s re-export. Added to <code>Imports</code>, but it installs with <code>lme4</code> already, so this is not a new package.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.9" id="verywise-139">verywise 1.3.9<a class="anchor" aria-label="anchor" href="#verywise-139"></a></h2>
@@ -82,7 +89,7 @@
 <strong>We’ve got linear models!</strong> The new <code><a href="../reference/run_vw_lm.html">run_vw_lm()</a></code> fits a vertex-wise <em>single-level</em> linear model. See <code>vignette("08-run-vw-lm")</code>.</li>
 <li>
 <code><a href="../reference/run_vw_lm.html">run_vw_lm()</a></code> takes a <code>pvalue_method</code> argument: p-values use the <em>exact</em> residual degrees of freedom by default (<code>"t"</code>), with the Barnard-Rubin adjustment when pooling imputed datasets, or the <code>"t-as-z"</code> normal approximation used elsewhere in <code>verywise</code>.</li>
-<li>The <code>&lt;hemi&gt;.&lt;measure&gt;.model.summary.yml</code> output now records the observation <code>weights</code> used in the fit (their source, and their effective sum and range). Added to <code><a href="../reference/run_vw_lm.html">run_vw_lm()</a></code>, <code><a href="../reference/run_vw_lmm.html">run_vw_lmm()</a></code>, <code><a href="../reference/run_vw_lmm2.html">run_vw_lmm2()</a></code> and <code><a href="../reference/run_voxw_lmm.html">run_voxw_lmm()</a></code>.</li>
+<li>The <code>&lt;hemi&gt;.&lt;measure&gt;.model.summary.yml</code> output now records the observation <code>weights</code> used in the fit (their source, and their effective sum and range). Added to <code><a href="../reference/run_vw_lm.html">run_vw_lm()</a></code>, <code><a href="../reference/run_vw_lmm.html">run_vw_lmm()</a></code>, <code>run_vw_lmm2()</code> and <code><a href="../reference/run_voxw_lmm.html">run_voxw_lmm()</a></code>.</li>
 <li>
 <code><a href="../reference/single_lmm.html">single_lmm()</a></code> gained a <code>cov_eff</code> argument, so its output now has the same shape as <code><a href="../reference/refit_lmm.html">refit_lmm()</a></code>.</li>
 <li>

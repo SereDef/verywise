@@ -2,7 +2,7 @@
 
 The inner loop shared by the "one model per vertex" pipelines
 ([`run_vw_lmm()`](https://seredef.github.io/verywise/reference/run_vw_lmm.md),
-[`run_vw_lmm2()`](https://seredef.github.io/verywise/reference/run_vw_lmm2.md)
+[`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md)
 and
 [`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md)):
 for every vertex in `chunk` it extracts the brain data, fits the

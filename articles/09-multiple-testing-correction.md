@@ -60,7 +60,7 @@ Note, however that not every analysis function offers all strategies:
 | [`run_vw_lm`](https://seredef.github.io/verywise/articles/08-run-vw-lm.md) | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
 | [`run_vw_lmm`](https://seredef.github.io/verywise/articles/03-run-vw-lmm.md) | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | `run_vw_fastlmm` | linear mixed model with 1 random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
-| `run_vw_lmm2` | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+| `run_vw_slowlmm` | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | [`run_vw_meta`](https://seredef.github.io/verywise/articles/06-run-vw-meta-and-fed.md) | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | [`run_vw_fed_aggr`](https://seredef.github.io/verywise/articles/06-run-vw-meta-and-fed.md) | federated / distributed linear mixed model | `"fdr"` only | `"fdr"` |
 | `run_voxw_lmm` | voxel-wise linear mixed model | `"fdr"` only — no `mtc` argument | `"fdr"` |
@@ -341,7 +341,7 @@ in closed form and vectorized over vertices:
   is block diagonal, so the fit at a given variance ratio also reduces
   to matrix products.
 
-`run_vw_lmm` and `run_vw_lmm2` call
+`run_vw_lmm` and `run_vw_slowlmm` call
 [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) once per
 vertex, so the same null would mean hundreds of thousands of optimizer
 runs per permutation. They raise an error pointing at `run_vw_fastlmm`.

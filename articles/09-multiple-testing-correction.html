@@ -72,7 +72,7 @@
                         <h4 data-toc-skip class="author">Serena
 Defina</h4>
             
-            <h4 data-toc-skip class="date">2026-12-04</h4>
+            <h4 data-toc-skip class="date">2026-12-05</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/09-multiple-testing-correction.Rmd" class="external-link"><code>vignettes/articles/09-multiple-testing-correction.Rmd</code></a></small>
       <div class="d-none name"><code>09-multiple-testing-correction.Rmd</code></div>
@@ -216,7 +216,7 @@ strategies:</p>
 <td><code>"mcz"</code></td>
 </tr>
 <tr class="even">
-<td><code>run_vw_lmm2</code></td>
+<td><code>run_vw_slowlmm</code></td>
 <td>linear mixed model, no template refit</td>
 <td>
 <code>"mcz"</code>, <code>"rft"</code>, <code>"fdr"</code>
@@ -547,7 +547,7 @@ into a couple of matrix products per chunk of vertices.</li>
 The marginal covariance is block diagonal, so the fit at a given
 variance ratio also reduces to matrix products.</li>
 </ul>
-<p><code>run_vw_lmm</code> and <code>run_vw_lmm2</code> call
+<p><code>run_vw_lmm</code> and <code>run_vw_slowlmm</code> call
 <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> once per vertex, so the same null would mean
 hundreds of thousands of optimizer runs per permutation. They raise an
 error pointing at <code>run_vw_fastlmm</code>.</p>

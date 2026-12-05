@@ -72,7 +72,7 @@
                         <h4 data-toc-skip class="author">Serena
 Defina</h4>
             
-            <h4 data-toc-skip class="date">2026-12-04</h4>
+            <h4 data-toc-skip class="date">2026-12-05</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/03-run-vw-lmm.Rmd" class="external-link"><code>vignettes/articles/03-run-vw-lmm.Rmd</code></a></small>
       <div class="d-none name"><code>03-run-vw-lmm.Rmd</code></div>
@@ -569,7 +569,7 @@ template with <code><a href="https://rdrr.io/r/stats/update.html" class="externa
 <td>no</td>
 </tr>
 <tr class="even">
-<td><code>run_vw_lmm2</code></td>
+<td><code>run_vw_slowlmm</code></td>
 <td>
 <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> per vertex, built from scratch each
 time</td>
@@ -585,17 +585,17 @@ time</td>
 </tbody>
 </table>
 <div class="section level3">
-<h3 id="run_vw_lmm-vs-run_vw_lmm2">
-<code>run_vw_lmm</code> vs <code>run_vw_lmm2</code><a class="anchor" aria-label="anchor" href="#run_vw_lmm-vs-run_vw_lmm2"></a>
+<h3 id="run_vw_lmm-vs-run_vw_slowlmm">
+<code>run_vw_lmm</code> vs <code>run_vw_slowlmm</code><a class="anchor" aria-label="anchor" href="#run_vw_lmm-vs-run_vw_slowlmm"></a>
 </h3>
 <p>These two run the same optimizer and are both maximally flexible in
 terms of model specification. The difference is that
 <code>run_vw_lmm</code> saves time by compiling the model once and
 updating it at each vertex (via <code><a href="../reference/refit_lmm.html">refit_lmm()</a></code>), whereas
-<code>run_vw_lmm2</code> rebuilds the model every time (via
+<code>run_vw_slowlmm</code> rebuilds the model every time (via
 <code><a href="../reference/single_lmm.html">single_lmm()</a></code>).</p>
 <p>If you suspect the random-effect structure to be genuinely different
-across vertices use <code>run_vw_lmm2</code>, to avoid the template
+across vertices use <code>run_vw_slowlmm</code>, to avoid the template
 reuse masking that variability. Otherwise <code>run_vw_lmm</code> will
 give you the same answer for less compute.</p>
 </div>
@@ -783,7 +783,7 @@ fitting <code>vw_area ~ age + sex + (1 | id)</code>:</p>
 <tbody>
 <tr class="odd">
 <td>
-<code>run_vw_lmm</code> vs <code>run_vw_lmm2</code>
+<code>run_vw_lmm</code> vs <code>run_vw_slowlmm</code>
 </td>
 <td>1.1e-05</td>
 <td>100%</td>
@@ -825,7 +825,7 @@ on every vertex at <em>p</em> &lt; 0.05).</p>
 <td>9.4 s</td>
 </tr>
 <tr class="even">
-<td><code>run_vw_lmm2</code></td>
+<td><code>run_vw_slowlmm</code></td>
 <td>3.4 s</td>
 <td>13.1 s</td>
 </tr>
@@ -861,7 +861,7 @@ article</a>).</li>
 <code>run_vw_lmm</code>.</li>
 <li>
 <strong>Suspect the random structure varies across
-vertices?</strong> <code>run_vw_lmm2</code>.</li>
+vertices?</strong> <code>run_vw_slowlmm</code>.</li>
 </ul>
 <p>One difference worth knowing: <code>run_vw_fastlmm</code> reports the
 variance ratio

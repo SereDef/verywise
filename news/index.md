@@ -82,6 +82,8 @@
   e.g. `lambda_search = list(n_refine_rounds = 0)` for grid-only
   selection (the previous federated behaviour). These settings used are
   recorded in the model summary.
+- `run_vw_lmm2()` is renamed
+  [`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md).
 
 **Bug fixes**:
 
@@ -100,6 +102,20 @@
   `fwhm10`. Only affects non-integer estimates,
   i.e. [`run_vw_meta()`](https://seredef.github.io/verywise/reference/run_vw_meta.md).
 
+**Other updates**:
+
+- **Compatibility with lme4 \>= 2.1-0.** lme4 2.1-0 stopped copying
+  `weights` from the calling frame into the environment of the model
+  formula. This affected (weighted and unweighted) fits
+  [`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md)
+  (via
+  [`single_lmm()`](https://seredef.github.io/verywise/reference/single_lmm.md)).
+  `weights` is now bound in a child of the formula’s environment, which
+  works on both old and new lme4.
+- `findbars()` and `nobars()` are now called from `reformulas`, rather
+  than through `lme4`’s re-export. Added to `Imports`, but it installs
+  with `lme4` already, so this is not a new package.
+
 ## verywise 1.3.9
 
 - **We’ve got linear models!** The new
@@ -116,8 +132,7 @@
   effective sum and range). Added to
   [`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md),
   [`run_vw_lmm()`](https://seredef.github.io/verywise/reference/run_vw_lmm.md),
-  [`run_vw_lmm2()`](https://seredef.github.io/verywise/reference/run_vw_lmm2.md)
-  and
+  `run_vw_lmm2()` and
   [`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md).
 - [`single_lmm()`](https://seredef.github.io/verywise/reference/single_lmm.md)
   gained a `cov_eff` argument, so its output now has the same shape as

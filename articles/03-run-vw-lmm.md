@@ -358,22 +358,22 @@ very close cousins, the third one trades flexibility for speed.
 | function | how it fits | random effects | `mtc = "tfce"` |
 |----|----|----|----|
 | `run_vw_lmm` | [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) per vertex, refitted from a pre-compiled template with [`stats::update()`](https://rdrr.io/r/stats/update.html) | anything `lme4` accepts | no |
-| `run_vw_lmm2` | [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) per vertex, built from scratch each time | anything `lme4` accepts | no |
+| `run_vw_slowlmm` | [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) per vertex, built from scratch each time | anything `lme4` accepts | no |
 | `run_vw_fastlmm` | closed form, vectorized over vertices | **one random intercept only** | **yes** |
 
-### `run_vw_lmm` vs `run_vw_lmm2`
+### `run_vw_lmm` vs `run_vw_slowlmm`
 
 These two run the same optimizer and are both maximally flexible in
 terms of model specification. The difference is that `run_vw_lmm` saves
 time by compiling the model once and updating it at each vertex (via
 [`refit_lmm()`](https://seredef.github.io/verywise/reference/refit_lmm.md)),
-whereas `run_vw_lmm2` rebuilds the model every time (via
+whereas `run_vw_slowlmm` rebuilds the model every time (via
 [`single_lmm()`](https://seredef.github.io/verywise/reference/single_lmm.md)).
 
 If you suspect the random-effect structure to be genuinely different
-across vertices use `run_vw_lmm2`, to avoid the template reuse masking
-that variability. Otherwise `run_vw_lmm` will give you the same answer
-for less compute.
+across vertices use `run_vw_slowlmm`, to avoid the template reuse
+masking that variability. Otherwise `run_vw_lmm` will give you the same
+answer for less compute.
 
 ### `run_vw_fastlmm`
 
@@ -492,7 +492,7 @@ On 100 participants with 3 sessions at `fsaverage4`, fitting
 
 | comparison | coefficient difference, in units of its own SE | agreement on *p* \< 0.05 |
 |----|----|----|
-| `run_vw_lmm` vs `run_vw_lmm2` | 1.1e-05 | 100% |
+| `run_vw_lmm` vs `run_vw_slowlmm` | 1.1e-05 | 100% |
 | `run_vw_lmm` vs `run_vw_fastlmm` | 3.3e-03 | 100% |
 
 The first pair agree to numerical precision (as they should).
@@ -509,7 +509,7 @@ every vertex at *p* \< 0.05).
 | engine | `fsaverage4` (2,562 vertices) | `fsaverage5` (10,242 vertices) |
 |----|----|----|
 | `run_vw_lmm` | 2.8 s | 9.4 s |
-| `run_vw_lmm2` | 3.4 s | 13.1 s |
+| `run_vw_slowlmm` | 3.4 s | 13.1 s |
 | `run_vw_fastlmm` | 0.4 s | 0.8 s |
 | speedup | 7.7x | 11.6x |
 
@@ -527,7 +527,7 @@ while the closed form stays vectorized).
   article](https://seredef.github.io/verywise/articles/09-multiple-testing-correction.md)).
 - **Random slopes, or nested / crossed effects?** `run_vw_lmm`.
 - **Suspect the random structure varies across vertices?**
-  `run_vw_lmm2`.
+  `run_vw_slowlmm`.
 
 One difference worth knowing: `run_vw_fastlmm` reports the variance
 ratio $`\lambda`$, the ICC, $`\sigma^2`$, $`\tau^2`$ and AIC per vertex,
