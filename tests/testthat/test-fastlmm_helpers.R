@@ -497,8 +497,9 @@ test_that("check_lambda_search rejects typos rather than ignoring them", {
   expect_error(check_lambda_search(list(n_refine_round = 0L)),
                "Unknown")
   expect_error(check_lambda_search(list(0L)), "must be named")
-  expect_error(check_lambda_search(c(0, 1, 2)),
-               "named list")
+  # See the note in test-tfce_helpers.R: match text that cannot be split by
+  # `cli`'s line wrapping
+  expect_error(check_lambda_search(c(0, 1, 2)), "vw_lambda_search")
 })
 
 

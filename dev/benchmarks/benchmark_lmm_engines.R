@@ -3,7 +3,7 @@
 #
 #   run_vw_lmm()      lme4::lmer() per vertex, refitted from a pre-compiled
 #                     model template with stats::update()
-#   run_vw_lmm2()     lme4::lmer() per vertex, built from scratch each time
+#   run_vw_slowlmm()     lme4::lmer() per vertex, built from scratch each time
 #   run_vw_fastlmm()  closed form, vectorized over vertices (single random
 #                     intercept only)
 #
@@ -80,7 +80,7 @@ cat("model:", deparse(formula), "\n\n")
 
 engines <- list(
   run_vw_lmm     = run_vw_lmm,
-  run_vw_lmm2    = run_vw_lmm2,
+  run_vw_slowlmm    = run_vw_slowlmm,
   run_vw_fastlmm = run_vw_fastlmm
 )
 
@@ -182,14 +182,14 @@ compare <- function(a, b, label_a, label_b) {
   print(do.call(rbind, rows), row.names = FALSE)
 }
 
-compare(results$run_vw_lmm, results$run_vw_lmm2, "run_vw_lmm", "run_vw_lmm2")
+compare(results$run_vw_lmm, results$run_vw_slowlmm, "run_vw_lmm", "run_vw_slowlmm")
 compare(results$run_vw_lmm, results$run_vw_fastlmm, "run_vw_lmm", "run_vw_fastlmm")
 
 cat("\n", strrep("=", 70), "\n", sep = "")
 cat("Interpretation\n")
 cat(strrep("=", 70), "\n", sep = "")
 cat(
-"* run_vw_lmm and run_vw_lmm2 use the same optimizer and should agree to\n",
+"* run_vw_lmm and run_vw_slowlmm use the same optimizer and should agree to\n",
 "  numerical precision: they differ only in whether each vertex is refitted\n",
 "  from a template or built from scratch.\n",
 "* run_vw_fastlmm solves the model in closed form and selects the variance\n",

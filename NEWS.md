@@ -17,12 +17,18 @@
 * Fits simpler vertex-wise linear mixed model with (*one random intercept*) in closed form, vectorized over vertices, instead of calling `lme4::lmer()`. Less flexible, and approximation-based but **~40x faster** than `run_vw_lmm()`. This is also the only mixed-model pipeline that **supports `mtc = "tfce"`** via restricted (block) permutation. 
 * `run_vw_fed_aggr()` gains off-grid refinement and a `*.model.summary.yml` output. The variance-ratio search is now one shared function used by both `run_vw_fastlmm()` and the federated aggregator, so the two agree to machine precision on equivalent data, and both report the same five fit statistics (`lambda`, `icc`, `sigma2`, `tau2`, `aic`).
 * `vw_lambda_search()` groups the settings of that search into a single `lambda_search` argument of `run_vw_fastlmm()` and `run_vw_fed_aggr()`: the coarse `grid`, plus `n_refine` and `n_refine_rounds` for the off-grid refinement. A plain named list of any subset also works, completed with the defaults, e.g. `lambda_search = list(n_refine_rounds = 0)` for grid-only selection (the previous federated behaviour). These settings used are recorded in the model summary.
+* `run_vw_lmm2()` is renamed `run_vw_slowlmm()`.
 
 **Bug fixes**: 
 
 * `cwp_thr` is validated as a range rather than a choice of two values: anything in \[0, 0.05\] is accepted (`0.05` is the conventional maximum, `0.025` the default for two hemispheres, and stricter values are fine). `0` reports every cluster unpruned.
 * a failed `mris_fwhm` call errored with "object 'fwhm' not found" instead of returning `NA`, because `estimate_fwhm()` assigned inside `tryCatch()` rather than from it. A missing or unreadable smoothness estimate now reports what went wrong.
 * The Monte Carlo table lookup now *rounds* the smoothness instead of truncating it, so a FWHM of 10.9 uses the `fwhm11` table rather than `fwhm10`. Only affects non-integer estimates, i.e. `run_vw_meta()`.
+
+**Other updates**:
+
+* **Compatibility with lme4 >= 2.1-0.**  lme4 2.1-0 stopped copying `weights` from the calling frame into the environment of the model formula. This affected (weighted and unweighted) fits `run_vw_slowlmm()` (via `single_lmm()`). `weights` is now bound in a child of the formula's environment, which works on both old and new lme4.
+* `findbars()` and `nobars()` are now called from `reformulas`, rather than through `lme4`'s re-export. Added to `Imports`, but it installs with `lme4` already, so this is not a new package.
 
 # verywise 1.3.9
 

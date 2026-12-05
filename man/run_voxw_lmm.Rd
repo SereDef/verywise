@@ -161,7 +161,7 @@ Not every pipeline supports every strategy:\tabular{llll}{
    \code{\link[=run_vw_lm]{run_vw_lm()}} \tab single-level linear model \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"}, \code{"tfce"} \tab \code{"mcz"} \cr
    \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} \tab linear mixed model, one random intercept, closed form \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"}, \code{"tfce"} \tab \code{"mcz"} \cr
    \code{\link[=run_vw_lmm]{run_vw_lmm()}} \tab linear mixed model, any \code{lme4} structure \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
-   \code{\link[=run_vw_lmm2]{run_vw_lmm2()}} \tab linear mixed model, no template refit \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
+   \code{\link[=run_vw_slowlmm]{run_vw_slowlmm()}} \tab linear mixed model, no template refit \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
    \code{\link[=run_vw_meta]{run_vw_meta()}} \tab random-effects meta-analysis \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
    \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} \tab federated / distributed linear mixed model \tab \code{"fdr"} only \tab \code{"fdr"} \cr
    \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} \tab voxel-wise linear mixed model \tab \code{"fdr"} only, not configurable \tab \code{"fdr"} \cr

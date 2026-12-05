@@ -9,7 +9,7 @@
 #'
 #' Use this pipeline when you have reason to believe that the random effect 
 #' structure is very different across vertices. In all test I have run so far, 
-#' `run_vw_lmm()` and `run_vw_lmm2()` give identical fixed term results.  
+#' `run_vw_lmm()` and `run_vw_slowlmm()` give identical fixed term results.  
 #'
 #' @param formula A model formula object. This should specify a linear mixed
 #'   model \code{lme4} syntax. The outcome variable should be one of the
@@ -144,7 +144,7 @@
 #' 
 #' @export
 #'
-run_vw_lmm2 <- function(
+run_vw_slowlmm <- function(
   # Basic settings
   formula,
   pheno,
@@ -199,7 +199,7 @@ run_vw_lmm2 <- function(
   # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
 
-  mtc <- check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_lmm2")
+  mtc <- check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_slowlmm")
 
   n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
@@ -282,7 +282,7 @@ run_vw_lmm2 <- function(
 
   vw_message("Statistical model fitting", type='step', verbose = verbose)
   
-  random_groups <- sapply(lme4::findbars(formula), function(x) deparse(x[[3]]))
+  random_groups <- sapply(reformulas::findbars(formula), function(x) deparse(x[[3]]))
 
   vw_message(c("i"= "model includes {.val2 {fe_n}} fixed and {.val2 {length(random_groups)}} random parameters."),
     verbose = verbose)

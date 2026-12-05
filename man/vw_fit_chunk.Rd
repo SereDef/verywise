@@ -48,7 +48,7 @@ list of per-dataset model outputs, i.e. the \code{out_stats} input of
 }
 \description{
 The inner loop shared by the "one model per vertex" pipelines
-(\code{\link[=run_vw_lmm]{run_vw_lmm()}}, \code{\link[=run_vw_lmm2]{run_vw_lmm2()}} and \code{\link[=run_voxw_lmm]{run_voxw_lmm()}}): for every vertex in
+(\code{\link[=run_vw_lmm]{run_vw_lmm()}}, \code{\link[=run_vw_slowlmm]{run_vw_slowlmm()}} and \code{\link[=run_voxw_lmm]{run_voxw_lmm()}}): for every vertex in
 \code{chunk} it extracts the brain data, fits the model(s) through \code{fit_fun},
 pools the results across imputed datasets with \code{\link[=vw_pool]{vw_pool()}}, logs any errors
 or warnings and writes the statistics into their file-backed containers.

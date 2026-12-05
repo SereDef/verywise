@@ -57,8 +57,8 @@ per fixed-effect term), \code{resid}, \code{model_fit}, \code{cov} and \code{war
 Fits a linear mixed model to a single vertex outcome using \code{\link[lme4:lmer]{lme4::lmer()}} and
 extracts fixed effects and model fit statistics. This function
 is called repeatedly across all cortical vertices during vertex-wise
-analysis in the \code{\link[=run_vw_lmm2]{run_vw_lmm2()}} pipeline.
+analysis in the \code{\link[=run_vw_slowlmm]{run_vw_slowlmm()}} pipeline.
 }
 \seealso{
-\code{\link[=run_vw_lmm2]{run_vw_lmm2()}} for the main interface.
+\code{\link[=run_vw_slowlmm]{run_vw_slowlmm()}} for the main interface.
 }

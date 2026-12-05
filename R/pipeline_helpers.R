@@ -359,7 +359,7 @@ vw_build_output_fbms <- function(result_path, n_terms, n_verts, n_resid,
 #'
 #' @description
 #' The inner loop shared by the "one model per vertex" pipelines
-#' ([run_vw_lmm()], [run_vw_lmm2()] and [run_voxw_lmm()]): for every vertex in
+#' ([run_vw_lmm()], [run_vw_slowlmm()] and [run_voxw_lmm()]): for every vertex in
 #' `chunk` it extracts the brain data, fits the model(s) through `fit_fun`,
 #' pools the results across imputed datasets with [vw_pool()], logs any errors
 #' or warnings and writes the statistics into their file-backed containers.

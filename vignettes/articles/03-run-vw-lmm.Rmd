@@ -228,18 +228,18 @@ the third one trades flexibility for speed.
 | function | how it fits | random effects | `mtc = "tfce"` |
 |---|---|---|---|
 | `run_vw_lmm` | `lme4::lmer()` per vertex, refitted from a pre-compiled template with `stats::update()` | anything `lme4` accepts | no |
-| `run_vw_lmm2` | `lme4::lmer()` per vertex, built from scratch each time | anything `lme4` accepts | no |
+| `run_vw_slowlmm` | `lme4::lmer()` per vertex, built from scratch each time | anything `lme4` accepts | no |
 | `run_vw_fastlmm` | closed form, vectorized over vertices | **one random intercept only** | **yes** |
 
-### `run_vw_lmm` vs `run_vw_lmm2`
+### `run_vw_lmm` vs `run_vw_slowlmm`
 
 These two run the same optimizer and are both maximally flexible in terms of model 
 specification. The difference is that `run_vw_lmm` saves time by compiling the model 
-once and updating it at each vertex (via `refit_lmm()`), whereas `run_vw_lmm2` 
+once and updating it at each vertex (via `refit_lmm()`), whereas `run_vw_slowlmm` 
 rebuilds the model every time (via `single_lmm()`).
 
 If you suspect the random-effect structure to be genuinely different across vertices
-use `run_vw_lmm2`, to avoid the template reuse masking that variability. Otherwise
+use `run_vw_slowlmm`, to avoid the template reuse masking that variability. Otherwise
 `run_vw_lmm` will give you the same answer for less compute.
 
 ### `run_vw_fastlmm`
@@ -349,7 +349,7 @@ On 100 participants with 3 sessions at `fsaverage4`, fitting `vw_area ~ age + se
 
 | comparison | coefficient difference, in units of its own SE | agreement on *p* < 0.05 |
 |---|---|---|
-| `run_vw_lmm` vs `run_vw_lmm2` | 1.1e-05 | 100% |
+| `run_vw_lmm` vs `run_vw_slowlmm` | 1.1e-05 | 100% |
 | `run_vw_lmm` vs `run_vw_fastlmm` | 3.3e-03 | 100% |
 
 The first pair agree to numerical precision (as they should). `run_vw_fastlmm` agrees to 
@@ -364,7 +364,7 @@ unaffected (the two agree on every vertex at *p* < 0.05).
 | engine | `fsaverage4` (2,562 vertices) | `fsaverage5` (10,242 vertices) |
 |---|---|---|
 | `run_vw_lmm` | 2.8 s | 9.4 s |
-| `run_vw_lmm2` | 3.4 s | 13.1 s |
+| `run_vw_slowlmm` | 3.4 s | 13.1 s |
 | `run_vw_fastlmm` | 0.4 s | 0.8 s |
 | speedup | 7.7x | 11.6x |
 
@@ -379,7 +379,7 @@ expensive as *n* grows while the closed form stays vectorized).
   mixed-model pipeline that offers threshold-free cluster enhancement
   (see [the correction article](09-multiple-testing-correction.html)).
 - **Random slopes, or nested / crossed effects?** `run_vw_lmm`.
-- **Suspect the random structure varies across vertices?** `run_vw_lmm2`.
+- **Suspect the random structure varies across vertices?** `run_vw_slowlmm`.
 
 One difference worth knowing: `run_vw_fastlmm` reports the variance ratio
 $\lambda$, the ICC, $\sigma^2$, $\tau^2$ and AIC per vertex,

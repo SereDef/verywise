@@ -72,7 +72,7 @@ FASTLMM_FIT_LABELS <- c(lambda = "Variance ratio \u03bb",
 #'
 unpack_fastlmm_formula <- function(formula) {
 
-  bars <- lme4::findbars(formula)
+  bars <- reformulas::findbars(formula)
 
   if (!length(bars)) {
     vw_error(c(
@@ -114,7 +114,7 @@ unpack_fastlmm_formula <- function(formula) {
       ">" = "Use {.fn run_vw_lmm}, or precompute the grouping as one column."))
   }
 
-  list(formula = lme4::nobars(formula),
+  list(formula = reformulas::nobars(formula),
        group = as.character(rhs))
 }
 

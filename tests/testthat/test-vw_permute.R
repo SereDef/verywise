@@ -180,13 +180,19 @@ test_that("perm_block does not change the result", {
   pm <- vw_perm_matrix(100, 17)
   prep <- vw_fl_reduced(template, k = 2, perm_inv = pm$inv)
 
-  # Blocking only bounds the memory of one intermediate product, so the
-  # answer must be bit-for-bit identical
+  # Blocking only bounds the memory of one intermediate product: it must not
+  # change the statistic.
+  # NOTE: equal, not *identical*. Blocking splits one matrix product into
+  # several, which changes the order the partial sums are accumulated in, and
+  # floating-point addition is not associative. The difference is a last-ulp
+  # one (~2e-16 relative) and whether it appears at all depends on the BLAS:
+  # this passed on Accelerate (macOS) and failed on OpenBLAS (CI) when it was
+  # written as `expect_identical`.
   ref <- vw_perm_tmaps(Y, prep, m = 1, perm_block = 250L)
 
-  expect_identical(vw_perm_tmaps(Y, prep, m = 1, perm_block = 1L), ref)
-  expect_identical(vw_perm_tmaps(Y, prep, m = 1, perm_block = 5L), ref)
-  expect_identical(vw_perm_tmaps(Y, prep, m = 1, perm_block = 1000L), ref)
+  expect_equal(vw_perm_tmaps(Y, prep, m = 1, perm_block = 1L), ref)
+  expect_equal(vw_perm_tmaps(Y, prep, m = 1, perm_block = 5L), ref)
+  expect_equal(vw_perm_tmaps(Y, prep, m = 1, perm_block = 1000L), ref)
 })
 
 

@@ -50,6 +50,7 @@ Imports:
     doRNG (>= 1.5),
     foreach,
     lme4 (>= 1.1.35.5),
+    reformulas (>= 0.3.0),
     rlang,
     yaml
 SystemRequirements: Unix (not supported on Windows), FreeSurfer (for some functionality)

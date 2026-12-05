@@ -107,8 +107,11 @@ test_that("vw_tfce_dh divides the largest absolute statistic into n_steps", {
 
 
 test_that("vw_tfce_dh errors on a degenerate map", {
-  expect_error(vw_tfce_dh(rep(0, 10)), regexp = "nothing to integrate")
-  expect_error(vw_tfce_dh(rep(NA_real_, 10)), regexp = "nothing to integrate")
+  # NOTE: match a fragment with no space in it. `cli` hard-wraps messages at
+  # the console width, so "nothing to integrate" matches at some widths and
+  # not others -- which passes locally and fails on CI's 80-column terminal.
+  expect_error(vw_tfce_dh(rep(0, 10)), regexp = "empty or constant")
+  expect_error(vw_tfce_dh(rep(NA_real_, 10)), regexp = "empty or constant")
 })
 
 

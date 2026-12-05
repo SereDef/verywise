@@ -66,7 +66,7 @@ Note, however that not every analysis function offers all strategies:
 | [`run_vw_lm`](08-run-vw-lm.html)     | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
 | [`run_vw_lmm`](03-run-vw-lmm.html)   | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | `run_vw_fastlmm`                     | linear mixed model with 1 random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
-| `run_vw_lmm2`                        | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+| `run_vw_slowlmm`                        | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | [`run_vw_meta`](06-run-vw-meta-and-fed.html) | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | [`run_vw_fed_aggr`](06-run-vw-meta-and-fed.html) | federated / distributed linear mixed model | `"fdr"` only | `"fdr"` |
 | `run_voxw_lmm`                       | voxel-wise linear mixed model | `"fdr"` only — no `mtc` argument | `"fdr"` |
@@ -311,7 +311,7 @@ form and vectorized over vertices:
   diagonal, so the fit at a given variance ratio also reduces to matrix
   products.
 
-`run_vw_lmm` and `run_vw_lmm2` call `lme4::lmer()` once per vertex, so the same
+`run_vw_lmm` and `run_vw_slowlmm` call `lme4::lmer()` once per vertex, so the same
 null would mean hundreds of thousands of optimizer runs per permutation. They
 raise an error pointing at `run_vw_fastlmm`.
 

@@ -355,7 +355,7 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 #' Fits a linear mixed model to a single vertex outcome using [lme4::lmer()] and 
 #' extracts fixed effects and model fit statistics. This function
 #' is called repeatedly across all cortical vertices during vertex-wise
-#' analysis in the [run_vw_lmm2()] pipeline.
+#' analysis in the [run_vw_slowlmm()] pipeline.
 #'
 #' @param imp A data.frame containing the phenotype dataset
 #'  (in verywise format).
@@ -386,7 +386,7 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 #' **On success:** `stats` (a `data.frame` of `term`, `qhat` and `se`, one row
 #'   per fixed-effect term), `resid`, `model_fit`, `cov` and `warning`.
 #'
-#' @seealso [run_vw_lmm2()] for the main interface.
+#' @seealso [run_vw_slowlmm()] for the main interface.
 #'
 #' @importFrom lme4 lmer fixef isSingular VarCorr
 #' @importFrom stats vcov residuals AIC var predict
@@ -399,6 +399,11 @@ single_lmm <- function(imp, y, y_name, model_formula = NULL,
   if (!is.null(weights) && !is.numeric(weights)) {
     weights <- imp[[weights]]
   }
+
+  fml_env <- environment(model_formula)
+  environment(model_formula) <- list2env(
+    list(weights = weights),
+    parent = if (is.null(fml_env)) baseenv() else fml_env)
 
   # Fit linear mixed model using `lme4::lmer`
   fitted <- fit_quietly({
