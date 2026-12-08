@@ -41,8 +41,8 @@
 #' @param cov_eff A vector or fixed effect term indices for which to extract a
 #'   covariance (used in simple slope analyses).
 #'
-#' @returns The same named `list` as [refit_lmm()] (the two functions share
-#'   their output formatting step, see [extract_lmm_stats()]):
+#' @returns The same named `list` as `refit_lmm()` (the two functions share
+#'   their output formatting step, see `extract_lmm_stats()`):
 #' **On error:** a single `error` element with the message produced by
 #'   [lme4::lmer()].
 #' **On success:** `stats` (a `data.frame` of `term`, `qhat` and `se`, one row
@@ -104,7 +104,7 @@ fit_lmm <- function(
 #' used inside parallel loops (over vertices).
 #'
 #' @param model_template_i Pre-compiled model object for (MI) dataset `i`, generated
-#'   using [precompile_lmm()]. The random-effects structure is reused as-is; only
+#'   using `precompile_lmm()`. The random-effects structure is reused as-is; only
 #'   the response vector is replaced.
 #' @param y A numeric vector of outcome values representing a single vertex from the
 #'   super-subject matrix.
@@ -162,7 +162,7 @@ fit_lmm <- function(
 #' }{R2_conditional = (var_fix + var_rand) / (var_fix + var_rand + var_resid)}
 #'
 #' Division-by-zero or other numeric edge cases in ICC and R\eqn{^2} are handled
-#' by the internal helper [calc_safely()].
+#' by the internal helper `calc_safely()`.
 #'
 #' @references
 #' Nakagawa, S., & Schielzeth, H. (2013). A general and simple method for
@@ -170,7 +170,7 @@ fit_lmm <- function(
 #' *Methods in Ecology and Evolution*, 4(2), 133–142.
 #' \doi{10.1111/j.2041-210x.2012.00261.x}
 #'
-#' @seealso [precompile_lmm()] and [run_vw_lmm()] for the main interface.
+#' @seealso `precompile_lmm()` and [run_vw_lmm()] for the main interface.
 #'
 #' @importFrom lme4 refit fixef isSingular VarCorr
 #' @importFrom stats vcov residuals AIC var predict
@@ -190,7 +190,7 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 #' @title Fit a model, capturing errors, warnings and messages
 #'
 #' @description
-#' Thin wrapper used by [refit_lmm()] and [fit_lmm()], which are called
+#' Thin wrapper used by `refit_lmm()` and `fit_lmm()`, which are called
 #' inside parallel loops (over vertices) where conditions must be *returned*
 #' rather than signalled.
 #'
@@ -203,8 +203,8 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 fit_quietly <- function(expr) {
   error_msg <- NULL
   warning_msg <- character(0)
@@ -234,24 +234,24 @@ fit_quietly <- function(expr) {
 #' @title Extract fixed effects and fit statistics from a fitted `lmerMod`
 #'
 #' @description
-#' Shared "output formatting" step of [refit_lmm()] and [fit_lmm()]: it
+#' Shared "output formatting" step of `refit_lmm()` and `fit_lmm()`: it
 #' extracts the fixed-effect estimates and their standard errors, the
 #' (optional) covariance between two terms, the model residuals and the model
-#' performance metrics described in [refit_lmm()].
+#' performance metrics described in `refit_lmm()`.
 #'
 #' @param fit A fitted [lme4::lmer()] model.
 #' @param cov_eff Optional vector of two fixed-effect term indices for which to
 #'   extract a covariance (used in simple slope analyses).
 #' @param warning_msg Character vector of warnings captured while fitting (see
-#'   [fit_quietly()]). Singular-fit boundary warnings are removed from it when
+#'   `fit_quietly()`). Singular-fit boundary warnings are removed from it when
 #'   singularity is already flagged in `model_fit`.
 #'
-#' @returns The success-shaped `list` documented in [refit_lmm()].
+#' @returns The success-shaped `list` documented in `refit_lmm()`.
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
   coefs <- fixef(fit) # Fixed effects estimates
   vcov_mat <- as.matrix(vcov(fit))
@@ -317,7 +317,7 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 #'
 #' @description returns NA if any inputs are NULL/invalid
 #'
-#' @keywords internal
+#' @noRd
 calc_safely <- function(expr) {
   result <- tryCatch(expr, error = function(e) NA_real_)
   if (is.null(result) || length(result) == 0) NA_real_ else result
@@ -327,7 +327,7 @@ calc_safely <- function(expr) {
 #' Describe a precompiled lme4 model template
 #'
 #' @param model_template List of `lmerMod` fits, one per (imputed) dataset, see
-#'   [precompile_lmm()].
+#'   `precompile_lmm()`.
 #'
 #' @returns A `list` with `n_groups`, the named integer number of levels of
 #'   each grouping factor, and `n_obs_effective`, the number of observations

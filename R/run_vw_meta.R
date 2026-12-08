@@ -126,7 +126,7 @@
 #'   res_dirs = c("study1/results", "study2/results")
 #' )
 #'
-#' @inheritSection check_mtc Multiple testing correction
+#' @template mtc-section
 #'
 #' @export
 run_vw_meta <- function(

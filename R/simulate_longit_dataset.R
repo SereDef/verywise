@@ -38,7 +38,7 @@
 #'       e.g. \code{"cohort1/sub-1_ses-01"}.}
 #'   }
 #'
-#' @keywords internal
+#' @noRd
 build_minimal_pheno <- function(data_structure) {
   stopifnot(is.list(data_structure), !is.null(names(data_structure)))
 
@@ -89,14 +89,14 @@ build_minimal_pheno <- function(data_structure) {
 #' from `data_structure`.
 #'
 #' @param pheno A `data.frame` in long format, or `NULL`.
-#' @param data_structure Named list passed to [build_minimal_pheno()]
+#' @param data_structure Named list passed to `build_minimal_pheno()`
 #'   when `pheno = NULL`.
 #' @param roi_associations Named list of numeric vectors as accepted by
 #'   [simulate_freesurfer_data()].
 #'
 #' @return The validated (or freshly built) `data.frame`.
 #'
-#' @keywords internal
+#' @noRd
 check_sim_pheno <- function(pheno, data_structure, roi_associations) {
   if (is.null(pheno)) {
     if (length(roi_associations) > 0) {
@@ -135,7 +135,7 @@ check_sim_pheno <- function(pheno, data_structure, roi_associations) {
 
 #' @title Coerce a phenotype column into a numeric predictor
 #' @description
-#' Used by [check_sim_pheno()] to turn the variables named in `roi_associations`
+#' Used by `check_sim_pheno()` to turn the variables named in `roi_associations`
 #' into something that can be multiplied by a coefficient:
 #' \itemize{
 #'   \item numeric and logical columns are used as they are,
@@ -155,7 +155,7 @@ check_sim_pheno <- function(pheno, data_structure, roi_associations) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
+#' @noRd
 as_numeric_predictor <- function(x, var = "") {
   if (is.numeric(x)) {
     return(x)
@@ -205,7 +205,7 @@ as_numeric_predictor <- function(x, var = "") {
 #'
 #' @return The validated `roi_associations` list (invisibly).
 #'
-#' @keywords internal
+#' @noRd
 check_roi_associations <- function(roi_associations, simulate_other_rois) {
   if (is.null(roi_associations) || length(roi_associations) == 0L) {
     if (!simulate_other_rois) {
@@ -461,7 +461,7 @@ simulate_long_pheno_data <- function(
 #'   dummy-coded with their first level as the reference, so the coefficient is
 #'   the difference between the two groups (e.g. `c(sex = 0.5)` for a factor
 #'   with levels `c("Male", "Female")` simulates females having a 0.5 higher
-#'   value than males). See [as_numeric_predictor()].
+#'   value than males).
 #' @param simulate_other_rois Logical; if `TRUE` all non-association ROIs are
 #'   simulated under the null.
 #' @param hemi One of `"lh"` or `"rh"`.

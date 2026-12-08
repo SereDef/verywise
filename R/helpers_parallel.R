@@ -23,8 +23,8 @@
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 prepare_session <- function(seed) {
   # Avoid bigstatsr warning about lost precision (float vs. double)
   old_opts <- options(bigstatsr.downcast.warning = FALSE)
@@ -55,6 +55,7 @@ prepare_session <- function(seed) {
 #'
 #' @author Serena Defina, 2024.
 #'
+#' @noRd
 make_chunk_sequence <- function(iv, chunk_size = 1000) {
   chunk_seq <- split(iv, ceiling(seq_along(iv) / chunk_size))
 
@@ -110,6 +111,7 @@ make_chunk_sequence <- function(iv, chunk_size = 1000) {
 #' @author Serena Defina, 2026.
 #'
 #'
+#' @noRd
 with_parallel <- function(n_cores, expr, seed = 3108, verbose = TRUE) {
   # capture the expression and caller env
   expr <- substitute(expr)
@@ -202,7 +204,7 @@ with_parallel <- function(n_cores, expr, seed = 3108, verbose = TRUE) {
 #'
 #' @param chunk Integer vector of vertex indices for the current chunk.
 #'   Expected to be an element of \code{chunk_seq} created by
-#'   \code{\link{make_chunk_sequence}}.
+#'   \code{make_chunk_sequence}.
 #' @param chunk_seq Full list of chunks (as returned by
 #'   \code{make_chunk_sequence}), used to compute the total number of chunks.
 #' @param progress_file Optional character string specifying a log file path.
@@ -221,6 +223,7 @@ with_parallel <- function(n_cores, expr, seed = 3108, verbose = TRUE) {
 #'
 #' @author Serena Defina, 2026.
 #'
+#' @noRd
 init_progress_tracker <- function(
   chunk,
   chunk_seq,
@@ -268,7 +271,7 @@ init_progress_tracker <- function(
 #'
 #' @param v Integer; current vertex index.
 #' @param progress_tracker List returned by
-#'   \code{\link{init_progress_tracker}}, containing \code{chunk_idx_str}
+#'   \code{init_progress_tracker}, containing \code{chunk_idx_str}
 #'   and \code{milestone_markers}.
 #' @param progress_file Optional character string specifying a log file path.
 #'   If \code{NULL}, worker output is discarded.
@@ -279,6 +282,7 @@ init_progress_tracker <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
+#' @noRd
 update_progress_tracker <- function(
   v,
   progress_tracker,

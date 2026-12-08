@@ -26,8 +26,8 @@
 #' @return The upper-triangular Cholesky factor \eqn{R} such that
 #'   \eqn{R^\top R = A}, or \code{NULL} if \code{A} is not sufficiently PD.
 #'
-#' @keywords internal
 #'
+#' @noRd
 compute_chol <- function(A, tol = 1e-12) {
   R <- tryCatch(chol(A), error = function(e) NULL)
 
@@ -63,14 +63,14 @@ compute_chol <- function(A, tol = 1e-12) {
 #' substitution. This is numerically preferable to forming \eqn{A^{-1}} explicitly.
 #'
 #' @param R Upper-triangular matrix. Cholesky factor of \eqn{A} as returned by
-#'   \code{\link{compute_chol}} or \code{\link[base]{chol}}.
+#'   \code{compute_chol} or \code{\link[base]{chol}}.
 #' @param B Numeric matrix (or vector). Right-hand side; must have the same
 #'   number of rows as \code{R}.
 #'
 #' @return Numeric matrix \eqn{X = A^{-1} B} of the same dimensions as \code{B}.
 #'
-#' @keywords internal
 #'
+#' @noRd
 solve_chol <- function(R, B) {
   # Solve A X = B given chol(A)=R'R; base R: chol2inv(R) %*% B is ok for small p.
   # Use forwardsolve/backsolve for better numeric behavior.
@@ -87,7 +87,6 @@ solve_chol <- function(R, B) {
 #' @returns The inverses, in the same format. Vertices whose matrix contains
 #'   `NA` or is singular get `NA`.
 #'
-#' @keywords internal
 #' @noRd
 invert_sym_batched <- function(S) {
   q <- nrow(S)
@@ -142,16 +141,15 @@ invert_sym_batched <- function(S) {
 #'   of the rows of `X` in group `k`.
 #'
 #' @details
-#' This is the natural orientation of [rowsum()], which is what the per-chunk
+#' This is the natural orientation of `rowsum()`, which is what the per-chunk
 #' solver wants for the outcome (`K` x `n_vertices`); the design matrix is
-#' transposed once in [precompile_fastlmm()] instead.
+#' transposed once in `precompile_fastlmm()` instead.
 #'
 #' `rowsum()` orders its result by `sort(unique(group))`, which for a contiguous
 #' integer index is simply `1:n_groups`. That is cheap to verify and is checked
 #' here rather than assumed, because a silent mis-ordering would attach each
 #' group's sum to the wrong group.
 #'
-#' @keywords internal
 #' @noRd
 sum_rows_by_group <- function(X, group, n_groups) {
   out <- rowsum(X, group = group, reorder = TRUE)

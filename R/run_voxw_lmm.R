@@ -11,8 +11,8 @@
 #' @description
 #' This is is the main function for conducting voxel-wise linear mixed model
 #' analyses on brain morphology. It will first check use inputs, prepare
-#' the phenotype data(list) and run a linear mixed model at each voxel using
-#' the [fit_lmm()] function.
+#' the phenotype data(list) and fit a linear mixed model with [lme4::lmer()]
+#' at each voxel.
 #'
 #' The function supports analysis of both single and multiple imputed datasets.
 #' --TODO-- It also automatically handles roi masking.
@@ -132,11 +132,10 @@
 #'   \item For reproducibility, always specify a \code{seed}.
 #' }
 #'
-#' @seealso
-#' [fit_lmm()] for single-voxel modeling
+#' @seealso [run_vw_lmm()], its vertex-wise counterpart.
 #'
 #'
-#' @inheritSection check_mtc Multiple testing correction
+#' @template mtc-section
 #'
 #' @author Serena Defina, 2026.
 #'

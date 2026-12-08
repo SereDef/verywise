@@ -30,8 +30,8 @@
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 estimate_smoothness <- function(
   result_path,
   hemi,
@@ -74,7 +74,7 @@ estimate_smoothness <- function(
 #' @param stack_paths Character vector of stack paths to correct (one per model
 #'   term).
 #' @param hemi,fs_template Hemisphere and FreeSurfer template.
-#' @param fwhm Smoothness estimate, see [estimate_smoothness()].
+#' @param fwhm Smoothness estimate, see `estimate_smoothness()`.
 #' @param FS_HOME FreeSurfer home directory.
 #' @param method Which cluster-wise correction to apply: `"mcz"` (FreeSurfer
 #'   Monte Carlo simulations) or `"rft"` (Gaussian random field theory), see
@@ -94,8 +94,8 @@ estimate_smoothness <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 correct_clusters <- function(
   result_path,
   stack_paths,
@@ -276,8 +276,8 @@ read_fwhm <- function(file) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 clamp_fwhm <- function(fwhm, verbose = TRUE) {
   if (length(fwhm) != 1L || !is.numeric(fwhm) || !is.finite(fwhm)) {
     vw_error(c(
@@ -326,14 +326,14 @@ clamp_fwhm <- function(fwhm, verbose = TRUE) {
 #'
 #' Pulled out of [compute_clusters()] so that the pipelines can ask the question
 #' *before* committing to a method, and fall back to `"rft"` when the answer is
-#' no (see [correct_and_summarize()]).
+#' no (see `correct_and_summarize()`).
 #'
 #' @returns A `list` with the `file` path and a logical `available`.
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 find_csd_table <- function(
   FS_HOME,
   fs_template,

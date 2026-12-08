@@ -12,9 +12,9 @@
 #' This is the main function for conducting vertex-wise linear mixed model
 #' analyses on brain surface metrics. It will first check use inputs, prepare
 #' the phenotype data(list) and the brain (outcome) data, then it will fit a
-#' linear mixed model at each vertex of the specified hemisphere using the
-#' [refit_lmm()] function, extract key statistics and perform multiple testing
-#' correction.
+#' linear mixed model at each vertex of the specified hemisphere (updating a
+#' model compiled once with [lme4::lmer()]), extract key statistics and
+#' perform multiple testing correction.
 #'
 #' The function supports analysis of both single and multiple imputed datasets.
 #' It also automatically handles cortical masking, and provides several
@@ -227,7 +227,8 @@
 #'   \item For reproducibility, always specify a `seed`.
 #' }
 #'
-#' @seealso [fit_lmm()] for single-vertex modeling,
+#' @seealso [run_vw_slowlmm()], which builds the model from scratch at every
+#' vertex, [run_vw_fastlmm()] for a closed-form random-intercept model, and
 #' `vignette("03-run-vw-lmm", package = "verywise")` for detailed
 #' usage examples.
 #'
@@ -243,7 +244,7 @@
 #'   n_cores = 4)
 #' }
 #'
-#' @inheritSection check_mtc Multiple testing correction
+#' @template mtc-section
 #'
 #' @author Serena Defina, 2024.
 #'

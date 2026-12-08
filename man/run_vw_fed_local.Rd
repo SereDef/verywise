@@ -174,7 +174,7 @@ limits)
 }
 }
 \seealso{
-\code{\link{compute_site_moments}} for vertex-chunk modeling,
+\code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} for the aggregation step,
 }
 \author{
 Serena Defina, 2026.

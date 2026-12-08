@@ -92,6 +92,7 @@ subset_supersubject(
   tolerate_surf_not_found = 20,
   new_supsubj_dir = "path/to/subsetted/ss/",
   save_rds = TRUE
+)
 }
 
 }

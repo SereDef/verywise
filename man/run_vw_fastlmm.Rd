@@ -129,7 +129,7 @@ the same shape. The whole fit at a given \eqn{\lambda} then reduces to
 \emph{group sufficient statistics} of the design and the brain data, so a chunk of
 vertices is solved with a handful of matrix products. Only the single
 variance ratio \eqn{\lambda} has to be searched for, which is done on a grid
-and then refined by bracket narrowing (see \code{\link[=fit_chunk_fastlmm]{fit_chunk_fastlmm()}}).
+and then refined by bracket narrowing (see \code{\link[=lambda_search_control]{lambda_search_control()}}).
 
 This is the same algebra that powers the federated pipeline
 (\code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}}), generalized from study sites to arbitrary grouping
@@ -194,8 +194,7 @@ thousands of optimizer runs per permutation.
 
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
-and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
+and between the exchangeability blocks its grouping factor induces.
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
@@ -205,7 +204,7 @@ individual-level data, so it cannot \emph{estimate} a smoothness: no site fits a
 model locally, so the residuals \code{mris_fwhm} measures are never computed
 anywhere. It accepts one through its \code{fwhm} argument instead, and then
 corrects clusters normally. Nothing can be permuted there either way, which
-is why \code{"tfce"} stays out (see \code{MTC_TFCE_SUPPORT}).
+is why \code{"tfce"} stays out.
 
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a

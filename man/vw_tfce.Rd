@@ -17,8 +17,9 @@ vw_tfce(stat, edges, n_verts = length(stat), E = 1, H = 2, dh, tail = 2)
 
 \item{H}{Height exponent. Default: 2.}
 
-\item{dh}{Integration step, see \code{\link[=compute_tfce_dh]{compute_tfce_dh()}}. Required: pass the \emph{same}
-value for the observed and all permuted maps.}
+\item{dh}{Integration step, e.g. \code{max(abs(stat)) / 100} of the \emph{observed}
+map. Required: pass the \emph{same} value for the observed and all permuted
+maps, otherwise the permutation maxima are not exchangeable.}
 
 \item{tail}{\code{2} for a two-sided statistic (default), \code{1} for positive only,
 \code{-1} for negative only.}
@@ -57,7 +58,7 @@ Non-finite statistics are treated as "not in any cluster".
 edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
 set.seed(1)
 tmap <- rnorm(642)
-tfce <- vw_tfce(tmap, edges, dh = compute_tfce_dh(tmap))
+tfce <- vw_tfce(tmap, edges, dh = max(abs(tmap)) / 100)
 range(tfce)
 \dontshow{\}) # examplesIf}
 }
@@ -67,7 +68,7 @@ addressing problems of smoothing, threshold dependence and localisation in
 cluster inference. \emph{NeuroImage}, 44(1), 83-98.
 }
 \seealso{
-\code{\link[=vw_clusters]{vw_clusters()}}, \code{\link[=correct_tfce]{correct_tfce()}}, \code{\link[=tfce_control]{tfce_control()}}.
+\code{\link[=vw_clusters]{vw_clusters()}}, \code{\link[=tfce_control]{tfce_control()}}, \code{\link[=vw_tfce_threshold]{vw_tfce_threshold()}}.
 }
 \author{
 Serena Defina, 2026.

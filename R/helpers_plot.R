@@ -25,6 +25,7 @@
 #' @return The FreeSurfer home path when the template is found locally,
 #'   or `NULL` to signal Python to use the `nilearn` download+cache path (via fetch_surf_fsaverage)
 #'
+#' @noRd
 resolve_mesh <- function(fs_template, fs_home, verbose = TRUE) {
   if (is.null(fs_home)) {
     fs_home <- Sys.getenv("FREESURFER_HOME")
@@ -202,7 +203,6 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
 #'   cluster-wise correction method (`"mcz"` or `"rft"`). `NULL` (default)
 #'   matches any method.
 #'
-#' @keywords internal
 #' @noRd
 load_threshold_file <- function(
   type,

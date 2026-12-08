@@ -313,6 +313,7 @@ get_outcome_name <- function(hemi, measure, sep = ' - ') {
 #'
 #' @return A (large) logical vector for cortical (or technical, i.e. vertex = 0) mask.
 #'
+#' @noRd
 mask_cortex <- function(hemi = "lh", fs_template = "fsaverage") {
   # Load mask file
   mask_file <- file.path(
@@ -334,6 +335,7 @@ mask_cortex <- function(hemi = "lh", fs_template = "fsaverage") {
 #' @param hemi : "lh" of "rh"
 #' @param outp_path : path where to save the logical mask
 #'
+#' @noRd
 create_cortex_mask <- function(
   freesurfer_home = '',
   fsaverage_template = 'fsaverage',
@@ -624,7 +626,6 @@ get_mesh_edges <- function(
 #' @returns An integer matrix with two columns, one row per unique edge, with
 #'   `edges[, 1] < edges[, 2]` and rows in ascending order.
 #'
-#' @keywords internal
 #' @noRd
 convert_faces_to_edges <- function(faces) {
   # Every triangle (a, b, c) contributes the edges a-b, b-c and c-a
@@ -651,7 +652,7 @@ convert_faces_to_edges <- function(faces) {
 #' @description
 #' Generator for the edge lists distributed with `verywise` in
 #' `inst/extdata/mesh_edges`. This is the companion of
-#' [create_cortex_mask()]: it is not called at run time, only when the shipped
+#' `create_cortex_mask()`: it is not called at run time, only when the shipped
 #' files need regenerating (e.g. for a new template, or a new FreeSurfer
 #' release).
 #'
@@ -676,8 +677,8 @@ convert_faces_to_edges <- function(faces) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 create_mesh_edges <- function(
   freesurfer_home = '',
   fs_template = 'fsaverage3',

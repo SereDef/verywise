@@ -17,3 +17,4 @@
 ^inst/python/\.venv$
 ^dev$
 ^data-raw$
+^man-roxygen$

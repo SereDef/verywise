@@ -192,9 +192,9 @@ Results are also automatically saved to disk in .mgh format.
 This is the main function for conducting vertex-wise linear mixed model
 analyses on brain surface metrics. It will first check use inputs, prepare
 the phenotype data(list) and the brain (outcome) data, then it will fit a
-linear mixed model at each vertex of the specified hemisphere using the
-\code{\link[=refit_lmm]{refit_lmm()}} function, extract key statistics and perform multiple testing
-correction.
+linear mixed model at each vertex of the specified hemisphere (updating a
+model compiled once with \code{\link[lme4:lmer]{lme4::lmer()}}), extract key statistics and
+perform multiple testing correction.
 
 The function supports analysis of both single and multiple imputed datasets.
 It also automatically handles cortical masking, and provides several
@@ -304,8 +304,7 @@ thousands of optimizer runs per permutation.
 
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
-and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
+and between the exchangeability blocks its grouping factor induces.
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
@@ -315,7 +314,7 @@ individual-level data, so it cannot \emph{estimate} a smoothness: no site fits a
 model locally, so the residuals \code{mris_fwhm} measures are never computed
 anywhere. It accepts one through its \code{fwhm} argument instead, and then
 corrects clusters normally. Nothing can be permuted there either way, which
-is why \code{"tfce"} stays out (see \code{MTC_TFCE_SUPPORT}).
+is why \code{"tfce"} stays out.
 
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a
@@ -343,7 +342,8 @@ results <- run_vw_lmm(
 
 }
 \seealso{
-\code{\link[=fit_lmm]{fit_lmm()}} for single-vertex modeling,
+\code{\link[=run_vw_slowlmm]{run_vw_slowlmm()}}, which builds the model from scratch at every
+vertex, \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} for a closed-form random-intercept model, and
 \code{vignette("03-run-vw-lmm", package = "verywise")} for detailed
 usage examples.
 }

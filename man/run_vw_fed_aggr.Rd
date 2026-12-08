@@ -210,8 +210,8 @@ which means refitting the model under many relabellings of data the
 aggregator does not have.
 }
 \seealso{
-\code{\link{fit_chunk_fed}}, \code{\link{decompress_site_payloads}},
-\code{\link{compute_loglik}}
+\code{\link[=run_vw_fed_local]{run_vw_fed_local()}} and \code{\link[=compress_local]{compress_local()}} for the site side,
+\code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} for the same model fitted on pooled data.
 }
 \author{
 Serena Defina, 2026.

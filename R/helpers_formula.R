@@ -24,6 +24,7 @@
 #'
 #' @author Serena Defina, 2026.
 #'
+#' @noRd
 unpack_formula <- function(formula, df, return_X = FALSE) {
   # 1. Drop random terms (if present)
   formula <- reformulas::nobars(formula)
@@ -76,8 +77,8 @@ unpack_formula <- function(formula, df, return_X = FALSE) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 unpack_fastlmm_formula <- function(formula) {
   bars <- reformulas::findbars(formula)
 
@@ -146,8 +147,8 @@ unpack_fastlmm_formula <- function(formula) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 get_brain_role <- function(formula) {
   has_lhs <- length(formula) == 3L
 

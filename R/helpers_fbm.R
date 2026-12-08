@@ -14,7 +14,7 @@
 #'
 #' @description
 #' Check if any row elements in a FBM are 0. This is used to clean up the
-#' super-subject matrix in \code{\link{mask_cortex}}.
+#' super-subject matrix in \code{mask_cortex}.
 #'
 #' @param X : the file-backed matrix (FBM) object
 #' @param n_cores : (default = 1) number of cores for parellalization
@@ -32,6 +32,7 @@
 #'
 #' @return A (large) logical vector for where cols contained any 0s.
 #'
+#' @noRd
 flag_cols_with_zero <- function(
   X,
   n_cores = 1,
@@ -61,7 +62,7 @@ flag_cols_with_zero <- function(
 #' @title Flag FBM columns that satisfy a condition
 #'
 #' @description
-#' Shared engine of [flag_cols_with_zero()] and [flag_cols_with_na()]: applies
+#' Shared engine of `flag_cols_with_zero()` and `flag_cols_with_na()`: applies
 #' `flag_fun` to each (optionally sub-selected) column of a file-backed matrix,
 #' in memory-safe blocks, and reports how many columns were flagged.
 #'
@@ -80,8 +81,8 @@ flag_cols_with_zero <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 flag_fbm_cols <- function(
   X,
   flag_fun,
@@ -166,6 +167,7 @@ flag_fbm_cols <- function(
 #'
 #' @return A (large) logical vector for where a column contained at least 2 observed values.
 #'
+#' @noRd
 flag_cols_with_na <- function(
   X,
   n_cores = 1,
@@ -258,7 +260,7 @@ build_output_fbm <- function(
 #' @description
 #' One [bigstatsr::FBM] per statistic, all with one column per vertex. The
 #' names (and order) of the returned list are the `stat_names` understood by
-#' [convert_to_mgh()].
+#' `convert_to_mgh()`.
 #'
 #' @param result_path Base path of the output files.
 #' @param n_terms Number of (fixed effect) model terms.
@@ -275,8 +277,8 @@ build_output_fbm <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 build_output_fbms <- function(
   result_path,
   n_terms,

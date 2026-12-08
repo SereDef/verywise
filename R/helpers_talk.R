@@ -28,7 +28,7 @@ VW_THEME <- list(
 
 
 #' @title Print pipeline title with verywise version noted
-#' @keywords internal
+#' @noRd
 vw_init_message <- function(model_type, verbose = TRUE) {
   cli::cli_rule(
     left = model_type,
@@ -119,7 +119,7 @@ vw_message <- function(..., verbose = TRUE, type = NULL) {
 #' @description
 #' Wrapper around [cli::cli_abort()] that applies `VW_THEME` and
 #' reports the call from the correct frame. Accepts the same `msg`
-#' conventions as [vw_message()]: a plain string, a named character
+#' conventions as `vw_message()`: a plain string, a named character
 #' vector (for bullet-style bodies), or inline cli markup.
 #'
 #' @param msg  A character string or named character vector passed to
@@ -131,6 +131,7 @@ vw_message <- function(..., verbose = TRUE, type = NULL) {
 #'
 #' @author Serena Defina, 2026.
 #'
+#' @noRd
 vw_error <- function(msg, ..., call = rlang::caller_env()) {
   div_id <- cli::cli_div(theme = VW_THEME)
   on.exit(cli::cli_end(div_id), add = TRUE)

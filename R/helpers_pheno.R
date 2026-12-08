@@ -61,8 +61,8 @@ read_pheno_file <- function(path) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 load_pheno <- function(
   pheno,
   formula,

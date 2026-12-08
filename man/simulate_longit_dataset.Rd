@@ -57,7 +57,7 @@ Categorical predictors are supported if they are \strong{binary}: they are
 dummy-coded with their first level as the reference, so the coefficient is
 the difference between the two groups (e.g. \code{c(sex = 0.5)} for a factor
 with levels \code{c("Male", "Female")} simulates females having a 0.5 higher
-value than males). See \code{\link[=as_numeric_predictor]{as_numeric_predictor()}}.}
+value than males).}
 
 \item{simulate_other_rois}{Logical; if \code{TRUE} all non-association ROIs are
 simulated under the null.}

@@ -77,9 +77,9 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' When no cluster-wise method is requested (e.g. `mtc = "fdr"`), it falls back
 #' to `summarize_model_est()` and returns empty clean-up information.
 #'
-#' @param out The named list of result containers, see [build_output_fbms()].
+#' @param out The named list of result containers, see `build_output_fbms()`.
 #'   Cluster containers are added to it under the names in `clust_names`.
-#' @param mtc Character vector of correction strategies, see [check_mtc()].
+#' @param mtc Character vector of correction strategies, see `check_mtc()`.
 #' @param result_path Base path of the output files.
 #' @param outp_dir Output directory of the analysis.
 #' @param term_names Character vector of model term names (for the summary).
@@ -88,7 +88,7 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' @param hemi,fs_template Hemisphere and FreeSurfer template.
 #' @param n_verts Number of vertices in the template.
 #' @param fwhm Smoothness estimate. If `NULL` (default) it is estimated from the
-#'   model residuals with [estimate_smoothness()]; pass a value when it comes
+#'   model residuals with `estimate_smoothness()`; pass a value when it comes
 #'   from elsewhere (as in [run_vw_meta()], which averages the input studies).
 #' @param good_verts Vertices to use when estimating the smoothness. Only
 #'   needed when `fwhm` is `NULL`.
@@ -122,13 +122,13 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #'     asked for.}
 #'   \item{`methods`}{the methods that produced clusters.}
 #'   \item{`files_to_remove`}{character vector for the caller to pass to
-#'     [remove_files()] in an `on.exit()` call.}
+#'     `remove_files()` in an `on.exit()` call.}
 #' }
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 correct_and_summarize <- function(
   out,
   mtc,
@@ -328,15 +328,15 @@ correct_and_summarize <- function(
 #'
 #' @description
 #' Maps the `mtc` argument of the `run_*` functions to the extra "statistics"
-#' that [convert_to_mgh()] should write out: FDR-adjusted p-values for
+#' that `convert_to_mgh()` should write out: FDR-adjusted p-values for
 #' `"fdr"`, and \eqn{-\log_{10}(p)} maps (the input of FreeSurfer's
 #' `mri_surfcluster`) for `"mcz"` and `"rft"`.
 #'
 #' Since `mtc` may name several strategies, this returns a (possibly empty)
 #' *vector*, which the callers splice into the `stat_names` of
-#' [convert_to_mgh()].
+#' `convert_to_mgh()`.
 #'
-#' @param mtc Character vector of correction strategies, see [check_mtc()].
+#' @param mtc Character vector of correction strategies, see `check_mtc()`.
 #'
 #' @returns A character vector containing any of `"fdr"` and `"-log10p"`.
 #'   `"tfce"` needs no extra transformation here: it builds its own maps from
@@ -344,8 +344,8 @@ correct_and_summarize <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 get_pval_transforms <- function(mtc) {
   mtc <- check_mtc(mtc, call_fn = "get_pval_transforms")
 
@@ -370,7 +370,6 @@ get_pval_transforms <- function(mtc) {
 #'   actually run dropped. Non-cluster strategies (`"fdr"`, `"tfce"`) always run
 #'   when requested, so they pass through.
 #'
-#' @keywords internal
 #' @noRd
 get_applied_mtc <- function(mtc, done) {
   applied <- c(setdiff(mtc, MTC_CLUSTER_METHODS), done)
@@ -395,8 +394,8 @@ get_applied_mtc <- function(mtc, done) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 list_cluster_files_to_remove <- function(
   result_path,
   outp_dir,

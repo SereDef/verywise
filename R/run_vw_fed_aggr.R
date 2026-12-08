@@ -169,8 +169,8 @@
 #'   The maps are also written as \code{.mgh} files in \code{outp_dir},
 #'   alongside \code{<hemi>.<measure>.model.summary.yml}.
 #'
-#' @seealso \code{\link{fit_chunk_fed}}, \code{\link{decompress_site_payloads}},
-#'   \code{\link{compute_loglik}}
+#' @seealso [run_vw_fed_local()] and [compress_local()] for the site side,
+#'   [run_vw_fastlmm()] for the same model fitted on pooled data.
 #'
 #' @author Serena Defina, 2026.
 #'

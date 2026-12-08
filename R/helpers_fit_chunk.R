@@ -61,19 +61,19 @@ FASTLMM_FIT_LABELS <- c(
 #' The inner loop shared by the "one model per vertex" pipelines
 #' ([run_vw_lmm()], [run_vw_slowlmm()] and [run_voxw_lmm()]): for every vertex in
 #' `chunk` it extracts the brain data, fits the model(s) through `fit_fun`,
-#' pools the results across imputed datasets with [pool_vertex()], logs any errors
+#' pools the results across imputed datasets with `pool_vertex()`, logs any errors
 #' or warnings and writes the statistics into their file-backed containers.
 #'
 #' Vertices whose model failed are logged and skipped, so they keep the initial
 #' values of the output containers (`NA` for estimates, 1 for p-values).
 #'
 #' @param chunk Integer vector of vertex indices, an element of `chunk_seq`.
-#' @param chunk_seq The full list of chunks, see [make_chunk_sequence()].
+#' @param chunk_seq The full list of chunks, see `make_chunk_sequence()`.
 #' @param brain_data An [bigstatsr::FBM] with one column per vertex.
 #' @param fit_fun A function of a single argument (the vertex data) returning a
 #'   list of per-dataset model outputs, i.e. the `out_stats` input of
-#'   [pool_vertex()].
-#' @param fbms The output containers, see [build_output_fbms()].
+#'   `pool_vertex()`.
+#' @param fbms The output containers, see `build_output_fbms()`.
 #' @param m Number of (imputed) datasets.
 #' @param n_terms Number of (fixed effect) model terms.
 #' @param cov_eff Optional pair of term indices whose covariance is extracted.
@@ -85,8 +85,8 @@ FASTLMM_FIT_LABELS <- c(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 fit_chunk_lmer <- function(
   chunk,
   chunk_seq,
@@ -168,9 +168,9 @@ fit_chunk_lmer <- function(
 #' @param ss The super-subject FBM.
 #' @param keep_rows Rows of `ss` used by the model, see the model template.
 #' @param fit_fun Function of the `n_obs` x `n_vertices` brain data matrix
-#'   returning the chunk statistics, e.g. a call to [fit_chunk_lm()]. A logical
+#'   returning the chunk statistics, e.g. a call to `fit_chunk_lm()`. A logical
 #'   `ok` element, when present, flags the vertices that could be estimated.
-#' @param out Output FBMs, see [build_output_fbms()].
+#' @param out Output FBMs, see `build_output_fbms()`.
 #' @param log_file,progress_file Paths of the issues and progress logs.
 #' @param verbose Logical.
 #'
@@ -247,7 +247,7 @@ fit_chunk_closed_form <- function(
 #'
 #' @description
 #' Solves the (weighted) least squares problem for many vertices
-#' simultaneously, using the quantities pre-computed by [precompile_lm()], and
+#' simultaneously, using the quantities pre-computed by `precompile_lm()`, and
 #' pools the results across (imputed) datasets with Rubin's rules.
 #'
 #' Because every vertex shares the same design matrix, all vertices in a chunk
@@ -258,7 +258,7 @@ fit_chunk_closed_form <- function(
 #' @param Y Numeric matrix of outcomes, with one **row per observation** and one
 #'   **column per vertex** (i.e. `template$n_obs` x `n_vertices_in_chunk`).
 #'   Rows must already be restricted (and ordered) to `template$keep`.
-#' @param template A `vw_lm_template` object (`vw_lm_outcome` or `vw_lm_predictor`), see [precompile_lm()].
+#' @param template A `vw_lm_template` object (`vw_lm_outcome` or `vw_lm_predictor`), see `precompile_lm()`.
 #' @param cov_eff Optional integer vector of length two giving the indices of
 #'   the two fixed-effect terms whose covariance should be extracted (used in
 #'   simple slope analyses).
@@ -284,7 +284,7 @@ fit_chunk_closed_form <- function(
 #'     `cov_eff`, or `NULL`.}
 #' }
 #'
-#' @seealso [precompile_lm()], [pool_chunk()], [run_vw_lm()].
+#' @seealso `precompile_lm()`, `pool_chunk()`, [run_vw_lm()].
 #'
 #' @author Serena Defina, 2026.
 #' @noRd
@@ -390,8 +390,8 @@ fit_chunk_lm.vw_lm_outcome <- function(
 #' @title Fit linear models with the brain as exposure, for a chunk of vertices
 #'
 #' @description
-#' The brain-as-exposure counterpart of [fit_chunk_lm()] (which dispatches here for
-#' templates built by [precompile_lm()] from a formula such as
+#' The brain-as-exposure counterpart of `fit_chunk_lm()` (which dispatches here for
+#' templates built by `precompile_lm()` from a formula such as
 #' `bmi ~ vw_thickness + age`). At each vertex the design is \eqn{[Z, B_v]},
 #' where \eqn{B_v} holds the `q` brain-dependent columns. By Frisch-Waugh-Lovell:
 #'
@@ -411,18 +411,18 @@ fit_chunk_lm.vw_lm_outcome <- function(
 #' they are flagged in the `ok` element and dropped from all other outputs.
 #'
 #' @inheritParams fit_chunk_lm
-#' @param template A `vw_lm_predictor` template, see [precompile_lm()].
+#' @param template A `vw_lm_predictor` template, see `precompile_lm()`.
 #' @param ... Unused.
 #' @param tol Numerical tolerance for the degenerate vertex checks above.
 #'
-#' @returns As [fit_chunk_lm()], restricted to the vertices that could be
+#' @returns As `fit_chunk_lm()`, restricted to the vertices that could be
 #'   estimated, plus a logical vector `ok` (one element per column of `Y`). Note
 #'   that `resid` holds the residualised **exposure** (the first brain column,
 #'   adjusted for the covariates), not the residuals of the outcome: it is the
 #'   former that determines the spatial smoothness of the statistic maps, and
 #'   is what the cluster-wise corrections need.
 #'
-#' @seealso [fit_chunk_lm()], [precompile_lm()], [run_vw_lm()].
+#' @seealso `fit_chunk_lm()`, `precompile_lm()`, [run_vw_lm()].
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -623,7 +623,7 @@ compute_lm_fit_stats <- function(
 #' Pool the statistics of a chunk across imputed datasets
 #'
 #' Shared by the closed-form chunk fitters: pools the coefficients with
-#' Rubin's rules (see [pool_chunk()]) and averages the residuals and the fit
+#' Rubin's rules (see `pool_chunk()`) and averages the residuals and the fit
 #' statistics across the `m` imputed datasets.
 #'
 #' @param qhat,se Lists of `m` coefficient and standard error matrices.
@@ -712,7 +712,6 @@ finish_chunk <- function(
 #'
 #' @returns A numeric vector, one value per vertex.
 #'
-#' @keywords internal
 #' @noRd
 compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
   q <- length(bc)
@@ -762,12 +761,12 @@ compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
 #'
 #' @description
 #' Solves the single-random-intercept model for many vertices at once, using the
-#' quantities pre-computed by [precompile_fastlmm()], and pools the results
+#' quantities pre-computed by `precompile_fastlmm()`, and pools the results
 #' across imputed datasets with Rubin's rules.
 #'
 #' @param Y Numeric matrix of brain data: one **row per observation** (already
 #'   restricted and ordered to `template$keep`) and one **column per vertex**.
-#' @param template A `vw_fastlmm_template`, see [precompile_fastlmm()].
+#' @param template A `vw_fastlmm_template`, see `precompile_fastlmm()`.
 #' @param pvalue_method Either `"t"` (default, using the residual degrees of
 #'   freedom) or `"t-as-z"` (normal approximation, as [run_vw_lmm()] uses).
 #' @param min_pvalue Numeric lower bound for p-values, to avoid
@@ -794,12 +793,12 @@ compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
 #'   \item{`mfit`}{5 x `n_vertices` fit statistics, see `FASTLMM_FIT_STATS`.}
 #' }
 #'
-#' @seealso [precompile_fastlmm()], [pool_chunk()], [run_vw_fastlmm()].
+#' @seealso `precompile_fastlmm()`, `pool_chunk()`, [run_vw_fastlmm()].
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 fit_chunk_fastlmm <- function(
   Y,
   template,
@@ -887,11 +886,11 @@ fit_chunk_fastlmm <- function(
 #' Finish a closed-form random-intercept fit at the chosen variance ratios
 #'
 #' Vertices that share a variance ratio \eqn{\lambda} are finished together,
-#' so that each Cholesky factor is formed once. Shared by [fit_chunk_fastlmm()]
-#' and [fit_chunk_fed()].
+#' so that each Cholesky factor is formed once. Shared by `fit_chunk_fastlmm()`
+#' and `fit_chunk_fed()`.
 #'
-#' @param best The per-vertex solution of [search_lambda()].
-#' @param XtX,G,n_per_group,ridge,chol_tol See [compute_lambda_profile()].
+#' @param best The per-vertex solution of `search_lambda()`.
+#' @param XtX,G,n_per_group,ridge,chol_tol See `compute_lambda_profile()`.
 #' @param df,REML Residual degrees of freedom, and whether they are REML ones.
 #' @param Y,X,group Optional brain data, design matrix and grouping index: when
 #'   given, the residuals are computed too.
@@ -1026,8 +1025,8 @@ finish_fastlmm <- function(
 #'   see \code{\link{lambda_search_control}}. Set \code{n_refine_rounds = 0} to
 #'   select \eqn{\lambda} from the grid alone.
 #' @param ridge,chol_tol Numerical stability settings, see
-#'   \code{\link{precompile_fastlmm}}.
-#' @param pvalue_method,min_pvalue See [fit_chunk_lm()].
+#'   \code{precompile_fastlmm}.
+#' @param pvalue_method,min_pvalue See `fit_chunk_lm()`.
 #'
 #' @return A named list with four matrices, all with \eqn{C} columns:
 #' \describe{
@@ -1039,8 +1038,8 @@ finish_fastlmm <- function(
 #'     ICC, \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC.}
 #' }
 #'
-#' @keywords internal
 #'
+#' @noRd
 fit_chunk_fed <- function(
   lambda_prof,
   X1,

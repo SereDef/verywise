@@ -2,3 +2,87 @@ url: https://seredef.github.io/verywise/
 template:
   bootstrap: 5
 
+navbar:
+  structure:
+    left: [reference, articles, news]
+    right: [search, github]
+
+reference:
+- title: Vertex-wise analysis
+  contents:
+  - run_vw_lm
+  - run_vw_lmm
+  - run_vw_fastlmm
+  - run_vw_slowlmm
+- title: Multi-site analysis
+  contents:
+  - run_vw_meta
+  - run_vw_fed_local
+  - compress_local
+  - run_vw_fed_aggr
+- title: Voxel-wise analysis (experimental)
+  contents:
+  - run_voxw_lmm
+- title: Model and correction settings
+  contents:
+  - lambda_search_control
+  - tfce_control
+- title: Prepare brain and phenotype data
+  contents:
+  - build_supersubject
+  - subset_supersubject
+  - imp2list
+- title: Read and write MGH files
+  contents:
+  - load_mgh
+  - write_mgh
+  - as_mgh
+- title: Inspect results
+  contents:
+  - summarize_results
+  - extract_cluster_stats
+  - vw_tfce_threshold
+  - vw_diff
+  - move_result_files
+- title: Visualize
+  contents:
+  - plot_vw_map
+  - plot_vw_surf
+  - plot_vw_diff
+  - plot_sitrep
+- title: Surface templates and regions
+  contents:
+  - count_vertices
+  - locate_roi
+  - get_mesh_edges
+- title: Multiple testing building blocks
+  desc: Low-level tools the pipelines use; for advanced use.
+  contents:
+  - estimate_fwhm
+  - compute_clusters
+  - vw_clusters
+  - vw_tfce
+- title: Simulate data
+  contents:
+  - starts_with("simulate_")
+
+articles:
+- title: Get started
+  navbar: Get started
+  contents:
+  - articles/00-installation-sys-requirements
+  - articles/01-format-data
+  - articles/02-simulate-data
+- title: Running analyses
+  navbar: Running analyses
+  contents:
+  - articles/08-run-vw-lm
+  - articles/03-run-vw-lmm
+  - articles/09-multiple-testing-correction
+  - articles/05-visualize-results
+  - articles/07-model-fit-comparison
+- title: Multi-site and large-scale analyses
+  navbar: Multi-site and large-scale analyses
+  contents:
+  - articles/06-run-vw-meta-and-fed
+  - articles/04-run-slurm-array

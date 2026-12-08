@@ -8,7 +8,7 @@
 #   check_measure()
 #   check_common_args()
 #   check_data_list()
-#   check_data_frame()
+#   check_pheno_data()
 #   check_cov_spec()
 #   check_ss_exists()
 #   check_rownames_present()
@@ -122,7 +122,7 @@ check_measure <- function(
 #' @param chunk_size Number of vertices processed per chunk.
 #' @param n_cores Number of CPU cores requested.
 #' @param mtc Multiple testing correction strategies, already resolved with
-#'   [check_mtc()] by the caller. Any of `"mcz"`, `"rft"`, `"fdr"` (and
+#'   `check_mtc()` by the caller. Any of `"mcz"`, `"rft"`, `"fdr"` (and
 #'   `"tfce"`, which needs no validation here), see Details.
 #'   Default: `"mcz"`.
 #' @param fwhm Smoothing kernel full-width half-maximum, or `NULL` to skip the
@@ -142,8 +142,8 @@ check_measure <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 check_common_args <- function(
   seed,
   chunk_size,
@@ -189,7 +189,7 @@ check_data_list <- function(data_list, folder_id, formula) {
 
   data1 <- data_list[[1]]
 
-  check_data_frame(data1, folder_id, formula)
+  check_pheno_data(data1, folder_id, formula)
 
   # TODO: check that is in "long" format ...?
 
@@ -211,7 +211,7 @@ check_data_list <- function(data_list, folder_id, formula) {
 }
 
 
-check_data_frame <- function(data, folder_id, formula) {
+check_pheno_data <- function(data, folder_id, formula) {
   if (!inherits(data, "data.frame")) {
     vw_error("{.arg data} must be a data frame, not {.cls {class(data)}}.")
   }
@@ -434,7 +434,7 @@ check_numeric_param <- function(
 #'
 #' @description
 #' Resolves and validates the `mtc` argument of the `run_*` functions. Unlike a
-#' plain [match.arg()], `mtc` may name **several** strategies, so that a single
+#' plain `match.arg()`, `mtc` may name **several** strategies, so that a single
 #' run can produce e.g. both FDR-adjusted p-values and cluster-wise corrected
 #' maps (`mtc = c("mcz", "rft")`).
 #'
@@ -455,62 +455,15 @@ check_numeric_param <- function(
 #'   recorded in one place rather than at each call site. A `call_fn` that is
 #'   not registered there is an error.
 #'
-#' @section Multiple testing correction:
-#'
-#' Not every pipeline supports every strategy:
-#'
-#' | **function** | **model** | **`mtc` options** | **default** |
-#' |---|---|---|---|
-#' | [run_vw_lm()] | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
-#' | [run_vw_fastlmm()] | linear mixed model, one random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
-#' | [run_vw_lmm()] | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-#' | [run_vw_slowlmm()] | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-#' | [run_vw_meta()] | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-#' | [run_vw_fed_aggr()] | federated / distributed linear mixed model | `"fdr"`, and `"mcz"`/`"rft"` with a supplied `fwhm` | `"fdr"` |
-#' | [run_voxw_lmm()] | voxel-wise linear mixed model | `"fdr"` only, not configurable | `"fdr"` |
-#'
-#' `mtc` accepts a **vector**, so several strategies can be combined in one
-#' run (e.g. `mtc = c("mcz", "rft")`); each writes its own output maps.
-#'
-#' \strong{Why only some pipelines offer `"tfce"`.} It needs a permutation
-#' null, i.e. the whole statistic map refitted hundreds of times, which is only
-#' affordable where the model is solved in closed form and vectorized over
-#' vertices: [run_vw_lm()] and [run_vw_fastlmm()]. The [lme4::lmer()]-based
-#' pipelines fit one model per vertex, so the same null would mean hundreds of
-#' thousands of optimizer runs per permutation.
-#'
-#' For repeated measures, observations are also not freely exchangeable.
-#' [run_vw_fastlmm()] handles that with restricted permutation, shuffling within
-#' and between the exchangeability blocks its grouping factor induces (see
-#' [make_perm_blocks()]).
-#'
-#' \strong{Why the cluster-wise methods are restricted in two pipelines.}
-#' [run_voxw_lmm()] works on volumes, while the machinery here is surface-based
-#' (`mris_fwhm` and `mri_surfcluster`), so they are unavailable there.
-#' [run_vw_fed_aggr()] only ever sees per-site sufficient statistics, never
-#' individual-level data, so it cannot *estimate* a smoothness: no site fits a
-#' model locally, so the residuals `mris_fwhm` measures are never computed
-#' anywhere. It accepts one through its `fwhm` argument instead, and then
-#' corrects clusters normally. Nothing can be permuted there either way, which
-#' is why `"tfce"` stays out (see `MTC_TFCE_SUPPORT`).
-#'
-#' \strong{Why `"mcz"` is not always available in practice.} It needs the Monte
-#' Carlo simulation tables that FreeSurfer only ships for `fsaverage`. At a
-#' lower-resolution `fs_template` there is nothing to look up, so `verywise`
-#' falls back to `"rft"`, which derives the same cluster-level inference
-#' analytically and needs no tables. The substitution is reported at runtime,
-#' and the outputs name the method that actually ran (`rft_clust`, `*.grf.*`,
-#' and `multiple_testing_correction` in the model summary).
-#'
-#' See `vignette("09-multiple-testing-correction")` for how to choose between
-#' them.
+#' Which strategies each pipeline supports, and why, is documented once in
+#' `man-roxygen/mtc-section.R` (included in the `run_*` help pages).
 #'
 #' @returns A de-duplicated character vector of valid strategies.
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
   if (!is.character(mtc) || !length(mtc)) {
     vw_error(c(
@@ -601,8 +554,8 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 check_tfce_control <- function(
   tfce_control,
   fs_template,
@@ -693,8 +646,8 @@ check_lambda_grid <- function(lambda_grid) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 check_lambda_search <- function(lambda_search) {
   if (is.null(lambda_search)) {
     return(lambda_search_control())
@@ -755,6 +708,7 @@ check_lambda_search <- function(lambda_search) {
 #'
 #' @return A numeric vector representing the surface data, or `NULL` if the input is `NULL`.
 #'
+#' @noRd
 check_hemi <- function(hemi, fs_template) {
   if (is.null(hemi)) {
     return(hemi)
@@ -833,6 +787,7 @@ check_hemi <- function(hemi, fs_template) {
 #'
 #' @return A logical vector, or `NULL` if the input is `NULL`.
 #'
+#' @noRd
 check_mask <- function(mask, fs_template) {
   if (is.null(mask)) {
     return(mask)

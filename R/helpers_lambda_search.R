@@ -154,10 +154,10 @@ lambda_search_control <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
 #' @export
 #'
+#' @noRd
 print.lambda_search_control <- function(x, ...) {
   refining <- x$n_refine > 0L && x$n_refine_rounds > 0L
 
@@ -201,14 +201,13 @@ print.lambda_search_control <- function(x, ...) {
 #' @param XtX The \eqn{p \times p} cross-product of the design matrix.
 #' @param G The \eqn{p \times K} matrix of group sums of the design rows.
 #' @param n_per_group Integer vector of group sizes.
-#' @param ridge,chol_tol See [precompile_fastlmm()].
+#' @param ridge,chol_tol See `precompile_fastlmm()`.
 #'
 #' @returns A `list` with `lambda`, the group weights `w`, the Cholesky factor
 #'   `R`, `Ainv_diag`, `logdetA` and `logdetV`; or `NULL` when
 #'   \eqn{A(\lambda)} is not positive-definite, i.e. the model is not
 #'   identifiable at this variance ratio.
 #'
-#' @keywords internal
 #' @noRd
 compute_lambda_profile <- function(
   lambda,
@@ -251,7 +250,7 @@ compute_lambda_profile <- function(
 
 #' Profiles over a grid of variance ratios
 #'
-#' [compute_lambda_profile()] at each value of `grid`, dropping those where
+#' `compute_lambda_profile()` at each value of `grid`, dropping those where
 #' the model is not identifiable.
 #'
 #' @param grid Numeric vector of candidate variance ratios.
@@ -287,12 +286,11 @@ compute_lambda_profiles <- function(
 #' @param XtY The \eqn{p \times V} cross-product of the design and the outcome.
 #' @param S The \eqn{K \times V} group sums of the outcome.
 #' @param YtY Length-\eqn{V} vector of outcome sums of squares.
-#' @param REML,df See [precompile_fastlmm()].
+#' @param REML,df See `precompile_fastlmm()`.
 #'
 #' @returns A `list` with the `beta` estimates, the residual sum of squares `Q`
 #'   in the \eqn{V} metric, and the profile log-likelihood `logLL`.
 #'
-#' @keywords internal
 #' @noRd
 eval_fastlmm <- function(lp, XtY, S, YtY, REML, df) {
   p <- nrow(XtY)
@@ -353,8 +351,8 @@ eval_fastlmm <- function(lp, XtY, S, YtY, REML, df) {
 #'   at this \eqn{\lambda} for each vertex in the chunk. Vertices with
 #'   \code{NA} in \code{Q} propagate \code{NA}.
 #'
-#' @keywords internal
 #'
+#' @noRd
 compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
   if (REML) {
     # REML: -0.5 * [ (N-p)*log(Q/(N-p)) + sum log(1+n_i*lam) + log|A| ]
@@ -377,8 +375,8 @@ compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #' every vertex: first over a coarse grid, then by narrowing the bracket around
 #' each winner.
 #'
-#' This is shared by [fit_chunk_fastlmm()] (participants as groups) and
-#' [fit_chunk_fed()] (study sites as groups): the two differ only in how they
+#' This is shared by `fit_chunk_fastlmm()` (participants as groups) and
+#' `fit_chunk_fed()` (study sites as groups): the two differ only in how they
 #' assemble the sufficient statistics, not in how \eqn{\lambda} is found.
 #'
 #' @param XtY The \eqn{p \times V} cross-product of design and outcome.
@@ -388,10 +386,10 @@ compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #'   `compute_lambda_profile()`.
 #' @param XtX,G,n_per_group The design cross-product, group sums and group
 #'   sizes, needed to build profiles at new \eqn{\lambda} values.
-#' @param REML,df See [precompile_fastlmm()].
+#' @param REML,df See `precompile_fastlmm()`.
 #' @param n_refine,n_refine_rounds Refinement settings, see
 #'   [lambda_search_control()].
-#' @param ridge,chol_tol See [precompile_fastlmm()].
+#' @param ridge,chol_tol See `precompile_fastlmm()`.
 #'
 #' @details
 #' The grid only has to find the right basin; the refinement pins down the
@@ -421,8 +419,8 @@ compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 search_lambda <- function(
   XtY,
   S,
@@ -565,8 +563,8 @@ search_lambda <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 summarize_lambda_search <- function(lambda_search) {
   grid <- lambda_search$grid
 

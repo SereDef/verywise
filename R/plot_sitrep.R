@@ -16,7 +16,7 @@
 #'
 #' Mirrors the same Python setup as \code{\link{plot_vw_surf}}: calls
 #' \code{py_require()} to ensure the uv environment is ready, then
-#' \code{init_surf_python()} to load \code{patch_kaleido.py}, and finally
+#' loads \code{patch_kaleido.py}, and finally
 #' runs the Python sitrep. If Python cannot be initialised at all, a
 #' partial R-side sitrep is printed instead.
 #'

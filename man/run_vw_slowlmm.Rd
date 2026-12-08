@@ -182,8 +182,8 @@ Default: \code{TRUE}.}
 This is an alternative to the main function for conducting vertex-wise
 linear mixed model analyses on brain surface metrics.
 This is almost identical to \code{\link[=run_vw_lmm]{run_vw_lmm()}} but it estimates a linear
-mixed model from scratch at each vertex (instead of refitting from a template)
-This is done using the \code{\link[=fit_lmm]{fit_lmm()}} function.
+mixed model from scratch at each vertex with \code{\link[lme4:lmer]{lme4::lmer()}} (instead of
+refitting from a template).
 
 Use this pipeline when you have reason to believe that the random effect
 structure is very different across vertices. In all test I have run so far,
@@ -219,8 +219,7 @@ thousands of optimizer runs per permutation.
 
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
-and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
+and between the exchangeability blocks its grouping factor induces.
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
@@ -230,7 +229,7 @@ individual-level data, so it cannot \emph{estimate} a smoothness: no site fits a
 model locally, so the residuals \code{mris_fwhm} measures are never computed
 anywhere. It accepts one through its \code{fwhm} argument instead, and then
 corrects clusters normally. Nothing can be permuted there either way, which
-is why \code{"tfce"} stays out (see \code{MTC_TFCE_SUPPORT}).
+is why \code{"tfce"} stays out.
 
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a

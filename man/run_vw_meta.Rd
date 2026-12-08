@@ -179,8 +179,7 @@ thousands of optimizer runs per permutation.
 
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
-and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
+and between the exchangeability blocks its grouping factor induces.
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
@@ -190,7 +189,7 @@ individual-level data, so it cannot \emph{estimate} a smoothness: no site fits a
 model locally, so the residuals \code{mris_fwhm} measures are never computed
 anywhere. It accepts one through its \code{fwhm} argument instead, and then
 corrects clusters normally. Nothing can be permuted there either way, which
-is why \code{"tfce"} stays out (see \code{MTC_TFCE_SUPPORT}).
+is why \code{"tfce"} stays out.
 
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a

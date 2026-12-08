@@ -59,7 +59,7 @@ vw_tfce_threshold(res_dir = "path/to/results", hemi = "lh",
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=correct_tfce]{correct_tfce()}}, \code{\link[=tfce_control]{tfce_control()}}.
+\code{\link[=tfce_control]{tfce_control()}}, \code{\link[=vw_tfce]{vw_tfce()}}.
 }
 \author{
 Serena Defina, 2026.

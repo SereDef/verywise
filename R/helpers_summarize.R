@@ -43,7 +43,6 @@ compute_median_range <- function(vec, digits) {
 #' @returns A `data.frame` with named columns, or `NULL` if the header could not
 #'   be found.
 #'
-#' @keywords internal
 #' @noRd
 read_cluster_summary <- function(file) {
   lines <- readLines(file, warn = FALSE)
@@ -315,7 +314,7 @@ summarize_lmm_fit <- function(fitstats, random_terms, verbose = TRUE) {
 #'   statistic, see `LM_FIT_STATS`.
 #' @param verbose Logical (default `TRUE`).
 #' @returns Invisibly, a named list with the median and range of each statistic.
-#' @keywords internal
+#' @noRd
 summarize_lm_fit <- function(fitstats, verbose = TRUE) {
   # NOTE: no early return on `verbose`. These statistics also go into the
   # `.model.summary.yml`, so they have to be *computed* either way;
@@ -397,7 +396,7 @@ summarize_fastlmm_fit <- function(fitstats, verbose = TRUE) {
 #'   returns) the summary of one term.
 #' @param verbose Logical.
 #' @returns Invisibly, a named list with one element per term.
-#' @keywords internal
+#' @noRd
 summarize_terms <- function(term_names, first_note, print_fun, verbose = TRUE) {
   term_name_length <- max(nchar(term_names)) + 1L
 

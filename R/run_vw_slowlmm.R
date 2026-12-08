@@ -12,8 +12,8 @@
 #' This is an alternative to the main function for conducting vertex-wise
 #' linear mixed model analyses on brain surface metrics.
 #' This is almost identical to [run_vw_lmm()] but it estimates a linear
-#' mixed model from scratch at each vertex (instead of refitting from a template)
-#' This is done using the [fit_lmm()] function.
+#' mixed model from scratch at each vertex with [lme4::lmer()] (instead of
+#' refitting from a template).
 #'
 #' Use this pipeline when you have reason to believe that the random effect
 #' structure is very different across vertices. In all test I have run so far,
@@ -145,7 +145,7 @@
 #' @details
 #' See [run_vw_lmm()] for details.
 #'
-#' @inheritSection check_mtc Multiple testing correction
+#' @template mtc-section
 #'
 #' @author Serena Defina, 2026.
 #'

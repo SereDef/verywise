@@ -29,8 +29,8 @@
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 resolve_ss_dir <- function(save_ss, outp_dir) {
   if (is.character(save_ss)) {
     list(dir = ensure_dir(save_ss, create_if_not = TRUE), save = TRUE)
@@ -51,7 +51,7 @@ resolve_ss_dir <- function(save_ss, outp_dir) {
 #' @param ss_file Name of an existing super-subject `.rds` file, or `NULL`.
 #' @param folder_ids Character vector of subject directory names.
 #' @param ss_dir,save_ss Where to put the matrix and whether to keep it, see
-#'   [resolve_ss_dir()].
+#'   `resolve_ss_dir()`.
 #' @param measure,hemi,fs_template Brain surface measure, hemisphere and
 #'   template.
 #' @param n_cores Number of CPU cores.
@@ -64,8 +64,8 @@ resolve_ss_dir <- function(save_ss, outp_dir) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 get_supersubject <- function(
   subj_dir,
   ss_file,
@@ -223,7 +223,7 @@ probe_data_resolution <- function(
 #' @title Select the vertices to analyze and split them into chunks
 #'
 #' @description
-#' Combines the cortical mask (see [mask_cortex()]) with a check for vertices
+#' Combines the cortical mask (see `mask_cortex()`) with a check for vertices
 #' that have no usable data, then splits the surviving vertices into chunks for
 #' (parallel) processing.
 #'
@@ -231,7 +231,7 @@ probe_data_resolution <- function(
 #' @param hemi,fs_template Hemisphere and FreeSurfer template.
 #' @param problem_verts Logical vector flagging the vertices without usable
 #'   data. Default: those of `ss` that contain 0 values (see
-#'   [flag_cols_with_zero()]). The pipelines that never see a super-subject
+#'   `flag_cols_with_zero()`). The pipelines that never see a super-subject
 #'   ([run_vw_meta()], [run_vw_fed_aggr()]) pass their own, with `ss = NULL`.
 #' @param step Progress message shown while selecting, or `NULL` for none.
 #' @param apply_cortical_mask Logical, whether to exclude non-cortical vertices.
@@ -239,13 +239,13 @@ probe_data_resolution <- function(
 #' @param verbose Logical.
 #'
 #' @returns A `list` with the `good_verts` indices, the `chunk_seq` list of
-#'   chunks (see [make_chunk_sequence()]) and the total number of vertices
+#'   chunks (see `make_chunk_sequence()`) and the total number of vertices
 #'   `n_verts` in the template.
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 select_vertices <- function(
   ss,
   hemi,
@@ -288,7 +288,7 @@ select_vertices <- function(
 #' (or builds) the super-subject matrix, selects the vertices to fit, splits
 #' them into chunks and puts the phenotype rows in the order of the matrix.
 #'
-#' @param data_list List of phenotype data frames, see [load_pheno()].
+#' @param data_list List of phenotype data frames, see `load_pheno()`.
 #' @param folder_ids Character vector of the subject folders, one per row.
 #' @param env Environment of the pipeline: a temporary super-subject is
 #'   removed when it exits.

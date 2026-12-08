@@ -39,7 +39,7 @@
 #'   the brain measure, is supplied at each vertex). When a `vw_` brain measure
 #'   is on the right-hand side instead (brain as exposure, e.g.
 #'   `bmi ~ vw_thickness + age`), a `vw_lm_predictor` template is returned: see
-#'   [precompile_lm_predictor()]. Random-effect (`lme4`-style) terms are not allowed.
+#'   `precompile_lm_predictor()`. Random-effect (`lme4`-style) terms are not allowed.
 #' @param data_list A `list` of `data.frame` objects, typically constructed by
 #'   [imp2list()]. Each element must contain all variables referenced by
 #'   `formula`.
@@ -48,7 +48,7 @@
 #'   character string naming a column in each dataset that holds the weights.
 #'   Weights must be strictly positive.
 #' @param brain_role Where the brain measure is in `formula`, see
-#'   [get_brain_role()]: it decides which template is built.
+#'   `get_brain_role()`: it decides which template is built.
 #' @param verbose Logical. If `TRUE`, emits a `cli` progress step.
 #'
 #' @returns With the brain as outcome, an object of class
@@ -74,7 +74,7 @@
 #'   \item{`m`}{Number of (imputed) datasets.}
 #' }
 #'
-#' @seealso [fit_chunk_lm()], which consumes this object, and [run_vw_lm()] for the
+#' @seealso `fit_chunk_lm()`, which consumes this object, and [run_vw_lm()] for the
 #'  main interface.
 #'
 #' @author Serena Defina, 2026.
@@ -120,12 +120,12 @@ precompile_lm <- function(
 #'
 #' @description
 #' The design matrix is the same at every vertex, so its projection
-#' \eqn{H = (X'WX)^{-1}X'W} is computed here, once: see [precompile_lm()].
+#' \eqn{H = (X'WX)^{-1}X'W} is computed here, once: see `precompile_lm()`.
 #'
 #' @inheritParams precompile_lm
 #'
 #' @returns An object of class `c("vw_lm_outcome", "vw_lm_template")`, see
-#'   [precompile_lm()].
+#'   `precompile_lm()`.
 #'
 #' @noRd
 precompile_lm_outcome <- function(
@@ -202,7 +202,7 @@ precompile_lm_outcome <- function(
 #' @param data_list A `list` of `data.frame`s.
 #' @param weights `NULL`, a numeric vector, or the name of a weights column.
 #' @param group_var Optional name of a grouping variable (the random intercept
-#'   of [precompile_fastlmm()]): observations missing it are dropped too.
+#'   of `precompile_fastlmm()`): observations missing it are dropped too.
 #' @param call Caller to name in error messages.
 #'
 #' @returns A `list` with the complete-case model frames `mf` (one per
@@ -210,7 +210,6 @@ precompile_lm_outcome <- function(
 #'   `NULL`, per dataset) and, with `group_var`, the grouping `group` (one
 #'   vector per dataset).
 #'
-#' @keywords internal
 #' @noRd
 build_model_frames <- function(
   tt,
@@ -358,7 +357,7 @@ check_full_rank <- function(
 #'
 #' By the Frisch-Waugh-Lovell theorem everything that involves \eqn{Z} alone
 #' (its projection, the residualised outcome \eqn{\tilde{y}}) is computed here,
-#' **once**; [fit_chunk_lm()] then only needs a `q` x `q` solve per vertex.
+#' **once**; `fit_chunk_lm()` then only needs a `q` x `q` solve per vertex.
 #'
 #' \eqn{D} and \eqn{Z} are read straight from `model.matrix()`, evaluated with
 #' the brain set to 0, 1 and 2. This handles any linear use of the brain measure
@@ -373,7 +372,6 @@ check_full_rank <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #' @noRd
 precompile_lm_predictor <- function(
   formula,
@@ -600,6 +598,7 @@ precompile_lm_predictor <- function(
 #'
 #' @author Serena Defina, 2026
 #'
+#' @noRd
 precompile_lmm <- function(
   formula,
   data_list,
@@ -654,7 +653,7 @@ precompile_lmm <- function(
 #' profile likelihood.
 #'
 #' @param formula A model formula with exactly one random intercept, see
-#'   [unpack_fastlmm_formula()].
+#'   `unpack_fastlmm_formula()`.
 #' @param data_list A `list` of `data.frame`s, see [imp2list()].
 #' @param REML Logical. Optimize the restricted likelihood (`TRUE`, default) or
 #'   the likelihood.
@@ -663,7 +662,7 @@ precompile_lmm <- function(
 #'   for the defaults.
 #' @param ridge Numeric ridge penalty added to the diagonal of
 #'   \eqn{A(\lambda)}, for numerical stability. Default: 0.
-#' @param chol_tol Numeric. Smallest acceptable Cholesky pivot, see [compute_chol()].
+#' @param chol_tol Numeric. Smallest acceptable Cholesky pivot, see `compute_chol()`.
 #' @param verbose Logical.
 #'
 #' @details
@@ -678,12 +677,12 @@ precompile_lmm <- function(
 #'   per imputed dataset (`fits`) plus the shared `terms`, `group`, `keep`,
 #'   `n_obs`, `n_groups`, `n_terms`, `df`, `REML` and `m`.
 #'
-#' @seealso [fit_chunk_fastlmm()], which consumes this, and [run_vw_fastlmm()].
+#' @seealso `fit_chunk_fastlmm()`, which consumes this, and [run_vw_fastlmm()].
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 precompile_fastlmm <- function(
   formula,
   data_list,

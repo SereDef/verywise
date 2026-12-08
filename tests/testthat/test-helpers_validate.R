@@ -55,11 +55,11 @@ test_that("check_formula only allows the brain as exposure when asked", {
   # ... and the brain variable is not required in the phenotype data
   d <- make_bx_data()$pheno
   d$folder_id <- paste0("sub-", seq_len(nrow(d)))
-  expect_no_error(check_data_frame(d, "folder_id", bmi ~ vw_thickness + age))
+  expect_no_error(check_pheno_data(d, "folder_id", bmi ~ vw_thickness + age))
   expect_snapshot(
     error = TRUE,
     transform = scrub_snapshot,
-    check_data_frame(d, "folder_id", iq ~ vw_thickness + age)
+    check_pheno_data(d, "folder_id", iq ~ vw_thickness + age)
   )
 })
 

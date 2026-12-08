@@ -187,13 +187,13 @@
 #' \strong{Statistical Approach:}
 #' Because the design matrix \eqn{X} is identical at every vertex, the
 #' (weighted) least squares solution is computed in closed form and the
-#' expensive parts are pre-computed **once** by [precompile_lm()]:
+#' expensive parts are pre-computed **once**:
 #'
 #' \deqn{\hat{\beta} = (X'WX)^{-1}X'WY}
 #'
 #' Here \eqn{Y} holds a whole *chunk* of vertices (one column per vertex), so
 #' thousands of models are fitted with a handful of matrix products instead of
-#' one `lm()` call per vertex (see [fit_chunk_lm()]). This is the same strategy used
+#' one `lm()` call per vertex. This is the same strategy used
 #' by `QDECR::qdecr_fastlm` and it makes this function roughly two orders of
 #' magnitude faster than [run_vw_lmm()].
 #'
@@ -212,7 +212,7 @@
 #' This is still solved in closed form. The covariates \eqn{Z} (all the terms
 #' that do not involve the brain) are the same at every vertex, so they are
 #' projected out **once**; by the Frisch-Waugh-Lovell theorem each vertex then
-#' only needs the brain columns residualised on \eqn{Z} (see [fit_chunk_lm_predictor()]).
+#' only needs the brain columns residualised on \eqn{Z}.
 #' The results are identical to fitting `stats::lm()` at every vertex.
 #' Vertices where the brain measure is constant, or collinear with the
 #' covariates, cannot be estimated: they are skipped and logged to the
@@ -234,7 +234,7 @@
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
 #' (created with `mice` or similar packages), pooling results according
-#' to Rubin's rules (see [pool_chunk()]).
+#' to Rubin's rules.
 #'
 #' \strong{Parallel processing:}
 #' Left and right cortical hemispheres are processed sequentially by default.
@@ -283,7 +283,7 @@
 #'     `chunk_size` and `n_cores` based on your system specifications.
 #' }
 #'
-#' @seealso [precompile_lm()] and [fit_chunk_lm()] for the computational core,
+#' @seealso `vignette("08-run-vw-lm", package = "verywise")`,
 #' [run_vw_lmm()] for (multi-level) linear mixed models.
 #'
 #' @examples
@@ -298,7 +298,7 @@
 #'   n_cores = 4)
 #' }
 #'
-#' @inheritSection check_mtc Multiple testing correction
+#' @template mtc-section
 #'
 #' @author Serena Defina, 2026.
 #'

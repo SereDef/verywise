@@ -49,9 +49,9 @@
 ---
 
     Code
-      check_data_frame(d, "folder_id", iq ~ vw_thickness + age)
+      check_pheno_data(d, "folder_id", iq ~ vw_thickness + age)
     Condition
-      Error in `check_data_frame()`:
+      Error in `check_pheno_data()`:
       ! Variable "iq" is specified in the formula but not present in the data.
 
 # check_hemi errors on nonexistent files
@@ -170,7 +170,7 @@
     Code
       check_data_list(bad_data_list, "folder_id", good_formula)
     Condition
-      Error in `check_data_frame()`:
+      Error in `check_pheno_data()`:
       ! Folder ID "folder_id" not found in data.
 
 ---
@@ -178,7 +178,7 @@
     Code
       check_data_list(bad_data_list, "folder_id", good_formula)
     Condition
-      Error in `check_data_frame()`:
+      Error in `check_pheno_data()`:
       ! Folder ID "folder_id" contains missing values. This is not allowed, please remove any NAs.
 
 ---
@@ -186,7 +186,7 @@
     Code
       check_data_list(bad_data_list, "folder_id", good_formula)
     Condition
-      Error in `check_data_frame()`:
+      Error in `check_pheno_data()`:
       ! Folder IDs must be unique. "folder_id" contains duplicates.
 
 ---
@@ -194,7 +194,7 @@
     Code
       check_data_list(bad_data_list, "folder_id", good_formula)
     Condition
-      Error in `check_data_frame()`:
+      Error in `check_pheno_data()`:
       ! Variable "sex" is specified in the formula but not present in the data.
 
 # check_weights validates weight input correctly

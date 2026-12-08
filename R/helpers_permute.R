@@ -29,7 +29,7 @@
 #'
 #' @description
 #' Draws `nperm` independent permutations of `n_obs` observations, and their
-#' inverses (which is what [compute_perm_tmaps()] actually indexes with).
+#' inverses (which is what `compute_perm_tmaps()` actually indexes with).
 #'
 #' @param n_obs Number of observations.
 #' @param nperm Number of permutations.
@@ -43,8 +43,8 @@
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 make_perm_matrix <- function(n_obs, nperm) {
   perm <- matrix(NA_integer_, nrow = nperm, ncol = n_obs)
 
@@ -106,7 +106,7 @@ make_perm_matrix <- function(n_obs, nperm) {
 #'
 #' @details
 #' Groups are addressed by the contiguous integer index that
-#' [precompile_fastlmm()] builds, never by label or by position in a
+#' `precompile_fastlmm()` builds, never by label or by position in a
 #' `table()`. That matters: identifiers in this package are arbitrary strings
 #' (`folder_id`, participant IDs), and indexing by table position silently
 #' mismatches groups unless the labels happen to be `1:K` in order.
@@ -125,8 +125,8 @@ make_perm_matrix <- function(n_obs, nperm) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 make_perm_blocks <- function(
   group,
   nperm,
@@ -204,12 +204,12 @@ make_perm_blocks <- function(
 #' Returns a closure `function(Y, chunk)` giving the t-statistic of the tested
 #' term under every permutation, for one chunk of vertices. This is the only
 #' part of the TFCE machinery that depends on the model, so
-#' [correct_tfce()] takes it as an argument rather than branching on the
-#' model type itself (the same pattern as `fit_fun` in [fit_chunk_lmer()]).
+#' `correct_tfce()` takes it as an argument rather than branching on the
+#' model type itself (the same pattern as `fit_fun` in `fit_chunk_lmer()`).
 #'
 #' @param template A `vw_lm_template` or `vw_fastlmm_template`.
 #' @param k Integer index of the design-matrix column being tested.
-#' @param perm The output of [make_perm_matrix()] or [make_perm_blocks()].
+#' @param perm The output of `make_perm_matrix()` or `make_perm_blocks()`.
 #' @param mfit The model fit statistics container, used by the mixed model to
 #'   read the unpermuted variance ratio of each vertex.
 #' @param ... Passed to the methods.
@@ -219,8 +219,8 @@ make_perm_blocks <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 make_perm_fun <- function(template, k, perm, mfit = NULL, ...) {
   UseMethod("make_perm_fun")
 }
@@ -367,15 +367,15 @@ make_perm_fun.vw_fastlmm_template <- function(
 #'
 #' @description
 #' Prepares the reduced ("nuisance only") model for testing one term, plus the
-#' permutation-indexed design vectors that [compute_perm_tmaps()] multiplies the
+#' permutation-indexed design vectors that `compute_perm_tmaps()` multiplies the
 #' brain data by.
 #'
 #' Nothing here depends on the brain data, so this is computed once per tested
 #' term rather than once per chunk of vertices.
 #'
-#' @param template A `vw_lm_outcome` template, see [precompile_lm()].
+#' @param template A `vw_lm_outcome` template, see `precompile_lm()`.
 #' @param k Integer index of the design-matrix **column** being tested.
-#' @param perm_inv The `inv` matrix from [make_perm_matrix()].
+#' @param perm_inv The `inv` matrix from `make_perm_matrix()`.
 #'
 #' @details
 #' The tested term is identified by its column in the design matrix, not by a
@@ -397,12 +397,12 @@ make_perm_fun.vw_fastlmm_template <- function(
 #'   weight-scaled orthonormal basis `Qsw`, and the scalars needed to turn those
 #'   into a t-statistic.
 #'
-#' @seealso [compute_perm_tmaps()], [precompile_lm()].
+#' @seealso `compute_perm_tmaps()`, `precompile_lm()`.
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 fit_reduced_lm <- function(template, k, perm_inv) {
   p <- template$n_terms
 
@@ -463,7 +463,7 @@ fit_reduced_lm <- function(template, k, perm_inv) {
 #'
 #' @param Y Numeric matrix of brain data: one **row per observation** (already
 #'   restricted and ordered to `template$keep`) and one **column per vertex**.
-#' @param prep The output of [fit_reduced_lm()].
+#' @param prep The output of `fit_reduced_lm()`.
 #' @param m Number of (imputed) datasets.
 #' @param perm_block Number of permutations handled per matrix product. Trades
 #'   memory for speed, see Details. Default: 250.
@@ -492,12 +492,12 @@ fit_reduced_lm <- function(template, k, perm_inv) {
 #' keeping the products big enough for BLAS to be worth it.
 #'
 #' Results are pooled across imputed datasets with Rubin's rules, exactly as the
-#' unpermuted fit is (see [pool_chunk()]).
+#' unpermuted fit is (see `pool_chunk()`).
 #'
 #' @returns A numeric matrix of t-statistics with one row per permutation and
 #'   one column per vertex in the chunk.
 #'
-#' @seealso [fit_reduced_lm()], [correct_tfce()].
+#' @seealso `fit_reduced_lm()`, `correct_tfce()`.
 #'
 #' @references
 #' Freedman, D. and Lane, D. (1983). A nonstochastic interpretation of reported
@@ -509,8 +509,8 @@ fit_reduced_lm <- function(template, k, perm_inv) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
   nperm <- nrow(prep[[1]]$G)
   n_vert <- ncol(Y)
@@ -589,7 +589,6 @@ compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
 #' @returns A `list` with, per imputed dataset, the reduced design `X`, its
 #'   group sums `G` and cross-product `XtX`.
 #'
-#' @keywords internal
 #' @noRd
 drop_fastlmm_column <- function(template, k) {
   lapply(template$fits, function(fit) {
@@ -637,7 +636,6 @@ drop_fastlmm_column <- function(template, k) {
 #'
 #' @returns An `nperm` x `ncol(Y)` matrix of t-statistics.
 #'
-#' @keywords internal
 #' @noRd
 compute_perm_tmaps_fastlmm <- function(
   Y,

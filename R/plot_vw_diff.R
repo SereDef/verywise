@@ -165,7 +165,6 @@ vw_diff <- function(
 #'
 #' Internal helper to subtract map `b` from `a` with sanity and length checks.
 #'
-#' @keywords internal
 #' @noRd
 compute_hemi_diff <- function(a, b, hemi) {
   if (is.null(a) && is.null(b)) {
@@ -196,7 +195,6 @@ compute_hemi_diff <- function(a, b, hemi) {
 #' Internal helper to load an MGH file if a character path is provided,
 #' or return the object directly if it's already a numeric vector.
 #'
-#' @keywords internal
 #' @noRd
 resolve_map <- function(x) {
   if (is.character(x)) {
@@ -212,7 +210,7 @@ resolve_map <- function(x) {
 
 
 #' @title Print difference map summary statistics
-#' @keywords internal
+#' @noRd
 print_diff_stats <- function(all_diff, label_a, label_b, digits = 3, pad = 8) {
   qs <- stats::quantile(
     all_diff,
@@ -277,7 +275,7 @@ print_diff_stats <- function(all_diff, label_a, label_b, digits = 3, pad = 8) {
 
 
 #' @title Print one cutoff line (or pair of lines) for a difference map
-#' @keywords internal
+#' @noRd
 print_diff_cutoff <- function(all_diff, cutoff, label_a, label_b, n_finite) {
   if (cutoff == 0) {
     n_neg <- sum(all_diff < 0, na.rm = TRUE)

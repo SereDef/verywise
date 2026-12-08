@@ -74,7 +74,7 @@
 #' *group sufficient statistics* of the design and the brain data, so a chunk of
 #' vertices is solved with a handful of matrix products. Only the single
 #' variance ratio \eqn{\lambda} has to be searched for, which is done on a grid
-#' and then refined by bracket narrowing (see [fit_chunk_fastlmm()]).
+#' and then refined by bracket narrowing (see [lambda_search_control()]).
 #'
 #' This is the same algebra that powers the federated pipeline
 #' ([run_vw_fed_aggr()]), generalized from study sites to arbitrary grouping
@@ -118,7 +118,7 @@
 #'   \eqn{\tau^2} and AIC) and `resid`, plus one container per requested
 #'   correction. Results are also written to disk in `.mgh` format.
 #'
-#' @inheritSection check_mtc Multiple testing correction
+#' @template mtc-section
 #'
 #' @seealso [run_vw_lmm()] for the general (`lme4`) mixed model,
 #'   [run_vw_lm()] for single-level models, and

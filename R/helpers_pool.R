@@ -32,7 +32,7 @@
 #' The residuals of the model are currently simply averaged across imputed
 #' datasets, for lack of a better idea of how to combine them.
 #'
-#' @param out_stats Output of \code{\link{fit_lmm}}, i.e.: a list containing:
+#' @param out_stats Output of \code{fit_lmm}, i.e.: a list containing:
 #'  \itemize{
 #'    \item \code{"stats"}: a dataframe with estimates and SEs for each fixed
 #'                          effect term)
@@ -192,7 +192,7 @@ pool_vertex <- function(
 #'
 #' @description
 #' Applies Rubin's rules to estimates and standard errors for many outcomes
-#' (i.e. vertices) at once. This is the matrix equivalent of [pool_vertex()], which
+#' (i.e. vertices) at once. This is the matrix equivalent of `pool_vertex()`, which
 #' operates one vertex at a time.
 #'
 #' @param qhat A `list` of `m` matrices of point estimates
@@ -202,8 +202,8 @@ pool_vertex <- function(
 #' @param m Integer, the number of (imputed) datasets.
 #' @param df_com Residual degrees of freedom of the complete-data model. Used
 #'   for the Barnard-Rubin degrees of freedom adjustment (see
-#'   [compute_barnard_rubin_df()]). Default: `Inf`.
-#' @param pvalue_method Either `"t"` (default) or `"t-as-z"`, see [fit_chunk_lm()].
+#'   `compute_barnard_rubin_df()`). Default: `Inf`.
+#' @param pvalue_method Either `"t"` (default) or `"t-as-z"`, see `fit_chunk_lm()`.
 #' @param min_pvalue Numeric lower bound for p-values. Default: `2^-149`.
 #'
 #' @returns A `list` with the pooled `coef`, `se`, `t` and `p` matrices (and the
@@ -277,7 +277,6 @@ pool_chunk <- function(
 #'
 #' @returns A 1 x `n_vertices` matrix.
 #'
-#' @keywords internal
 #' @noRd
 pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
   if (m == 1) {
@@ -303,7 +302,7 @@ pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
 #' @description
 #' Edited from `mice::compute_barnard_rubin_df`. This function computes the residual
 #' degrees of freedom for hypothesis testing, as proposed by Barnard & Rubin (1999).
-#' It is used by [pool_chunk()] (and through it by [pool_vertex()]).
+#' It is used by `pool_chunk()` (and through it by `pool_vertex()`).
 #'
 #' @param lambda : Proportion of total variance due to missingness
 #' @param m : Number of imputed datasets
@@ -315,6 +314,7 @@ pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
 #' Barnard, J. and Rubin, D.B. (1999). Small sample degrees of
 #' freedom with multiple imputation. \emph{Biometrika}, 86, 948-955.
 #'
+#' @noRd
 compute_barnard_rubin_df <- function(lambda, m, dfcom = Inf) {
   lambda[lambda < 1e-04] <- 1e-04
   dfold <- (m - 1) / lambda^2

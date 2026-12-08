@@ -37,8 +37,10 @@ Default: 0.05.}
 
 \item{perm_type}{Permutation scheme, used only by the mixed-model pipeline
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}}, where observations are not freely exchangeable. One of
-\code{"within_between"} (default), \code{"within"}, \code{"between"} or \code{"free"}, see
-\code{\link[=make_perm_blocks]{make_perm_blocks()}}. Ignored by \code{\link[=run_vw_lm]{run_vw_lm()}}, which permutes freely because
+\code{"within_between"} (default: shuffle observations within each group,
+then swap whole groups of equal size), \code{"within"} (only within groups),
+\code{"between"} (only whole groups of equal size) or \code{"free"} (unrestricted,
+for comparison only). Ignored by \code{\link[=run_vw_lm]{run_vw_lm()}}, which permutes freely because
 it has no grouping factor.}
 }
 \value{

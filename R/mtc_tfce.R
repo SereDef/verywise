@@ -51,8 +51,10 @@
 #'   Default: 0.05.
 #' @param perm_type Permutation scheme, used only by the mixed-model pipeline
 #'   [run_vw_fastlmm()], where observations are not freely exchangeable. One of
-#'   `"within_between"` (default), `"within"`, `"between"` or `"free"`, see
-#'   [make_perm_blocks()]. Ignored by [run_vw_lm()], which permutes freely because
+#'   `"within_between"` (default: shuffle observations within each group,
+#'   then swap whole groups of equal size), `"within"` (only within groups),
+#'   `"between"` (only whole groups of equal size) or `"free"` (unrestricted,
+#'   for comparison only). Ignored by [run_vw_lm()], which permutes freely because
 #'   it has no grouping factor.
 #'
 #' @returns An object of class `tfce_control`: a validated `list` with one
@@ -152,13 +154,13 @@ print.tfce_control <- function(x, ...) {
 #' builds a permutation null, enhances the observed statistic map, and writes
 #' family-wise error corrected p-value maps and a cluster map.
 #'
-#' @param out The named list of result containers, see [build_output_fbms()].
+#' @param out The named list of result containers, see `build_output_fbms()`.
 #' @param ss The super-subject [bigstatsr::FBM].
-#' @param model_template A `vw_lm_template`, see [precompile_lm()].
+#' @param model_template A `vw_lm_template`, see `precompile_lm()`.
 #' @param fixed_terms Character vector of design-matrix column names.
 #' @param control A `tfce_control` object, see [tfce_control()].
 #' @param good_verts Integer vector of the vertices that were analysed.
-#' @param chunk_seq List of vertex chunks, see [make_chunk_sequence()].
+#' @param chunk_seq List of vertex chunks, see `make_chunk_sequence()`.
 #' @param edges Mesh adjacency, see [get_mesh_edges()].
 #' @param result_path Base path of the output files.
 #' @param n_verts Number of vertices in the template.
@@ -169,14 +171,14 @@ print.tfce_control <- function(x, ...) {
 #' Per term, in order:
 #' \enumerate{
 #'   \item draw `nperm` permutations and pre-compute the Freedman-Lane reduced
-#'     model ([fit_reduced_lm()]);
+#'     model (`fit_reduced_lm()`);
 #'   \item sweep the super-subject matrix **once**, filling a transient
 #'     `nperm` x `n_verts` file-backed matrix of permuted t-maps
-#'     ([compute_perm_tmaps()]);
+#'     (`compute_perm_tmaps()`);
 #'   \item enhance each permuted map and keep only its maximum, giving the null
 #'     distributions of `max|TFCE|` and `max|t|`;
 #'   \item compare the observed maps against those nulls
-#'     ([compute_perm_pvalue()]).
+#'     (`compute_perm_pvalue()`).
 #' }
 #'
 #' The permuted t-maps are buffered on disk because TFCE needs a *whole* map
@@ -198,8 +200,8 @@ print.tfce_control <- function(x, ...) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 correct_tfce <- function(
   out,
   ss,
@@ -471,10 +473,10 @@ correct_tfce <- function(
 
 #' Apply TFCE when `mtc` asks for it
 #'
-#' The pipeline step around [correct_tfce()]: a no-op unless `"tfce"` is in
+#' The pipeline step around `correct_tfce()`: a no-op unless `"tfce"` is in
 #' `mtc`, otherwise it loads the mesh edges and runs the correction.
 #'
-#' @returns The `list` of [correct_tfce()]; without TFCE, `out` unchanged and
+#' @returns The `list` of `correct_tfce()`; without TFCE, `out` unchanged and
 #'   empty `info` and `results`.
 #'
 #' @noRd
@@ -683,8 +685,9 @@ compute_tfce_dh <- function(stat, n_steps = 100) {
 #' @param n_verts Total number of vertices. Defaults to `length(stat)`.
 #' @param E Cluster-extent exponent. Default: 1.
 #' @param H Height exponent. Default: 2.
-#' @param dh Integration step, see [compute_tfce_dh()]. Required: pass the *same*
-#'   value for the observed and all permuted maps.
+#' @param dh Integration step, e.g. `max(abs(stat)) / 100` of the *observed*
+#'   map. Required: pass the *same* value for the observed and all permuted
+#'   maps, otherwise the permutation maxima are not exchangeable.
 #' @param tail `2` for a two-sided statistic (default), `1` for positive only,
 #'   `-1` for negative only.
 #'
@@ -706,7 +709,7 @@ compute_tfce_dh <- function(stat, n_steps = 100) {
 #'
 #' @returns A numeric vector of length `n_verts`.
 #'
-#' @seealso [vw_clusters()], [correct_tfce()], [tfce_control()].
+#' @seealso [vw_clusters()], [tfce_control()], [vw_tfce_threshold()].
 #'
 #' @references
 #' Smith, S.M. and Nichols, T.E. (2009). Threshold-free cluster enhancement:
@@ -717,7 +720,7 @@ compute_tfce_dh <- function(stat, n_steps = 100) {
 #' edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
 #' set.seed(1)
 #' tmap <- rnorm(642)
-#' tfce <- vw_tfce(tmap, edges, dh = compute_tfce_dh(tmap))
+#' tfce <- vw_tfce(tmap, edges, dh = max(abs(tmap)) / 100)
 #' range(tfce)
 #'
 #' @author Serena Defina, 2026.
@@ -826,8 +829,8 @@ vw_tfce <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 compute_perm_pvalue <- function(observed, null_max) {
   nperm <- length(null_max)
 
@@ -857,7 +860,6 @@ compute_perm_pvalue <- function(observed, null_max) {
 #'   shaped like the `cluster_summary` that `compute_cluster_stats()` builds
 #'   from FreeSurfer's own output.
 #'
-#' @keywords internal
 #' @noRd
 report_perm_clusters <- function(
   label,
@@ -949,7 +951,7 @@ report_perm_clusters <- function(
 #' vw_tfce_threshold(res_dir = "path/to/results", hemi = "lh",
 #'                   measure = "thickness", term = "age", p = 0.01)
 #'
-#' @seealso [correct_tfce()], [tfce_control()].
+#' @seealso [tfce_control()], [vw_tfce()].
 #'
 #' @author Serena Defina, 2026.
 #'

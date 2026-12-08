@@ -34,6 +34,7 @@
 #'
 #' @author Serena Defina, 2026.
 #'
+#' @noRd
 compute_site_moments <- function(X, ss_chunk) {
   if (nrow(X) != nrow(ss_chunk)) {
     vw_error(
@@ -88,8 +89,8 @@ compute_site_moments <- function(X, ss_chunk) {
 #'   \item{\code{psumsY}}{List of \eqn{K} FBMs with row 1 = \eqn{\mathbf{1}^\top Y_k}, row 2 = \eqn{Y_k^\top Y_k} (\eqn{2 \times V}).}
 #' }
 #'
-#' @keywords internal
 #'
+#' @noRd
 decompress_site_payloads <- function(site_names, input_dir, hemi, measure) {
   # Ensure path is correctly expanded if necessary
   input_dir <- normalizePath(input_dir)

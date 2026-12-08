@@ -328,6 +328,7 @@ build_supersubject <- function(
 #'   tolerate_surf_not_found = 20,
 #'   new_supsubj_dir = "path/to/subsetted/ss/",
 #'   save_rds = TRUE
+#' )
 #' }
 #'
 #' @seealso \link{build_supersubject}
@@ -520,8 +521,8 @@ subset_supersubject <- function(
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 report_missing_inputs <- function(
   missing_items,
   log_file,

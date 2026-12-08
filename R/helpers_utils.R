@@ -9,7 +9,6 @@
 # what they do, and are shared.
 #
 # Internal:
-#   %||%()
 #   require_packages()
 #   with_seed()
 #   ensure_dir()
@@ -28,7 +27,8 @@
 #   write_model_summary()
 # =============================================================================
 
-`%||%` <- function(x, y) if (is.null(x)) y else x
+#' @importFrom rlang %||%
+NULL
 
 
 # ========================== Suggested packages ===============================
@@ -51,7 +51,7 @@
 #'   # ... rest of function
 #' }
 #'
-#' @keywords internal
+#' @noRd
 require_packages <- function(..., call_fn = 'verywise') {
   pkgs <- as.character(substitute(list(...))[-1L])
   missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1L), quietly = TRUE)]
@@ -133,8 +133,8 @@ ensure_dir <- function(dir_path, create_if_not = FALSE) {
 #' @title Delete files, ignoring the ones that are not there
 #'
 #' @description
-#' [file.remove()] warns for every path that does not exist. The clean-up lists
-#' built by [list_cluster_files_to_remove()] are *candidates*: which of them were
+#' `file.remove()` warns for every path that does not exist. The clean-up lists
+#' built by `list_cluster_files_to_remove()` are *candidates*: which of them were
 #' actually produced depends on the correction methods requested, so missing
 #' entries are expected rather than exceptional.
 #'
@@ -144,8 +144,8 @@ ensure_dir <- function(dir_path, create_if_not = FALSE) {
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
 #'
+#' @noRd
 remove_files <- function(paths) {
   paths <- paths[!is.na(paths)]
   existing <- paths[file.exists(paths)]
@@ -254,7 +254,7 @@ find_stack <- function(res_dir, term, call = rlang::caller_env()) {
 #'   otherwise the source of the weights, followed by their effective sum and
 #'   range when `w` is given.
 #'
-#' @keywords internal
+#' @noRd
 describe_weights <- function(weights, w = NULL) {
   if (is.null(weights)) {
     return("none")
@@ -483,7 +483,7 @@ run_chunks <- function(
 
 #' Write the statistics of some vertices into the output FBMs
 #'
-#' @param out The output FBMs, see [build_output_fbms()].
+#' @param out The output FBMs, see `build_output_fbms()`.
 #' @param cols Vertex (column) indices.
 #' @param stats A `list` of statistics with one column per vertex in `cols`,
 #'   named as the FBMs in `out`.

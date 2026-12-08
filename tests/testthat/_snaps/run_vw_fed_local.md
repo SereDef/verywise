@@ -64,7 +64,7 @@
       
       \ Load and transform phenotype
     Condition
-      Error in `check_data_frame()`:
+      Error in `check_pheno_data()`:
       ! Folder ID "folder_id" not found in data.
     Message
       x Load and transform phenotype [<time>]

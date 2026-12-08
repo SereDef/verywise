@@ -246,13 +246,13 @@ among:
 \strong{Statistical Approach:}
 Because the design matrix \eqn{X} is identical at every vertex, the
 (weighted) least squares solution is computed in closed form and the
-expensive parts are pre-computed \strong{once} by \code{\link[=precompile_lm]{precompile_lm()}}:
+expensive parts are pre-computed \strong{once}:
 
 \deqn{\hat{\beta} = (X'WX)^{-1}X'WY}
 
 Here \eqn{Y} holds a whole \emph{chunk} of vertices (one column per vertex), so
 thousands of models are fitted with a handful of matrix products instead of
-one \code{lm()} call per vertex (see \code{\link[=fit_chunk_lm]{fit_chunk_lm()}}). This is the same strategy used
+one \code{lm()} call per vertex. This is the same strategy used
 by \code{QDECR::qdecr_fastlm} and it makes this function roughly two orders of
 magnitude faster than \code{\link[=run_vw_lmm]{run_vw_lmm()}}.
 
@@ -271,7 +271,7 @@ linearly: transformations such as \code{log(vw_thickness)} or
 This is still solved in closed form. The covariates \eqn{Z} (all the terms
 that do not involve the brain) are the same at every vertex, so they are
 projected out \strong{once}; by the Frisch-Waugh-Lovell theorem each vertex then
-only needs the brain columns residualised on \eqn{Z} (see \code{\link[=fit_chunk_lm_predictor]{fit_chunk_lm_predictor()}}).
+only needs the brain columns residualised on \eqn{Z}.
 The results are identical to fitting \code{stats::lm()} at every vertex.
 Vertices where the brain measure is constant, or collinear with the
 covariates, cannot be estimated: they are skipped and logged to the
@@ -293,7 +293,7 @@ brain interactions.
 \strong{Multiple Imputation:}
 The function automatically detects and handles multiple imputed datasets
 (created with \code{mice} or similar packages), pooling results according
-to Rubin's rules (see \code{\link[=pool_chunk]{pool_chunk()}}).
+to Rubin's rules.
 
 \strong{Parallel processing:}
 Left and right cortical hemispheres are processed sequentially by default.
@@ -360,8 +360,7 @@ thousands of optimizer runs per permutation.
 
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
-and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
+and between the exchangeability blocks its grouping factor induces.
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
@@ -371,7 +370,7 @@ individual-level data, so it cannot \emph{estimate} a smoothness: no site fits a
 model locally, so the residuals \code{mris_fwhm} measures are never computed
 anywhere. It accepts one through its \code{fwhm} argument instead, and then
 corrects clusters normally. Nothing can be permuted there either way, which
-is why \code{"tfce"} stays out (see \code{MTC_TFCE_SUPPORT}).
+is why \code{"tfce"} stays out.
 
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a
@@ -399,7 +398,7 @@ results <- run_vw_lm(
 
 }
 \seealso{
-\code{\link[=precompile_lm]{precompile_lm()}} and \code{\link[=fit_chunk_lm]{fit_chunk_lm()}} for the computational core,
+\code{vignette("08-run-vw-lm", package = "verywise")},
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for (multi-level) linear mixed models.
 }
 \author{
