@@ -530,11 +530,16 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
     # ---- 1. Permutations and the reduced (nuisance only) model -------------
     # Single-level models permute freely; a mixed model has to respect the
     # exchangeability blocks its grouping factor induces
-    perm <- if (inherits(model_template, "vw_fastlmm_template")) {
-      vw_perm_blocks(model_template$group, control$nperm, type = control$perm_type)
-    } else {
-      vw_perm_matrix(model_template$n_obs, control$nperm)
-    }
+    # Drawn from a fixed, term-specific seed: otherwise they would depend on
+    # the state the RNG was left in by the earlier (parallel) steps, which
+    # differs with `n_cores`, and results would not be reproducible
+    perm <- with_seed(seed + k, {
+      if (inherits(model_template, "vw_fastlmm_template")) {
+        vw_perm_blocks(model_template$group, control$nperm, type = control$perm_type)
+      } else {
+        vw_perm_matrix(model_template$n_obs, control$nperm)
+      }
+    })
 
     # Only the per-permutation statistic depends on the model, so it is built
     # once here and called per chunk below

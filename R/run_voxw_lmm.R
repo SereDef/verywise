@@ -36,7 +36,9 @@
 #'   current working directory (not recommended).
 #' @param brain_template Character string specifying the brain template for
 #'   voxel registration. TMP: number of voxels. Options: --TODO--
-#' @param apply_mask Logical vector for ROI masking --TODO--
+#' @param apply_mask Optional logical vector with one element per voxel
+#'   (i.e. of length `brain_template`): only voxels marked `TRUE` are analysed.
+#'   Default: `NULL` (analyse all voxels).
 #' @param weights Optional string or numeric vector of weights for the linear mixed model.
 #'   You can use this argument to specify inverse-probability weights. If this
 #'   is a string, the function look for a column with that name in the phenotype
@@ -59,8 +61,8 @@
 #'   chunk in parallel operations. Larger values use more memory but may be
 #'   faster.
 #'   Default: 1000.
-#' @param save_residuals Logical indicating whether to save the residuals.csv
-#'   file. Default: \code{FALSE}.
+#' @param save_residuals Logical indicating whether to keep the residual matrix
+#'   (as a [bigstatsr::FBM] backing file in `outp_dir`). Default: \code{FALSE}.
 #' @param verbose Logical indicating whether to display progress messages.
 #'   Default: \code{TRUE}.
 #'
@@ -205,13 +207,22 @@ run_voxw_lmm <- function(
   ss <- bigstatsr::big_read(ss_file, type = 'float', select = 1:brain_template,
                             backingfile = file.path(outp_dir, "ss"))
   
-  on.exit(unlink(file.path(outp_dir, "ss.bk")))
+  on.exit(unlink(file.path(outp_dir, "ss.bk")), add = TRUE)
 
   if (verbose) cli::cli_progress_step('Clean and chunk super-subject matrix', spinner=TRUE)
 
-  vw_message(c("!" = "Note that the brain data values are checked in this pipeline."),
+  vw_message(c("!" = "Note that the brain data values are not checked in this pipeline."),
              verbose = verbose)
-  good_voxels <- 1:brain_template # TMP
+  good_voxels <- seq_len(brain_template)
+  if (!is.null(apply_mask)) {
+    if (!is.logical(apply_mask) || length(apply_mask) != brain_template) {
+      vw_error(c("{.arg apply_mask} must be a logical vector of length
+                  {.val {brain_template}} (one element per voxel).",
+                 "x" = "You supplied a {.cls {class(apply_mask)}} of length
+                        {.val {length(apply_mask)}}."))
+    }
+    good_voxels <- which(apply_mask & !is.na(apply_mask))
+  }
 
   # Ensure phenotype and ss row order matches ==================================
   vw_message(c("!" = "Note that the match between rows in the phenotype vs. brain data is not checked in this pipeline."),
@@ -222,8 +233,8 @@ run_voxw_lmm <- function(
   # Prepare chunk sequence =====================================================
   chunk_seq <- make_chunk_sequence(good_voxels, chunk_size = chunk_size)
 
-  # Number of vertices
-  vw_n <- length(good_voxels)
+  # Number of voxels (output maps cover all of them, masked ones stay NA)
+  vw_n <- brain_template
   # Number of terms (excluding random terms)
   fe_n <- length(fixed_terms)
   # Number of participants*timepoint (long format)
@@ -311,17 +322,27 @@ run_voxw_lmm <- function(
   vw_message("Post-processing", type='step', verbose = verbose)
 
   # Save model statistics into separate .mgh files
-  convert_to_mgh(out, result_path,
+  result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = fixed_terms,
                  random_terms = names(n_random_groups),
                  stat_names = c('coef','se','p','fdr','mfit'),
                  verbose = verbose)
+  on.exit(vw_remove_files(result_bk), add = TRUE)
 
   # TODO: other multiple testing correction? =======================================
   model_fit_summary <- vw_summarize_model_fit(fitstats = out$mfit, 
     random_terms = names(n_random_groups), verbose = verbose)
   
   model_res_summary <- vw_summarize_model_est(coef = out$coef, term_names = fixed_terms, verbose = verbose)
+
+  if (save_residuals) {
+    result_bk <- setdiff(result_bk, out$resid$backingfile)
+    out$resid$save()
+    vw_message("Residual matrix saved to {.file {out$resid$rds}}",
+               verbose = verbose, type = 'note')
+  } else {
+    on.exit(vw_remove_files(out$resid$backingfile), add = TRUE)
+  }
 
   end.time <- Sys.time()
 

@@ -21,9 +21,6 @@ make_chunk_sequence <- function(iv, chunk_size = 1000) {
   chunk_seq <- split(iv, ceiling(seq_along(iv) / chunk_size))
 
   # Add chunk index as attribute (so it can be accessed for progress updates)
-  # chunk_seq <- Map(function(chunk, i) {
-  #   attr(chunk, "chunk_idx") <- i; chunk
-  #   }, chunk_seq, seq_along(chunk_seq))
   progress_marks <- ceiling(chunk_size * c(0.25, 0.50, 0.75))
 
   for (i in seq_along(chunk_seq)) {
@@ -84,9 +81,6 @@ with_parallel <- function(n_cores,
   caller_env <- parent.frame()
 
   # save old backend info
-  # was_registered <- foreach::getDoParRegistered()
-  # old_name <- foreach::getDoParName()
-  # old_workers <- foreach::getDoParWorkers()
 
   if (n_cores > 1) {
 
@@ -149,7 +143,6 @@ with_parallel <- function(n_cores,
     }
 
   } else {
-    # vw_message(" * note: sequential processing...", verbose = verbose)
     # force sequential foreach
     foreach::registerDoSEQ()
   }
@@ -200,18 +193,20 @@ init_progress_tracker <- function(chunk, chunk_seq,
 
     chunk_idx_str <- sprintf("%d/%d", chunk_idx, length(chunk_seq))
 
-    # vw_message(...)
     cat(sprintf("- Processing chunk %s (worker: %s)\n", chunk_idx_str, worker_id), 
         file = progress_file, append = TRUE)
     # utils::flush.console()
   
     update_freqs <- c("25%", "50%", "75%")
 
-    milestone_markers <- sapply(update_freqs,
-      function(f) as.integer(attr(chunk, paste0("chunk_", f))),
-      simplify = FALSE, USE.NAMES = TRUE)
-    
-    return(list(chunk_idx_str, milestone_markers))
+    milestone_markers <- vapply(
+      update_freqs,
+      \(f) as.integer(attr(chunk, paste0("chunk_", f)))[1],
+      integer(1)
+    )
+
+    return(list(chunk_idx_str = chunk_idx_str,
+                milestone_markers = milestone_markers))
   }
   
   invisible(NULL)
@@ -246,35 +241,9 @@ update_progress_tracker <- function(v, progress_tracker,
     if (length(milestone) == 1) {
       cat(sprintf("--- chunk %s is %s done.\n", progress_tracker$chunk_idx_str, milestone), 
           file = progress_file, append = TRUE)
-      # vw_message(sprintf("--- chunk %s is %s done.", progress_tracker$chunk_idx_str, milestone))
       # utils::flush.console()
     }
   }
   
   invisible(NULL)
-}
-
-
-# ========================== External environment ==============================
-# Temporarily disable parallel BLAS (and other) to prevent accidental implicit
-# parallelism
-# NOTE, not used. Leave that to the user insted 
-with_tmp_sysenv <- function(tmp_sysenv = c(OMP_NUM_THREADS = 1,
-                                           MKL_NUM_THREADS = 1,
-                                           OPENBLAS_NUM_THREADS = 1,
-                                           VECLIB_MAXIMUM_THREADS = 1,
-                                           NUMEXPR_NUM_THREADS = 1),
-                            code) {
-  sysenv <- Sys.getenv(names(tmp_sysenv), unset = NA, names = TRUE)
-
-  for (nm in names(tmp_sysenv)) Sys.setenv(nm = tmp_sysenv[[nm]])
-
-  on.exit({
-    for (nm in names(sysenv)) {
-      if (is.na(sysenv[[nm]])) Sys.unsetenv(nm)
-      else Sys.setenv(nm = sysenv[[nm]])
-    }
-  }, add = TRUE)
-
-  force(code)
 }

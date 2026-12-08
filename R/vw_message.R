@@ -176,6 +176,7 @@ cli_round <- function(x, digits) {
 }
 
 # S3 method dispatched automatically by {.val {...}} via cli_format()
+#' @exportS3Method cli::cli_format
 cli_format.cli_round <- function(x, style = NULL, ...) {
   formatC(unclass(x), digits = attr(x, "n_digits"), format = "f")
 }

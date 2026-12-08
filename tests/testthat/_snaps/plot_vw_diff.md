@@ -33,7 +33,7 @@
     Message
       i Difference map: Condition A - Condition B (20484 vertices)
              Min      Q1  Median    Mean      Q3     Max
-             0.5     0.5    0.75    0.75       1       1
+           0.500   0.500   0.750   0.750   1.000   1.000
       * Condition A < Condition B in 0 vertices (0%)
       * Condition A > Condition B in 20484 vertices (100%)
       i Using local FreeSurfer mesh from /Applications/freesurfer/7.4.1

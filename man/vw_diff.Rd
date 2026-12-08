@@ -14,17 +14,6 @@ vw_diff(
   cutoffs = 0,
   digits = 3
 )
-
-vw_diff(
-  lh_a = NULL,
-  lh_b = NULL,
-  rh_a = NULL,
-  rh_b = NULL,
-  label_a = "a",
-  label_b = "b",
-  cutoffs = 0,
-  digits = 3
-)
 }
 \arguments{
 \item{lh_a, lh_b}{Left hemisphere data maps (numeric vectors or file paths) to contrast.}

@@ -328,6 +328,19 @@ See \code{vignette("09-multiple-testing-correction")} for how to choose between
 them.
 }
 
+\examples{
+\dontrun{
+# Basic cortical thickness analysis
+results <- run_vw_lmm(
+  formula = vw_thickness ~ age + sex + site + (1|participant_id),
+  pheno = "path/to/phentype/data", # or data.frame object
+  subj_dir = "/path/to/freesurfer/subjects",
+  outp_dir = "/path/to/output",
+  hemi = "lh",
+  n_cores = 4)
+}
+
+}
 \seealso{
 \code{\link[=single_lmm]{single_lmm()}} for single-vertex modeling,
 \code{vignette("03-run-vw-lmm", package = "verywise")} for detailed

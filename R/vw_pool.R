@@ -9,9 +9,6 @@
 #' complete data model, and computes relevant statistics, following Rubin's
 #' rules (Rubin, 1987, p. 76).
 #'
-# #' The degrees of freedom calculation for the pooled estimates uses the
-# #' Barnard-Rubin adjustment for "small" samples (<= 100.000), see
-# #' \code{\link{barnard.rubin}} helper.
 #' \strong{P-values estimation}
 #' Default:
 #' P-values are estimated using the *t-as-z* approach. This is known
@@ -159,7 +156,7 @@ vw_pool <- function(out_stats, m, n_terms,
 #' @description
 #' Edited from `mice::barnard.rubin`. This function computes the residual
 #' degrees of freedom for hypothesis testing, as proposed by Barnard & Rubin (1999).
-#' It is used by the [vw_pool()] function.
+#' It is used by [vw_pool_fast()] (and through it by [vw_pool()]).
 #'
 #' @param lambda : Proportion of total variance due to missingness
 #' @param m : Number of imputed datasets

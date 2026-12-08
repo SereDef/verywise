@@ -46,24 +46,3 @@ load_pheno_file <- function(pheno_str, verbose=TRUE) {
   # Return the loaded data
   return(data)
 }
-
-#' @title
-#' Check that object exists in the global environment
-#'
-#' @details This function checks if the specified object exists in the global environment.
-#' It returns the object if found, otherwise raises an error with a message.
-#'
-#' @param obj_name A character string specifying the name of the object
-#'
-#' @return The object from the global environment (if it exists).
-#'
-check_pheno_obj <- function(obj_name) {
-
-  # Check if the object exists in the global environment
-  if (!exists(obj_name, envir = .GlobalEnv)) {
-    stop(paste0("`", obj_name, "` not found in the global environment."))
-  }
-
-  # Return the object if it exists
-  return(get(obj_name, envir = .GlobalEnv))
-}

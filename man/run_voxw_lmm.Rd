@@ -46,7 +46,9 @@ current working directory (not recommended).}
 \item{brain_template}{Character string specifying the brain template for
 voxel registration. TMP: number of voxels. Options: --TODO--}
 
-\item{apply_mask}{Logical vector for ROI masking --TODO--}
+\item{apply_mask}{Optional logical vector with one element per voxel
+(i.e. of length \code{brain_template}): only voxels marked \code{TRUE} are analysed.
+Default: \code{NULL} (analyse all voxels).}
 
 \item{weights}{Optional string or numeric vector of weights for the linear mixed model.
 You can use this argument to specify inverse-probability weights. If this
@@ -76,8 +78,8 @@ chunk in parallel operations. Larger values use more memory but may be
 faster.
 Default: 1000.}
 
-\item{save_residuals}{Logical indicating whether to save the residuals.csv
-file. Default: \code{FALSE}.}
+\item{save_residuals}{Logical indicating whether to keep the residual matrix
+(as a \link[bigstatsr:FBM-class]{bigstatsr::FBM} backing file in \code{outp_dir}). Default: \code{FALSE}.}
 
 \item{verbose}{Logical indicating whether to display progress messages.
 Default: \code{TRUE}.

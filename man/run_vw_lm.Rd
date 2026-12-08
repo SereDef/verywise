@@ -385,6 +385,19 @@ See \code{vignette("09-multiple-testing-correction")} for how to choose between
 them.
 }
 
+\examples{
+\dontrun{
+# Basic cortical thickness analysis
+results <- run_vw_lm(
+  formula = vw_thickness ~ age + sex + site,
+  pheno = "path/to/phentype/data", # or data.frame object
+  subj_dir = "/path/to/freesurfer/subjects",
+  outp_dir = "/path/to/output",
+  hemi = "lh",
+  n_cores = 4)
+}
+
+}
 \seealso{
 \code{\link[=precompile_lm]{precompile_lm()}} and \code{\link[=chunk_lm]{chunk_lm()}} for the computational core,
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for (multi-level) linear mixed models.

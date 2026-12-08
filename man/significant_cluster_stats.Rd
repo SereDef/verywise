@@ -4,7 +4,16 @@
 \alias{significant_cluster_stats}
 \title{Calculate Significant Cluster Statistics}
 \usage{
-significant_cluster_stats(stat, ss_dir, res_dir, term, measure, hemi)
+significant_cluster_stats(
+  stat,
+  ss_dir,
+  res_dir,
+  term,
+  measure,
+  hemi,
+  mtc = c("mcz", "rft", "tfce"),
+  mcz_thr = 30
+)
 }
 \arguments{
 \item{stat}{A character string specifying the statistic to compute. Either "mean" or "median".}
@@ -20,6 +29,13 @@ including the stack information and the significant clusters.}
 
 \item{hemi}{A character string indicating the hemisphere. One of "lh" for left hemisphere
 or "rh" for right hemisphere.}
+
+\item{mtc}{Which multiple testing correction produced the clusters: \code{"mcz"}
+(Monte Carlo simulation, default), \code{"rft"} (random field theory) or
+\code{"tfce"}.}
+
+\item{mcz_thr}{The cluster-forming threshold used in the analysis (ignored
+for \code{"tfce"}). Default: \code{30}.}
 }
 \value{
 A data frame with the computed statistics for each cluster and subject. The data frame

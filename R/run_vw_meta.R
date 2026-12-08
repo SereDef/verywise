@@ -218,7 +218,6 @@ run_vw_meta <- function(term,
   # Cortical mask
   is_cortex <- mask_cortex(hemi = hemi, fs_template = fs_template)
 
-  # n_verts <- count_vertices(fs_template)
   n_verts <- length(is_cortex)
 
   if (verbose) cli::cli_progress_done()
@@ -268,7 +267,7 @@ run_vw_meta <- function(term,
 
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
-  progress_file <- paste0(outp_dir, ".progress.log")
+  progress_file <- paste0(result_path, ".progress.log")
   on.exit(if (file.exists(progress_file)) file.remove(progress_file), add = TRUE)
 
   if (verbose) {
@@ -282,7 +281,7 @@ run_vw_meta <- function(term,
     expr = {
       foreach::foreach(chunk = chunk_seq, 
         .packages = c("bigstatsr", "metafor"), 
-        .export = c("init_progress_tracker")
+        .export = c("init_progress_tracker", "update_progress_tracker")
     ) %dopar% { # Only parallel if n_cores > 1
 
       # Progress updates
@@ -290,6 +289,9 @@ run_vw_meta <- function(term,
         progress_file = progress_file, verbose = verbose)
 
       for (v in chunk) {
+
+        update_progress_tracker(v, progress_tracker,
+          progress_file = progress_file, verbose = verbose)
 
         rma_args <- list(
           yi = ef_vw[, v], 
@@ -333,11 +335,12 @@ run_vw_meta <- function(term,
   # are written as `lh.area.age.coef.mgh` without a redundant `.stack1` infix.
   # The cluster-wise correction below reads `<result_path>.-log10p.mgh`, so the
   # two have to agree.
-  convert_to_mgh(out, result_path,
+  result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = NULL,
                  random_terms = NULL,
                  stat_names = c("coef", "se", "p", pval_trans),
                  verbose = verbose)
+  on.exit(vw_remove_files(result_bk), add = TRUE)
 
   # Cluster-wise correction (using FreeSurfer) =================================
   # `mtc` may request several methods; each gets its own cluster container.

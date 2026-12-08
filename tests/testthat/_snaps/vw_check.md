@@ -46,3 +46,27 @@
       Error in `check_numeric_param()`:
       ! x must be one of: 2, 3, or 4.
 
+# check_freesurfer_setup() errors clearly without FREESURFER_HOME
+
+    Code
+      check_freesurfer_setup(NULL, verbose = FALSE)
+    Condition
+      Error in `check_freesurfer_setup()`:
+      ! FREESURFER_HOME needs to be specified or set up.
+
+---
+
+    Code
+      check_freesurfer_setup("", verbose = FALSE)
+    Condition
+      Error in `check_freesurfer_setup()`:
+      ! FREESURFER_HOME needs to be specified or set up.
+
+# check_freesurfer_setup() rejects a directory that is not FreeSurfer
+
+    Code
+      check_freesurfer_setup(not_fs, verbose = FALSE)
+    Condition
+      Error in `check_freesurfer_setup()`:
+      ! '<dir>' is not a FREESURFER_HOME directory.
+

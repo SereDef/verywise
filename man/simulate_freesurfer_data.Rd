@@ -114,7 +114,7 @@ simulate_freesurfer_data(
   path = 'path/to/simulated_brains',
   pheno = pheno,
   roi_associations = list(temporalpole = c(age = 0.3)),
-  hemi = "both"
+  hemi = "lh"
 )
 \dontshow{\}) # examplesIf}
 }

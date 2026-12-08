@@ -156,19 +156,21 @@ check_data_list <- function(data_list, folder_id, formula) {
 
 check_data_frame <- function(data, folder_id, formula) {
 
-  stopifnot(inherits(data, "data.frame"))
+  if (!inherits(data, "data.frame")) {
+    vw_error("{.arg data} must be a data frame, not {.cls {class(data)}}.")
+  }
 
   if (!(folder_id %in% names(data))) {
-    stop(sprintf("Folder ID '%s' not found in data.", folder_id))
+    vw_error("Folder ID {.val {folder_id}} not found in data.")
   }
 
-  if (any(is.na(data[folder_id]))) {
-    stop(sprintf("Folder ID '%s' contains missing values. This is not allowed, please remove any NAs.",
-                 folder_id))
+  if (anyNA(data[[folder_id]])) {
+    vw_error("Folder ID {.val {folder_id}} contains missing values. This is not
+              allowed, please remove any NAs.")
   }
 
-  if (any(duplicated(data[folder_id]))) {
-    stop(sprintf("Folder IDs must be unique.'%s' contains duplicates.", folder_id))
+  if (anyDuplicated(data[[folder_id]])) {
+    vw_error("Folder IDs must be unique. {.val {folder_id}} contains duplicates.")
   }
 
   # Everything except the brain measure (outcome or exposure), which is not in
@@ -177,8 +179,8 @@ check_data_frame <- function(data, folder_id, formula) {
   missing_vars <- !(terms %in% names(data))
 
   if (any(missing_vars)) {
-    stop(sprintf("Variables: '%s' are specified in the formula but not present in the data.",
-                 terms[missing_vars]))
+    vw_error("Variable{?s} {.val {terms[missing_vars]}} {?is/are} specified in
+              the formula but not present in the data.")
   }
 
   invisible(NULL)
@@ -223,8 +225,8 @@ check_cov_spec <- function(save_cov, fixed_terms) {
   }
   missing_terms <- setdiff(save_cov, fixed_terms) 
   if (length(missing_terms) > 0) {
-    vw_error(c("Term?s {.val {missing_terms}} not present in the model.",
-               "i" = "Available terms: {.or fixed_terms}"))
+    vw_error(c("Term{?s} {.val {missing_terms}} not present in the model.",
+               "i" = "Available terms: {.or {.val {fixed_terms}}}"))
   }
   which(fixed_terms %in% save_cov)
 }
@@ -318,40 +320,44 @@ check_cores <- function(n_cores){
 check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
 
   # Set up the necessary FreeSurfer global variables
-  if (is.null(FS_HOME) | FS_HOME == "") {
+  # NOTE: `||` (not `|`) so that a NULL `FS_HOME` short-circuits instead of
+  # producing a zero-length condition
+  if (is.null(FS_HOME) || !nzchar(FS_HOME)) {
 
-    if (Sys.getenv("FREESURFER_HOME") == "") {
-      stop("FREESURFER_HOME needs to be specified or set up.")
+    if (!nzchar(Sys.getenv("FREESURFER_HOME"))) {
+      vw_error("FREESURFER_HOME needs to be specified or set up.")
     }
     # This is the default already but I recall that in case the user set this
     # after the package was compiled
     FS_HOME <- Sys.getenv("FREESURFER_HOME")
 
   } else {
-  
+
+    # `system()` runs through /bin/sh, which is dash (not bash) on Debian and
+    # Ubuntu: it has no `source` builtin, so use the portable `.` instead
     exit_code <- system(
-      paste("source", file.path(FS_HOME, "SetUpFreeSurfer.sh"), "2>/dev/null"),
+      paste(".", shQuote(file.path(FS_HOME, "SetUpFreeSurfer.sh")), "2>/dev/null"),
       ignore.stdout = TRUE)
-    
+
     if (exit_code != 0) { # --> sourcing failed
-      stop(FS_HOME, " is not a FREESURFER_HOME directory.")
+      vw_error("{.path {FS_HOME}} is not a FREESURFER_HOME directory.")
     }
 
     Sys.setenv(FREESURFER_HOME = FS_HOME)
 
   }
 
-  vw_message("Using FreeSurfer version {.val3 { basename(FS_HOME) }}", 
+  vw_message("Using FreeSurfer version {.val3 { basename(FS_HOME) }}",
              type = 'note', verbose = verbose)
 
-  if (Sys.getenv("SUBJECTS_DIR") == "") {
+  if (!nzchar(Sys.getenv("SUBJECTS_DIR"))) {
     Sys.setenv(SUBJECTS_DIR = file.path(FS_HOME, "subjects"))
   }
   # Add $FREESURFER_HOME/bin to $PATH (if not there already) so that FreeSurfer
   # commands can also be called from RStudio
-  if (!grepl(file.path(FS_HOME, "bin"), Sys.getenv("PATH"))) {
-    Sys.setenv(PATH = paste(Sys.getenv("PATH"),
-                            file.path(FS_HOME, "bin"), sep=":"))
+  fs_bin <- file.path(FS_HOME, "bin")
+  if (!fs_bin %in% strsplit(Sys.getenv("PATH"), ":", fixed = TRUE)[[1]]) {
+    Sys.setenv(PATH = paste(Sys.getenv("PATH"), fs_bin, sep = ":"))
   }
   return(invisible(NULL))
 }
@@ -579,8 +585,8 @@ check_numeric_param <- function(param, lower = -Inf, upper = Inf,
 
 check_row_match <- function(ss_file, pheno, folder_ids) {
 
-  rownames_file <- gsub('.fsaverage\\d*\\.supersubject.bk',
-                        '.ss.rownames.csv', ss_file)
+  rownames_file <- sub('\\.fsaverage\\d*\\.supersubject\\.bk$',
+                       '.ss.rownames.csv', ss_file)
 
   ss_rownames <- scan(file = rownames_file,
                       what = character(), sep = "\n", quiet = TRUE)
@@ -614,19 +620,6 @@ check_row_match <- function(ss_file, pheno, folder_ids) {
   return(pheno)
 }
 
-# validate_hemi_vw_lmm_inputs <- function(formula, data_list, subj_dir, outp_dir,
-#                                         folder_id, hemi, fwhm, mcz_thr, cwp_thr, seed, n_cores) {
-#   check_formula(formula)
-#   check_data_list(data_list, folder_id)
-#   check_directory(subj_dir, "subj_dir")
-#   if (!is.null(outp_dir)) check_directory(dirname(outp_dir), "outp_dir parent")
-#   check_hemi(hemi)
-#   check_numeric_param(fwhm, "fwhm", lower = 0)
-#   check_numeric_param(mcz_thr, "mcz_thr", lower = 0)
-#   check_numeric_param(cwp_thr, "cwp_thr", lower = 0, upper = 1)
-#   check_numeric_param(seed, "seed", integer = TRUE)
-#   check_numeric_param(n_cores, "n_cores", lower = 1, integer = TRUE)
-# }
 
 check_lambda_grid <- function(lambda_grid) {
 

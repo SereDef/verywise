@@ -202,6 +202,9 @@ run_vw_fed_aggr <- function(
   vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
+  outp_dir <- outp_dir %||% inpt_dir
+  check_path(outp_dir, create_if_not = TRUE)
+
   vw_message(' ', verbose = verbose)
   if (verbose) cli::cli_progress_step('Load site payloads', spinner=TRUE)
 
@@ -322,9 +325,11 @@ run_vw_fed_aggr <- function(
 
   fbm_precision <- "float" # single precision – 32 bits
 
-  c_vw <- bigstatsr::FBM(p, vw_n, init = 0, type = fbm_precision,
+  # Coefficients and SEs start missing (as in every other pipeline), so that
+  # vertices that were never fitted are distinguishable from a 0 estimate
+  c_vw <- bigstatsr::FBM(p, vw_n, init = NA_real_, type = fbm_precision,
                          backingfile = res_bk_paths["coef"])  # Coefficients
-  s_vw <- bigstatsr::FBM(p, vw_n, init = 0, type = fbm_precision,
+  s_vw <- bigstatsr::FBM(p, vw_n, init = NA_real_, type = fbm_precision,
                          backingfile = res_bk_paths["se"])    # Standard errors
   p_vw <- bigstatsr::FBM(p, vw_n, init = 1, type = fbm_precision,
                          backingfile = res_bk_paths["p"])     # P values
@@ -333,15 +338,12 @@ run_vw_fed_aggr <- function(
                          backingfile = res_bk_paths["mfit"]) # variance components
   
   
-  # log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
   # Parallel analyses ==========================================================
   if (verbose) {
     cli::cli_progress_step('Aggregate vertex-dependent site stats... this may take some time', 
     spinner=TRUE)
   }
-  # progress_file <- paste0(result_path, ".progress.log")
-  # on.exit(if (file.exists(progress_file)) file.remove(progress_file), add = TRUE)
 
   with_parallel(n_cores = n_cores, 
     seed = seed,
@@ -395,11 +397,12 @@ run_vw_fed_aggr <- function(
   out <- list(coef = c_vw, se = s_vw, p = p_vw, mfit = v_vw)
 
   # Save model statistics as .mgh, plus whatever extra map `mtc` asks for
-  convert_to_mgh(out, result_path,
+  result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = site_payloads$terms,
                  mfit_names = FASTLMM_FIT_STATS,
                  stat_names = c(names(out), vw_pval_transform(mtc)),
                  verbose = verbose)
+  on.exit(vw_remove_files(result_bk), add = TRUE)
 
   model_fit_summary <- vw_summarize_fastlmm_fit(fitstats = out$mfit,
                                                 verbose = verbose)

@@ -222,15 +222,17 @@
 #' `vignette("03-run-vw-lmm", package = "verywise")` for detailed
 #' usage examples.
 #'
-# #' @examplesIf file.exists("path/to/phentype/data")
-# #' # Basic cortical thickness analysis
-# #' results <- run_vw_lmm(
-# #'   formula = vw_thickness ~ age + sex + site + (1|participant_id),
-# #'   pheno = "path/to/phentype/data", # or data.frame object
-# #'   subj_dir = "/path/to/freesurfer/subjects",
-# #'   outp_dir = "/path/to/output",
-# #'   hemi = "lh",
-# #'   n_cores = 4)
+#' @examples
+#' \dontrun{
+#' # Basic cortical thickness analysis
+#' results <- run_vw_lmm(
+#'   formula = vw_thickness ~ age + sex + site + (1|participant_id),
+#'   pheno = "path/to/phentype/data", # or data.frame object
+#'   subj_dir = "/path/to/freesurfer/subjects",
+#'   outp_dir = "/path/to/output",
+#'   hemi = "lh",
+#'   n_cores = 4)
+#' }
 #'
 #' @inheritSection check_mtc Multiple testing correction
 #'
@@ -454,12 +456,13 @@ run_vw_lmm <- function(
   pval_trans <- vw_pval_transform(mtc)
 
   # Save model statistics into separate .mgh files
-  convert_to_mgh(out, result_path,
+  result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = fixed_terms,
                  random_terms = names(n_random_groups),
                  stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
                  save_resid = save_residuals,
                  verbose = verbose)
+  on.exit(vw_remove_files(result_bk), add = TRUE)
   
   # Print summary (before the, possibly slow, correction step)
   model_fit_summary <- vw_summarize_model_fit(fitstats = out$mfit,
@@ -487,7 +490,6 @@ run_vw_lmm <- function(
     verbose = verbose)
 
   out <- corrected$out
-  fwhm <- corrected$fwhm
 
   on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
 

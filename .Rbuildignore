@@ -16,3 +16,4 @@
 ^\.vscode$
 ^inst/python/\.venv$
 ^dev$
+^data-raw$

@@ -355,12 +355,13 @@ run_vw_fastlmm <- function(
 
   pval_trans <- vw_pval_transform(mtc)
 
-  convert_to_mgh(out, result_path,
+  result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = fixed_terms,
                  mfit_names = FASTLMM_FIT_STATS,
                  stat_names = c(names(out), pval_trans),
                  save_resid = save_residuals,
                  verbose = verbose)
+  on.exit(vw_remove_files(result_bk), add = TRUE)
 
   model_fit_summary <- vw_summarize_fastlmm_fit(fitstats = out$mfit,
                                                 verbose = verbose)
@@ -384,7 +385,6 @@ run_vw_fastlmm <- function(
     verbose = verbose)
 
   out <- corrected$out
-  fwhm <- corrected$fwhm
 
   on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
 

@@ -18,13 +18,10 @@
 #'   `...`.
 #' @param cutoffs Numeric vector or cutoffs for counting positive and negative differences.
 #'   Passed to [vw_diff()] for difference summary. Default = 0.
-#' @param ... Additional arguments forwarded to [plot_vw_surf()]
-#'   (e.g.`surface`,`views`,`cmap`,`vmin`,`vmax`,`threshold`,
-#'   `colorbar`,`colorbar_label`,`title`, `to_file`,`dpi`,`fs_home`,`fs_template`).
-#' 
 #' @param ... Additional arguments forwarded to [plot_vw_surf()],
-#'   e.g. `roi_outline`, `views`, `cmap`, `vmin`, `vmax`, `colorbar`, `colorbar_label`, `title`, `to_file`,
-#'   `dpi`, `fs_home`, `fs_template.`
+#'   e.g. `surface`, `roi_outline`, `views`, `cmap`, `vmin`, `vmax`,
+#'   `colorbar`, `colorbar_label`, `title`, `to_file`, `dpi`, `fs_home`,
+#'   `fs_template`.
 #'
 #' @return Invisibly: the output of [plot_vw_surf()] — the temp HTML file path (interactive 
 #'   mode) or `to_file` path (static PNG mode).

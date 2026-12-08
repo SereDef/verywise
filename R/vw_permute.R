@@ -1,5 +1,6 @@
 # =============================================================================
-# Permutation machinery for the single-level (closed-form) pipeline.
+# Permutation machinery for the closed-form pipelines: the single-level linear
+# model (brain as outcome or as predictor) and the fast LMM.
 #
 # A permutation test needs the whole statistic map refitted hundreds of times.
 # Done naively that is `nperm` x `n_vertices` model fits, which is hopeless at

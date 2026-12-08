@@ -334,3 +334,18 @@ test_that("the search settings reach the parallel workers", {
   expect_true(all(is.finite(res$coef[, fitted])))
   expect_true(all(res$mfit[1, fitted] >= 0))
 })
+
+test_that("run_vw_fed_aggr writes next to the payloads by default and leaves unfitted vertices NA", {
+  work <- stage_payloads()
+
+  res <- suppressMessages(run_vw_fed_aggr(
+    site_names = fed_sites, formula = fed_formula, inpt_dir = work,
+    hemi = "lh", fs_template = FED_TEMPLATE, mtc = "fdr", verbose = FALSE))
+
+  expect_true(file.exists(file.path(work, "lh.area.stack1.coef.mgh")))
+
+  coef <- load.mgh(file.path(work, "lh.area.stack1.coef.mgh"))
+  fitted <- is.finite(res$mfit[1, ])
+  expect_all_true(is.finite(coef[fitted]))
+  expect_all_true(is.na(coef[!fitted]))
+})

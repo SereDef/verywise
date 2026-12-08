@@ -414,7 +414,7 @@ simulate_long_pheno_data <- function(
 #'   path = 'path/to/simulated_brains',
 #'   pheno = pheno,
 #'   roi_associations = list(temporalpole = c(age = 0.3)),
-#'   hemi = "both"
+#'   hemi = "lh"
 #' )
 #'
 #' @importFrom stats rnorm setNames

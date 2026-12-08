@@ -15,19 +15,19 @@ test_that("significant_cluster_stats handles invalid directories", {
 test_that("We significant_cluster_stats with missing stack_names.txt", {
   subj_dir <- test_path("fixtures", "fs7")
 
-  expect_error(significant_cluster_stats("mean", file.path(subj_dir, 'ss'),
-                                         file.path(subj_dir), 
-                                         "wisdom", "area", "lh"), 
-               "Cannot find the `stack_names.txt`")
+  expect_snapshot(error = TRUE,
+    significant_cluster_stats("mean", file.path(subj_dir, 'ss'),
+                              file.path(subj_dir), "wisdom", "area", "lh"),
+    transform = \(x) gsub(subj_dir, "<fs7>", x, fixed = TRUE))
 })
 
 test_that("significant_cluster_stats with invalid term", {
   subj_dir <- test_path("fixtures", "fs7")
 
-  expect_error(significant_cluster_stats("mean", file.path(subj_dir, 'ss'),
-                                         file.path(subj_dir, 'results'), 
-                                         "invalid_term", "thickness", "lh"), 
-               "Term 'invalid_term' not found in stack_names.txt")
+  expect_snapshot(error = TRUE,
+    significant_cluster_stats("mean", file.path(subj_dir, 'ss'),
+                              file.path(subj_dir, 'results'),
+                              "invalid_term", "thickness", "lh"))
 })
 
 test_that("significant_cluster_stats works when clusters are found", {
@@ -56,4 +56,30 @@ test_that("significant_cluster_stats works when clusters are not found", {
                             measure = 'area')
   
   expect_null(med_area)  # No significant clusters should return NULL
+})
+
+test_that("significant_cluster_stats finds the cluster map of the requested mtc", {
+  subj_dir <- test_path("fixtures", "fs7")
+  res_dir <- withr::local_tempdir()
+  file.copy(list.files(file.path(subj_dir, "results"), full.names = TRUE), res_dir)
+
+  # No random field theory map yet
+  expect_snapshot(error = TRUE,
+    significant_cluster_stats("mean", file.path(subj_dir, "ss"), res_dir,
+                              term = "wisdom", measure = "area", hemi = "lh",
+                              mtc = "rft"),
+    transform = \(x) gsub(res_dir, "<res_dir>", x, fixed = TRUE))
+
+  # Rename the Monte Carlo maps as if they came from `mtc = "rft"`
+  mcz_maps <- list.files(res_dir, pattern = "cache", full.names = TRUE)
+  file.rename(mcz_maps, sub("cache", "grf", mcz_maps))
+
+  from_rft <- significant_cluster_stats("mean", file.path(subj_dir, "ss"), res_dir,
+                                        term = "wisdom", measure = "area",
+                                        hemi = "lh", mtc = "rft")
+  from_mcz <- significant_cluster_stats("mean", file.path(subj_dir, "ss"),
+                                        file.path(subj_dir, "results"),
+                                        term = "wisdom", measure = "area",
+                                        hemi = "lh")
+  expect_equal(from_rft, from_mcz)
 })

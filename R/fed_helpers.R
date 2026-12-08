@@ -62,7 +62,7 @@ chunk_Ymats <- function(X, ss_chunk) {
 #' # Suppose outp_dir contains:
 #' #   XtY.rds, XtY.bk, psumsY.rds, psums.bk, static.rds
 #' compress_local(outp_dir = "path/to/site_outputs", site_name = "siteA")
-#' # Creates "siteA.tar.gz" in the current working directory.
+#' # Creates "siteA.tar.gz" in `outp_dir`.
 #' }
 #'
 #' @author Serena Defina, 2026.
@@ -73,7 +73,9 @@ compress_local <- function(outp_dir, site_name, then_rm_files = TRUE) {
 
   files_to_tar <- list.files(
     path = outp_dir,
-    pattern = "(XtY.rds|XtY.bk|psumsY.rds|psumsY.bk|static.rds)$",
+    # Only this site's files (several sites may share an output directory)
+    pattern = paste0("^", gsub("([.|()\\\\^{}+$*?\\[\\]])", "\\\\\\1", site_name),
+                     "\\..*(XtY\\.rds|XtY\\.bk|psumsY\\.rds|psumsY\\.bk|static\\.rds)$"),
     full.names = FALSE)
   
   # Define the output tar path (absolute path so it's valid after setwd)

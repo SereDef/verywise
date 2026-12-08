@@ -308,3 +308,25 @@ test_that("vw_pval_transform maps strategies to the extra output maps", {
   # tfce builds its own maps from the permutation null
   expect_equal(vw_pval_transform("tfce"), character(0))
 })
+
+test_that("check_freesurfer_setup() errors clearly without FREESURFER_HOME", {
+  withr::local_envvar(FREESURFER_HOME = "")
+  expect_snapshot(error = TRUE, check_freesurfer_setup(NULL, verbose = FALSE))
+  expect_snapshot(error = TRUE, check_freesurfer_setup("", verbose = FALSE))
+})
+
+test_that("check_freesurfer_setup() rejects a directory that is not FreeSurfer", {
+  not_fs <- withr::local_tempdir(pattern = "with space")
+  expect_snapshot(error = TRUE, check_freesurfer_setup(not_fs, verbose = FALSE),
+                  transform = \(x) gsub(not_fs, "<dir>", x, fixed = TRUE))
+})
+
+test_that("check_freesurfer_setup() accepts a FreeSurfer path containing spaces", {
+  fs_home <- skip_if_no_freesurfer()
+  linked <- file.path(withr::local_tempdir(pattern = "fs home"), "freesurfer")
+  file.symlink(fs_home, linked)
+  withr::local_envvar(FREESURFER_HOME = Sys.getenv("FREESURFER_HOME"),
+                      PATH = Sys.getenv("PATH"))
+  expect_no_error(check_freesurfer_setup(linked, verbose = FALSE))
+  expect_equal(Sys.getenv("FREESURFER_HOME"), linked)
+})

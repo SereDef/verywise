@@ -119,6 +119,34 @@ test_that("build_supersubject warns and continues if missing folders under cutof
   )
 })
 
+test_that("build_supersubject keeps every issue of a build in its log, and resets it on rebuild", {
+  out_dir <- withr::local_tempdir()
+  log_file <- file.path(out_dir, "lh.area.issues.log")
+
+  # A missing folder, plus a folder without the surface file
+  ids <- folder_ids
+  ids[1] <- "site1/missing_sub1"
+  subj_copy <- withr::local_tempdir()
+  file.copy(list.files(subj_dir, full.names = TRUE), subj_copy, recursive = TRUE)
+  dir.create(file.path(subj_copy, "site9", "sub-9_ses-01", "surf"), recursive = TRUE)
+  ids <- c(ids, "site9/sub-9_ses-01")
+
+  build <- function(ids) suppressWarnings(build_supersubject(
+    subj_dir = subj_copy, folder_ids = ids, supsubj_dir = out_dir,
+    measure = measure, hemi = hemi, fs_template = fs_template,
+    n_cores = n_cores, error_cutoff = error_cutoff, save_rds = FALSE,
+    verbose = FALSE))
+
+  build(ids)
+  log <- readLines(log_file)
+  expect_match(log, "missing_sub1", all = FALSE)
+  expect_match(log, "sub-9_ses-01", all = FALSE)
+
+  # A clean rebuild starts a fresh log
+  build(folder_ids)
+  expect_false(file.exists(log_file))
+})
+
 test_that("build_supersubject works with parallel processing", {
 
   # cleanup_output(supsubj_dir, hemi, measure, fs_template)

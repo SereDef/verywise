@@ -1,3 +1,16 @@
+# Session setup, run whenever the namespace is loaded (also via `verywise::`
+# and in non-interactive / batch jobs such as SLURM, which `.onAttach()` skips)
+.onLoad <- function(libname, pkgname) {
+  # Use FORK for bigstatsr on Unix to avoid PSOCK connection stacking
+  if (.Platform$OS.type == "unix") {
+    op <- getOption("bigstatsr.cluster.type")
+    if (is.null(op) || op == "PSOCK") {
+      options(bigstatsr.cluster.type = "FORK")
+    }
+  }
+  invisible()
+}
+
 # Start-up message
 .onAttach <- function(libname, pkgname) {
 
@@ -30,14 +43,6 @@
   }
 
   welcome()
-
-  # Use FORK for bigstatsr on Unix to avoid PSOCK connection stacking
-  if (.Platform$OS.type == "unix") {
-    op <- getOption("bigstatsr.cluster.type")
-    if (is.null(op) || op == "PSOCK") {
-      options(bigstatsr.cluster.type = "FORK")
-    }
-  }
 
   # reticulate is only used to plot for now so in Suggests
   # reticulate::py_require(c("nilearn", "numpy", "matplotlib", 

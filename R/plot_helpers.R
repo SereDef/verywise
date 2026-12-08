@@ -291,9 +291,13 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
 #' @param rh_a,rh_b Right hemisphere data maps (numeric vectors or file paths) to contrast.
 #' @param label_a Character string representing the name of the first map (`a`).
 #' @param label_b Character string representing the name of the second map (`b`).
-#' @param cutoffs Numeric vector or cutoffs for counting positive and negative differences.
-#'   Default = 0.
-#' @param digits Float precision of th difference summary. 
+#' @param cutoffs Numeric vector of absolute-difference thresholds to report,
+#'   in addition to the base `a < b` comparison at 0. For each nonzero cutoff
+#'   `c`, prints the count/percentage of vertices where `a` exceeds `b` by more
+#'   than `c`, and where `b` exceeds `a` by more than `c`. `0` is always
+#'   included even if not explicitly passed. Default: `0`.
+#' @param digits Integer, number of decimal places for the summary statistics
+#'   row. Default: `3`.
 #'
 #' @return A named list containing `lh` and `rh` numeric vectors representing 
 #'   the calculated differences (`a - b`).
@@ -310,7 +314,7 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
   all_diff <- c(lh_diff, rh_diff)
 
   diff_summary <- .print_diff_stats(all_diff, label_a = label_a, label_b = label_b,
-                                    digits = digits, pad = 10)
+                                    digits = digits)
   
   cutoffs <- sort(unique(c(0, cutoffs)))
 
@@ -360,72 +364,3 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
 }
 
 
-# ── vw_diff() and its printing helpers ────────────────────────────────────────
-# Restructured to match the .print_* pattern used in vw_summarize.R:
-#   - pad with \u00a0 (non-breaking space) instead of plain spaces, since
-#     vw_message()/cli_bullets() trims/collapses regular whitespace and was
-#     breaking the column alignment
-#   - a `cutoffs` argument: 0 is always included (the original a < b line);
-#     any additional cutoff c prints both tails (diff > c and diff < -c)
-
-
-#' @title Print one cutoff line (or pair of lines) for a difference map
-#' @keywords internal
-.print_diff_cutoff <- function(all_diff, cutoff, label_a, label_b, n_finite) {
-
-  if (cutoff == 0) {
-    n_neg <- sum(all_diff < 0, na.rm = TRUE)
-    p_neg <- round(100 * n_neg / n_finite, 1)
-
-    vw_message(c(
-      "*" = "{.strong {label_a} {'<'} {label_b}} for {.val {n_neg}} vertices ({.val {p_neg}}%)"
-    ))
-    return(invisible(NULL))
-  }
-
-  n_above <- sum(all_diff > cutoff, na.rm = TRUE)
-  n_below <- sum(all_diff < -cutoff, na.rm = TRUE)
-  p_above <- round(100 * n_above / n_finite, 1)
-  p_below <- round(100 * n_below / n_finite, 1)
-
-  vw_message(c(
-    "*" = "{.strong {label_a} {'>'} {label_b}} by more than {.val {cutoff}} for {.val {n_above}} vertices ({.val {p_above}}%)",
-    "*" = "{.strong {label_a} {'<'} {label_b}} by more than {.val {-cutoff}} for {.val {n_below}} vertices ({.val {p_below}}%)"
-  ))
-
-  invisible(NULL)
-}
-
-#' @title Compare two vertex-wise maps and print a difference summary
-#'
-#' @param cutoffs Numeric vector of absolute-difference thresholds to report,
-#' in addition to the base `a < b` comparison at 0. For each nonzero cutoff
-#' `c`, prints the count/percentage of vertices where `a` exceeds `b` by more
-#' than `c`, and where `b` exceeds `a` by more than `c`. `0` is always
-#' included even if not explicitly passed. Default: `0`.
-#' @param digits Integer, number of decimal places for the summary statistics
-#' row. Default: `3`.
-#'
-#' @export
-vw_diff <- function(lh_a = NULL, lh_b = NULL,
-                     rh_a = NULL, rh_b = NULL,
-                     label_a = "a", label_b = "b",
-                     cutoffs = 0, digits = 3) {
-
-  lh_diff <- .hemi_diff(.resolve_map(lh_a), .resolve_map(lh_b), "lh")
-  rh_diff <- .hemi_diff(.resolve_map(rh_a), .resolve_map(rh_b), "rh")
-
-  all_diff <- c(lh_diff, rh_diff)
-
-  diff_summary <- .print_diff_stats(all_diff, label_a = label_a, label_b = label_b,
-                                     digits = digits)
-
-  cutoffs <- sort(unique(c(0, cutoffs)))
-
-  for (cutoff in cutoffs) {
-    .print_diff_cutoff(all_diff, cutoff = cutoff, label_a = label_a, label_b = label_b,
-                        n_finite = diff_summary$n_finite)
-  }
-
-  return(list('lh' = lh_diff, 'rh' = rh_diff))
-}

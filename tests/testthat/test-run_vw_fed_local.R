@@ -202,3 +202,18 @@ test_that('run_vw_fed_local completes without error', {
 #   expect_equal(r1$XtY[, signal_verts], r2$XtY[, signal_verts],
 #                tolerance = 1e-5)
 # })
+
+test_that("compress_local() only archives the payload of the requested site", {
+  outp_dir <- withr::local_tempdir()
+  payload <- c("XtY.rds", "XtY.bk", "psumsY.rds", "psumsY.bk", "static.rds")
+  for (site in c("site1", "site2")) {
+    file.create(file.path(outp_dir, paste(site, "lh.area", payload, sep = ".")))
+  }
+
+  compress_local(outp_dir = outp_dir, site_name = "site1")
+
+  archived <- utils::untar(file.path(outp_dir, "site1.tar.gz"), list = TRUE)
+  expect_setequal(basename(archived), paste("site1.lh.area", payload, sep = "."))
+  # The other site's files are untouched
+  expect_length(list.files(outp_dir, pattern = "^site2\\."), length(payload))
+})

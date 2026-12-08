@@ -46,11 +46,11 @@ matrix without injecting a signal (useful for null-effect benchmarks).}
 \item{tau2}{Numeric scalar or length-\eqn{V_{\text{roi}}} vector.
 \strong{Between-site variance} of the random intercept \eqn{u_{kv}}.
 A value of \code{0} collapses the model to a fixed-effects OLS.
-Default: \code{0.5}.}
+Default: \code{0.01}.}
 
 \item{sigma2}{Numeric scalar or length-\eqn{V_{\text{roi}}} vector.
 \strong{Within-site} residual variance \eqn{\varepsilon_{ikv}}.
-Default: \code{1}.
+Default: \code{0.01}.
 \code{tau2} and \code{sigma2} together define the intra-class correlation
 \eqn{\text{ICC} = \tau^2 / (\tau^2 + \sigma^2)}.}
 
@@ -89,7 +89,7 @@ Default: \code{"fwhm10"}.}
 \item{vw_mean}{Numeric scalar. Mean of the vertex-specific intercept
 \eqn{\mu_v \sim \mathcal{N}(\code{vw\_mean},\, \code{vw\_sd}^2)}.
 For cortical thickness a realistic value is around \code{2.5} mm.
-Default: \code{2.5}.}
+Default: \code{5}.}
 
 \item{vw_sd}{Numeric scalar. Standard deviation of the vertex-specific
 intercept distribution. Default: \code{0.5}.}

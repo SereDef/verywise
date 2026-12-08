@@ -135,8 +135,6 @@
 #'
 #' @seealso
 #' \code{\link{chunk_Ymats}} for vertex-chunk modeling,
-# #' \code{vignette("03-run-vw-lmm", package = "verywise")} for detailed
-# #' usage examples.
 #'
 #'
 #' @author Serena Defina, 2026.
@@ -244,6 +242,7 @@ run_vw_fed_local <- function(
 
   # Select the vertices to analyze and split them into chunks ==================
   verts <- vw_select_vertices(ss, hemi = hemi, fs_template = fs_template,
+    apply_cortical_mask = apply_cortical_mask,
     chunk_size = chunk_size, verbose = verbose)
 
   good_verts <- verts$good_verts
@@ -304,12 +303,9 @@ run_vw_fed_local <- function(
   psumsY <- bigstatsr::FBM(2, vw_n, init = 0, type = fbm_precision,
                         backingfile = res_bk_paths["psumsY"])
   
-  # log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
   # Parallel analyses ==========================================================
  
-  # progress_file <- paste0(result_path, ".progress.log")
-  # on.exit(if (file.exists(progress_file)) file.remove(progress_file), add = TRUE)
   if (verbose) {
     cli::cli_progress_step('Collect vertex-dependent site stats... this may take some time', 
     spinner=TRUE)

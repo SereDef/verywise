@@ -56,10 +56,10 @@
 #' @param tau2 Numeric scalar or length-\eqn{V_{\text{roi}}} vector.
 #'   **Between-site variance** of the random intercept \eqn{u_{kv}}.
 #'   A value of \code{0} collapses the model to a fixed-effects OLS.
-#'   Default: \code{0.5}.
+#'   Default: \code{0.01}.
 #' @param sigma2 Numeric scalar or length-\eqn{V_{\text{roi}}} vector.
 #'   **Within-site** residual variance \eqn{\varepsilon_{ikv}}.
-#'   Default: \code{1}.
+#'   Default: \code{0.01}.
 #'   \code{tau2} and \code{sigma2} together define the intra-class correlation
 #'   \eqn{\text{ICC} = \tau^2 / (\tau^2 + \sigma^2)}.
 #' @param fs_template Character string. FreeSurfer template; determines the
@@ -91,7 +91,7 @@
 #' @param vw_mean Numeric scalar. Mean of the vertex-specific intercept
 #'   \eqn{\mu_v \sim \mathcal{N}(\code{vw\_mean},\, \code{vw\_sd}^2)}.
 #'   For cortical thickness a realistic value is around \code{2.5} mm.
-#'   Default: \code{2.5}.
+#'   Default: \code{5}.
 #' @param vw_sd Numeric scalar. Standard deviation of the vertex-specific
 #'   intercept distribution. Default: \code{0.5}.
 #' @param overwrite Logical. If \code{FALSE} and \file{phenotype.csv} already
@@ -238,7 +238,7 @@ simulate_distrib_dataset <- function(path,
     # ── Phenotype ────────────────────────────────────────────────────────────
     if (!overwrite && file.exists(pheno_path)) {
       vw_message(
-        c("i" = "[{site}] re-using phenotype file from: { format(file.info(pheno_path)[, 'mtime'] }"),
+        c("i" = "[{site}] re-using phenotype file from: { format(file.info(pheno_path)[, 'mtime']) }"),
         verbose = verbose)
       pheno <- utils::read.csv(pheno_path)
 

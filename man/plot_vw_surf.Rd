@@ -106,7 +106,8 @@ plot_vw_surf(lh = 'path/to/lh.coef.mgh', fs_template = "fsaverage5")
 plot_vw_surf(
   lh = lh_coef,
   rh = rh_coef,
-  threshold = 0.05,
+  lh_mask = lh_coef != 0,
+  rh_mask = rh_coef != 0,
   views = c("lateral", "medial", "dorsal", "ventral"),
   cmap = "RdBu_r",
   title = "Effect of age on cortical thickness",

@@ -360,11 +360,12 @@ run_vw_slowlmm <- function(
   pval_trans <- vw_pval_transform(mtc)
 
   # Save model statistics into separate .mgh files
-  convert_to_mgh(out, result_path,
+  result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = fixed_terms,
                  random_terms = random_groups,
                  stat_names = c(names(out), pval_trans),
                  verbose = verbose)
+  on.exit(vw_remove_files(result_bk), add = TRUE)
 
   resid_mgh_path <- paste(result_path, "residuals.mgh", sep = ".")
   if (!save_residuals) on.exit(file.remove(resid_mgh_path), add = TRUE)
@@ -393,7 +394,6 @@ run_vw_slowlmm <- function(
     verbose = verbose)
 
   out <- corrected$out
-  fwhm <- corrected$fwhm
 
   on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
 

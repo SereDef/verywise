@@ -686,20 +686,24 @@ test_that("TFCE is reproducible for a given seed", {
 
   skip_if_not_installed("igraph")
 
-  run_once <- function(seed) {
+  run_once <- function(seed, n_cores = 1) {
     outp_dir <- withr::local_tempdir()
     res <- run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
       outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
       mtc = "tfce",
       tfce_control = vw_tfce_control(terms = "age", nperm = 25, n_steps = 20,
                                      p = 0.5),
-      FS_HOME = "", seed = seed, n_cores = 1, verbose = FALSE)
+      FS_HOME = "", seed = seed, n_cores = n_cores, chunk_size = 200,
+      verbose = FALSE)
     res$tfce_p[3, ]
   }
 
   expect_equal(run_once(42), run_once(42))
   # A different seed draws different permutations, so the null differs
   expect_false(isTRUE(all.equal(run_once(42), run_once(7))))
+  # The same seed gives the same result when the work is split across cores
+  skip_on_cran()
+  expect_equal(run_once(42, n_cores = 2), run_once(42))
 })
 
 # ==============================================================================

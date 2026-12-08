@@ -31,8 +31,9 @@ title (e.g. \code{"group A"}, \code{"group B"}). Ignored when \code{title} is su
 Passed to \code{\link[=vw_diff]{vw_diff()}} for difference summary. Default = 0.}
 
 \item{...}{Additional arguments forwarded to \code{\link[=plot_vw_surf]{plot_vw_surf()}},
-e.g. \code{roi_outline}, \code{views}, \code{cmap}, \code{vmin}, \code{vmax}, \code{colorbar}, \code{colorbar_label}, \code{title}, \code{to_file},
-\code{dpi}, \code{fs_home}, \code{fs_template.}}
+e.g. \code{surface}, \code{roi_outline}, \code{views}, \code{cmap}, \code{vmin}, \code{vmax},
+\code{colorbar}, \code{colorbar_label}, \code{title}, \code{to_file}, \code{dpi}, \code{fs_home},
+\code{fs_template}.}
 }
 \value{
 Invisibly: the output of \code{\link[=plot_vw_surf]{plot_vw_surf()}} — the temp HTML file path (interactive

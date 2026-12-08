@@ -43,7 +43,14 @@ Default: \code{FALSE}.}
 \item{verbose}{Logical. Default:\code{TRUE}}
 }
 \value{
-Invisibly returns \code{NULL}. Side effects: \code{.mgh} files are written to disk.
+Invisibly, a character vector with the backing files of the result
+FBMs that were converted (excluding the residuals if \code{save_resid = TRUE}).
+These are \emph{not} deleted here, because the returned FBMs may still be
+needed after conversion (e.g. by the TFCE permutations, which re-open them
+in parallel workers). The caller should remove them on exit, e.g.
+\code{on.exit(vw_remove_files(bk), add = TRUE)}. Scratch FBMs created here for
+the \code{"-log10p"} and \code{"fdr"} maps are removed straight away.
+Side effects: \code{.mgh} files are written to disk.
 }
 \description{
 This function takes a list of \link[bigstatsr:FBM-class]{bigstatsr::FBM} objects storing statistical

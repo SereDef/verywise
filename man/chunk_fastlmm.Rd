@@ -32,16 +32,13 @@ quantities pre-computed by \code{\link[=precompile_fastlmm]{precompile_fastlmm()
 across imputed datasets with Rubin's rules.
 }
 \details{
-For every candidate \eqn{\lambda} the chunk is solved in closed form (see the
-top of this file), the profile (RE)ML log-likelihood is evaluated, and the
-maximising \eqn{\lambda} is selected \strong{per vertex} with \code{\link[=max.col]{max.col()}}.
-Vertices that end up sharing a \eqn{\lambda} are then finished together, so
-each Cholesky factor is reused rather than recomputed.
-
-Note that \eqn{\lambda} is chosen from the grid, so it is discrete. With the
-default grid that is a fine resolution on the variance \emph{ratio}, and the
-fixed-effect estimates are far less sensitive to it than the variance
-components are.
+For every candidate \eqn{\lambda} on the coarse grid the chunk is solved in
+closed form (see the top of this file) and the profile (RE)ML
+log-likelihood is evaluated. The maximising \eqn{\lambda} is selected
+\strong{per vertex} and then refined off the grid (see the \code{n_refine} and
+\code{n_refine_rounds} settings of \code{\link[=vw_lambda_search]{vw_lambda_search()}}). Vertices that end up
+sharing a \eqn{\lambda} are finished together, so each Cholesky factor is
+reused rather than recomputed.
 
 Residuals are returned \strong{conditional} on the fitted random intercept, i.e.
 at the \eqn{\sigma^2} level, since that is what the smoothness estimate

@@ -168,7 +168,6 @@ build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
   pval_types <- c("p", "meta.p",
                   "tfce_p", "maxt_p")              # permutation FWE maps
   zero_types <- c("resid",
-                  "clust", "meta.clust",           # kept for back-compatibility
                   unname(MTC_CLUST_NAMES),         # "mcz_clust", "rft_clust"
                   "tfce_clust")
 

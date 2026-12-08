@@ -26,7 +26,14 @@
 #'   Default: `FALSE`.
 #' @param verbose Logical. Default:`TRUE`
 #'
-#' @return Invisibly returns `NULL`. Side effects: `.mgh` files are written to disk.
+#' @return Invisibly, a character vector with the backing files of the result
+#'   FBMs that were converted (excluding the residuals if `save_resid = TRUE`).
+#'   These are *not* deleted here, because the returned FBMs may still be
+#'   needed after conversion (e.g. by the TFCE permutations, which re-open them
+#'   in parallel workers). The caller should remove them on exit, e.g.
+#'   `on.exit(vw_remove_files(bk), add = TRUE)`. Scratch FBMs created here for
+#'   the `"-log10p"` and `"fdr"` maps are removed straight away.
+#'   Side effects: `.mgh` files are written to disk.
 #'
 #' @details
 #' For residuals, all rows are written into a single `.mgh` file. For other
@@ -53,10 +60,11 @@ convert_to_mgh <- function(vw_results,
   if (verbose) cli::cli_progress_step(
     "Convert coefficients, SEs, and p-values to .mgh format")
 
-  lapply(stat_names, function(stat_name) {
+  to_remove <- lapply(stat_names, function(stat_name) {
 
     mode <- "1row.1file"
     rm_backing <- TRUE
+    scratch <- FALSE
 
     if (stat_name == "resid") {
       stat_mgh_paths <- paste(result_path, "residuals.mgh", sep = ".")
@@ -83,8 +91,9 @@ convert_to_mgh <- function(vw_results,
       fbm <- bigstatsr::FBM(nrow = vw_p$nrow,
                             ncol = vw_p$ncol,
                             type = vw_p$type_chr,
-                            backingfile = gsub(".p.bk$", ".-log10p",
-                                               vw_p$backingfile, fixed = TRUE))
+                            backingfile = sub("\\.p\\.bk$", ".-log10p",
+                                              vw_p$backingfile))
+      scratch <- TRUE
 
       # Memory safe transformation
       bigstatsr::big_apply(
@@ -105,8 +114,9 @@ convert_to_mgh <- function(vw_results,
       fbm <- bigstatsr::FBM(nrow = vw_p$nrow,
                             ncol = vw_p$ncol,
                             type = vw_p$type_chr,
-                            backingfile = gsub(".p.bk$", ".fdr",
-                                               vw_p$backingfile, fixed = TRUE))
+                            backingfile = sub("\\.p\\.bk$", ".fdr",
+                                              vw_p$backingfile))
+      scratch <- TRUE
 
       # BH correction per term / stack
       for (term in seq_len(vw_p$nrow)) {
@@ -121,11 +131,16 @@ convert_to_mgh <- function(vw_results,
     # Transform to .mgh
     fbm2mgh(fbm = fbm, fnames = stat_mgh_paths, mode = mode)
 
-    # Remove .bk files
-    if (rm_backing) file.remove(fbm$backingfile)
-
-    invisible(NULL)
+    # Scratch FBMs are not returned, so remove them now. The backing files of
+    # the result FBMs are handed back to the caller instead (see @return)
+    if (scratch) {
+      file.remove(fbm$backingfile)
+      return(NULL)
+    }
+    if (rm_backing) fbm$backingfile else NULL
   })
+
+  invisible(unlist(to_remove))
 }
 
 #' @title

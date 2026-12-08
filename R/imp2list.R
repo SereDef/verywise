@@ -51,11 +51,17 @@ imp2list.default <- function(obj) {
 #' @export
 imp2list.list <- function(obj) {
   if (length(obj) > 1) {
-    s <- t(sapply(obj, names))
-    if (all(is.null(s))) stop("The provided datasets (in the list) do not have column names")
-    if (any(is.null(s))) stop("Some provided datasets (in the list) do not have column names")
-    count <- sum(!duplicated(s))
-    if (count == 1) s else stop("The supplied datasets (in the list) do not share column names.")
+    col_names <- lapply(obj, names)
+    no_names <- vapply(col_names, is.null, logical(1))
+    if (all(no_names)) {
+      vw_error("The provided datasets (in the list) do not have column names.")
+    }
+    if (any(no_names)) {
+      vw_error("Some provided datasets (in the list) do not have column names.")
+    }
+    if (length(unique(col_names)) > 1) {
+      vw_error("The supplied datasets (in the list) do not share column names.")
+    }
   }
   obj
 }

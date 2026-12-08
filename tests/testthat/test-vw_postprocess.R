@@ -168,3 +168,24 @@ test_that("move_result_files returns invisible logical vector", {
   expect_type(ret, "logical")
   expect_length(ret, 0)
 })
+
+test_that("convert_to_mgh hands the result backing files back instead of deleting them", {
+  tmpdir <- withr::local_tempdir()
+  result_path <- file.path(tmpdir, "lh.area")
+  res <- list(
+    coef = bigstatsr::FBM(2, 5, init = 1, backingfile = file.path(tmpdir, "lh.area.coef")),
+    p = bigstatsr::FBM(2, 5, init = 0.5, backingfile = file.path(tmpdir, "lh.area.p"))
+  )
+
+  bk <- convert_to_mgh(res, result_path, fixed_terms = c("a", "b"),
+                       stat_names = c("coef", "p", "-log10p", "fdr"),
+                       verbose = FALSE)
+
+  expect_setequal(bk, c(res$coef$backingfile, res$p$backingfile))
+  expect_all_true(file.exists(bk))
+  # The returned FBMs are still usable, e.g. by later parallel steps
+  expect_equal(res$p[1, ], rep(0.5, 5), tolerance = 1e-6)
+  # Scratch FBMs for the transformed p-values are removed straight away
+  expect_length(list.files(tmpdir, pattern = "(log10p|fdr)\\.bk$"), 0)
+  expect_true(file.exists(paste0(result_path, ".stack1.-log10p.mgh")))
+})

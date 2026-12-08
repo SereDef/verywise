@@ -25,8 +25,6 @@
 #' @param error_cutoff : (default = 20) how many missing directories or brain surface files
 #' for the function to stop with an error. If < `error_cutoff` directories/files are not
 #' found a warning is thrown and missing files are registered in the `issues.log` file.
-# #' @param mask : (default = TRUE) only keep cortical vertices, according to FreeSurfer
-# #' cortical map.
 #' @param save_rds : (default = FALSE) save the supersubject file metadata for re-use
 #' in other sessions.
 #' @param verbose : (default = TRUE)
@@ -62,6 +60,9 @@ build_supersubject <- function(subj_dir,
   if(!dir.exists(supsubj_dir)) dir.create(supsubj_dir, showWarnings = FALSE)
 
   log_file <- file.path(supsubj_dir, paste0(hemi,".", measure,".issues.log"))
+  # A (re)build starts from an empty log: the steps below append to it, so
+  # issues found at different stages of the same build are all kept
+  if (file.exists(log_file)) file.remove(log_file)
 
   # Check that the locations in phenotype exist ----------------
   folders_found <- folder_list[dir.exists(folder_list)]
@@ -131,7 +132,6 @@ build_supersubject <- function(subj_dir,
     create_bk = !file.exists(backing)
   )
 
-  # vw_message(" * populating super-subject matrix...", verbose = verbose)
   cli::cli_progress_step('Populate super-subject matrix', spinner=TRUE)
   
   # with_parallel helper handles cluster setup and cleanup
@@ -168,9 +168,10 @@ build_supersubject <- function(subj_dir,
   # Write combined logs from main process (doing this outside parallel process
   # to avoid race conditions)
   if (length(failed_to_load) > 0) {
-    writeLines(c(paste('Error:', length(failed_to_load),
-                       'observations failed to load! Replacing with NA.'),
-                 failed_to_load), log_file)
+    cat(c(paste('Error:', length(failed_to_load),
+                'observations failed to load! Replacing with NA.'),
+          failed_to_load, ""),
+        file = log_file, sep = "\n", append = TRUE)
   }
 
   # Save row index names (i.e. observations) to ensure matching
@@ -252,15 +253,17 @@ build_supersubject <- function(subj_dir,
 #'    avoid excessive RAM usage.
 #' 6. Writes the filtered row names to `ss.rownames.csv` in `new_supsubj_dir`.
 #'
-# #' @examplesIf file.exists("path/to/original/ss/")
-# #' # Subset a supersubject to a small set of IDs
-# #' subset_supersubject(
-# #'   supsubj_dir = "path/to/original/ss/",
-# #'   supsubj_file = "<hemi>.<measure>.<fsaverage>.supersubject.rds",
-# #'   folder_ids = pheno_data[, "folder_id"],
-# #'   error_cutoff = 20,
-# #'   new_supsubj_dir = "path/to/subsetted/ss/",
-# #'   save_rds = TRUE
+#' @examples
+#' \dontrun{
+#' # Subset a supersubject to a small set of IDs
+#' subset_supersubject(
+#'   supsubj_dir = "path/to/original/ss/",
+#'   supsubj_file = "<hemi>.<measure>.<fsaverage>.supersubject.rds",
+#'   folder_ids = pheno_data[, "folder_id"],
+#'   error_cutoff = 20,
+#'   new_supsubj_dir = "path/to/subsetted/ss/",
+#'   save_rds = TRUE
+#' }
 #'
 #' @seealso \link{build_supersubject}
 #'
@@ -281,19 +284,22 @@ subset_supersubject <- function(supsubj_dir,
     'Read super-subject file from: {.file {supsubj_dir}}', spinner=TRUE)
 
   rownames_file <- file.path(supsubj_dir,
-                             gsub('.fsaverage\\d*\\.supersubject.rds',
-                                  '.ss.rownames.csv', supsubj_file))
+                             sub('\\.fsaverage\\d*\\.supersubject\\.rds$',
+                                 '.ss.rownames.csv', supsubj_file))
 
   ss_rownames <- scan(file = rownames_file, what = character(), sep = "\n",
                       quiet = TRUE)
 
   # ── 2. Validate row IDs ───────────────────────────────────────────────────
   # If many observations are missing, the folder id may be misspecified
+  subset_log_file <- file.path(new_supsubj_dir,
+                               sub('\\.fsaverage\\d*\\.supersubject\\.rds$',
+                                   '.issues.log', supsubj_file))
+  if (file.exists(subset_log_file)) file.remove(subset_log_file)
+
   report_missing_inputs(
     missing_items = setdiff(folder_ids, ss_rownames),
-    log_file = file.path(new_supsubj_dir,
-                         gsub('.fsaverage\\d*\\.supersubject.rds', '.issues.log',
-                              supsubj_file)),
+    log_file = subset_log_file,
     header = "observations specified in phenotype were not found:",
     warn_message = "observations specified in phenotype were not found in `subj_dir`.",
     error_hint = "\nIs your `folder_id` correctly specified?",
@@ -313,7 +319,7 @@ subset_supersubject <- function(supsubj_dir,
   }
 
   if (ncol_to_keep > ss$ncol) {
-    cli::cli_abort('Cannot subset {.filed {fs_template}} from {.file {supsubj_file}}')
+    vw_error('Cannot subset {.val {fs_template}} from {.file {supsubj_file}}')
   }
 
   n_col <- ncol_to_keep # Number of vertices
@@ -342,7 +348,7 @@ subset_supersubject <- function(supsubj_dir,
     vw_message("{.val { n_col }} / {.val {ss$ncol}} ss vertices matching fs_template.",
               verbose = verbose, type = 'note')
     vw_message(c(
-      "!" = "Downsampling is useful for model tuning, but bit introduces (small)
+      "!" = "Downsampling is useful for model tuning, but it introduces (small)
       registration errors. We recommend using {.field fsaverage} in your final analysis.",
       " " = "If you want cluster-wise pvalues for this template you will need to
       run {.code mri_glmfit --sim} to obtain the correct CDS files."),
@@ -423,8 +429,8 @@ report_missing_inputs <- function(missing_items,
 
   if (mangle_spaces) missing_items <- gsub(" ", "^", missing_items)
 
-  writeLines(c(paste("Attention:", n_missing, header), missing_items, "\n"),
-             log_file)
+  cat(c(paste("Attention:", n_missing, header), missing_items, "\n"),
+      file = log_file, sep = "\n", append = TRUE)
 
   if (n_missing > error_cutoff) {
     stop(n_missing, " ", error_message, error_hint,

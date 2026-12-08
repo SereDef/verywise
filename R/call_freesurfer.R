@@ -29,24 +29,24 @@ estimate_fwhm <- function(result_path,
 
   resid_mgh_path <- paste0(result_path, ".residuals.mgh")
 
-  cmd_str <- paste("mris_fwhm",
-                   "--i", resid_mgh_path,
-                   "--hemi", hemi,
-                   "--subject", fs_template,
-                   "--prune",
-                   "--cortex",
-                   "--dat", fwhm_estim_path,
-                   "--out-mask", final_mask_path)
+  args <- c("--i", resid_mgh_path,
+            "--hemi", hemi,
+            "--subject", fs_template,
+            "--prune",
+            "--cortex",
+            "--dat", fwhm_estim_path,
+            "--out-mask", final_mask_path)
 
   if (!is.null(mask)) {
     mask_mgh_path <- paste0(result_path, ".inputMask.mgh")
     write_mask_mgh(mask, fs_template = fs_template, file_name = mask_mgh_path)
-    # on.exit(if (file.exists(mask_mgh_path)) file.remove(mask_mgh_path), add = TRUE)
-    cmd_str <- paste(cmd_str, "--mask", mask_mgh_path)
+    args <- c(args, "--mask", mask_mgh_path)
   }
 
-  # message2(verbose = verbose, cmdStr)
-  system(cmd_str, ignore.stdout = !verbose)
+  # Arguments are quoted so that paths with spaces (or other characters that
+  # are special to the shell) are passed through intact
+  system2("mris_fwhm", args = shQuote(args),
+          stdout = if (verbose) "" else FALSE)
 
   fwhm <- tryCatch(
     round(as.numeric(utils::read.table(fwhm_estim_path))),
@@ -322,7 +322,7 @@ compute_clusters <- function(stack_path,
 
   exit_code <- system2(
     command = "mri_surfcluster",
-    args = args,
+    args = shQuote(args),                 # keep paths with spaces intact
     stdout = if (verbose) "" else FALSE,  # "" → print, FALSE → discard
     stderr = stderr_file                  # always capture, never blindly discard
   )

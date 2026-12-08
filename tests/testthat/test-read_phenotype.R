@@ -27,20 +27,3 @@ test_that("load_pheno_file throws error for unsupported extensions", {
 test_that("load_pheno_file throws error if file is not found", {
   expect_error(load_pheno_file("non_existent_file.txt"), "file not found.")
 })
-
-# Test check_pheno_obj function
-test_that("check_pheno_obj works when the object exists", {
-
-  test_obj <- data.frame(A = 1, B = 2)
-  assign("test_obj", test_obj, envir = .GlobalEnv)
-
-  obj <- check_pheno_obj("test_obj")
-  expect_equal(obj, test_obj)
-
-
-})
-
-test_that("check_pheno_obj throws error when object does not exist", {
-  expect_error(check_pheno_obj("non_existent_obj"),
-               "`non_existent_obj` not found in the global environment.")
-})

@@ -278,15 +278,17 @@
 #' @seealso [precompile_lm()] and [chunk_lm()] for the computational core,
 #' [run_vw_lmm()] for (multi-level) linear mixed models.
 #'
-# #' @examplesIf file.exists("path/to/phentype/data")
-# #' # Basic cortical thickness analysis
-# #' results <- run_vw_lm(
-# #'   formula = vw_thickness ~ age + sex + site,
-# #'   pheno = "path/to/phentype/data", # or data.frame object
-# #'   subj_dir = "/path/to/freesurfer/subjects",
-# #'   outp_dir = "/path/to/output",
-# #'   hemi = "lh",
-# #'   n_cores = 4)
+#' @examples
+#' \dontrun{
+#' # Basic cortical thickness analysis
+#' results <- run_vw_lm(
+#'   formula = vw_thickness ~ age + sex + site,
+#'   pheno = "path/to/phentype/data", # or data.frame object
+#'   subj_dir = "/path/to/freesurfer/subjects",
+#'   outp_dir = "/path/to/output",
+#'   hemi = "lh",
+#'   n_cores = 4)
+#' }
 #'
 #' @inheritSection check_mtc Multiple testing correction
 #'
@@ -599,12 +601,13 @@ run_vw_lm <- function(
   pval_trans <- vw_pval_transform(mtc)
 
   # Save model statistics into separate .mgh files
-  convert_to_mgh(out, result_path,
+  result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = fixed_terms,
                  mfit_names = LM_FIT_STATS,
                  stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
                  save_resid = save_residuals,
                  verbose = verbose)
+  on.exit(vw_remove_files(result_bk), add = TRUE)
 
   # Print the model fit summary before the (possibly slow) correction step, so
   # that the console output keeps reading "fit, then estimates"
@@ -632,7 +635,6 @@ run_vw_lm <- function(
     verbose = verbose)
 
   out <- corrected$out
-  fwhm <- corrected$fwhm
 
   on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
 
