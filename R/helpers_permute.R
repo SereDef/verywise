@@ -50,222 +50,6 @@ vw_perm_matrix <- function(n_obs, nperm) {
 }
 
 
-#' @title Pre-compute everything a Freedman-Lane permutation run needs
-#'
-#' @description
-#' Prepares the reduced ("nuisance only") model for testing one term, plus the
-#' permutation-indexed design vectors that [vw_perm_tmaps()] multiplies the
-#' brain data by.
-#'
-#' Nothing here depends on the brain data, so this is computed once per tested
-#' term rather than once per chunk of vertices.
-#'
-#' @param template A `vw_lm_template`, see [precompile_lm()].
-#' @param k Integer index of the design-matrix **column** being tested.
-#' @param perm_inv The `inv` matrix from [vw_perm_matrix()].
-#'
-#' @details
-#' The tested term is identified by its column in the design matrix, not by a
-#' formula term. These are not interchangeable: a factor with three levels
-#' contributes two design columns, neither of which is a formula term on its
-#' own, so the reduced model is built by dropping a *column* of \eqn{X}.
-#'
-#' \strong{On weights.} The weights are folded into the fixed design vectors
-#' (`hk`, `Q`, `w` itself) *before* they are re-indexed by the inverse
-#' permutation. This is not interchangeable with whitening the residuals and
-#' then permuting them: \eqn{\sqrt{w}} belongs to an observation *row*, while a
-#' permutation moves residuals between rows, so
-#' \eqn{D_{\sqrt w} P R_0 \neq P D_{\sqrt w} R_0}. Getting this the wrong way
-#' round leaves unweighted runs correct and weighted runs quietly wrong.
-#'
-#' @returns A `list` with one element per imputed dataset, each holding the
-#'   reduced design `Xr` and projection `Hr`, the permutation-indexed matrices
-#'   `G` (for the coefficient) and `Gw` (for the residual norm), the
-#'   weight-scaled orthonormal basis `Qsw`, and the scalars needed to turn those
-#'   into a t-statistic.
-#'
-#' @seealso [vw_perm_tmaps()], [precompile_lm()].
-#'
-#' @author Serena Defina, 2026.
-#'
-#' @keywords internal
-#'
-vw_fl_reduced <- function(template, k, perm_inv) {
-
-  p <- template$n_terms
-
-  if (k < 1L || k > p) {
-    vw_error("Tested column {.val {k}} is outside the design matrix
-             ({.val {p}} columns).")
-  }
-
-  lapply(seq_len(template$m), function(i) {
-
-    X <- template$X[[i]]
-    w <- template$w[[i]]
-    n <- template$n_obs
-
-    # Unweighted models are just w = 1 throughout
-    wi <- if (is.null(w)) rep.int(1, n) else w
-    sw <- sqrt(wi)
-
-    # ---- Reduced ("nuisance only") model: drop the tested column ------------
-    Xr <- X[, -k, drop = FALSE]
-
-    Hr <- if (ncol(Xr) == 0L) {
-      # Testing the only column: the reduced model is empty, so the nuisance
-      # fitted values are 0 and the residuals are the data itself
-      NULL
-    } else {
-      XrtXi <- chol2inv(chol(crossprod(Xr * sw)))
-      tcrossprod(XrtXi, Xr) * rep(wi, each = ncol(Xr))
-    }
-
-    # ---- Permutation-indexed design vectors --------------------------------
-    # Row k of the full projection H. Note H %*% X = I, so this row annihilates
-    # every *other* column of X, which is why the nuisance fitted values drop
-    # out of the permuted coefficient entirely (see `vw_perm_tmaps()`).
-    hk <- template$H[[i]][k, ]
-
-    # Orthonormal basis of the column space of the whitened design, scaled by
-    # sqrt(w) *before* permutation (see Details)
-    Q <- qr.Q(qr(X * sw))
-
-    list(Xr = Xr,
-         Hr = Hr,
-         G  = matrix(hk[perm_inv], nrow = nrow(perm_inv)),   # nperm x n
-         Gw = matrix(wi[perm_inv], nrow = nrow(perm_inv)),   # nperm x n
-         Qsw = Q * sw,                                       # n x p
-         inv = perm_inv,
-         dXtX_k = template$XtX_inv[[i]][k, k],
-         df = template$df,
-         p = p,
-         n = n)
-  })
-}
-
-
-#' @title Permuted t-statistic maps for a chunk of vertices
-#'
-#' @description
-#' Returns the t-statistic of the tested term under every permutation, for a
-#' whole chunk of vertices at once, without ever refitting a model.
-#'
-#' @param Y Numeric matrix of brain data: one **row per observation** (already
-#'   restricted and ordered to `template$keep`) and one **column per vertex**.
-#' @param prep The output of [vw_fl_reduced()].
-#' @param m Number of (imputed) datasets.
-#' @param perm_block Number of permutations handled per matrix product. Trades
-#'   memory for speed, see Details. Default: 250.
-#'
-#' @details
-#' \strong{Why this is fast.} Freedman-Lane builds the permuted data as
-#' \eqn{Y^*_\pi = F_0 + P_\pi R_0}, where \eqn{F_0} and \eqn{R_0} are the fitted
-#' values and residuals of the reduced model. Refitting the full model then
-#' gives, for the tested column \eqn{k},
-#'
-#' \deqn{\hat\beta_{k,\pi} = h_k^\top (F_0 + P_\pi R_0) = h_k^\top P_\pi R_0}
-#'
-#' because \eqn{H X = I} makes \eqn{h_k} orthogonal to every column of the
-#' reduced design, so \eqn{h_k^\top F_0 = 0}. Re-indexing \eqn{h_k} by the
-#' inverse permutation turns *all* permuted coefficients into a single matrix
-#' product. The residual sums of squares follow the same way, using
-#' \eqn{\lVert (I - QQ^\top) v \rVert^2 = \lVert v \rVert^2 - \lVert Q^\top v
-#' \rVert^2}.
-#'
-#' So each chunk of vertices costs a couple of matrix products rather than
-#' `nperm` model fits, and the brain data is read once.
-#'
-#' \strong{`perm_block`.} The residual-norm term needs an
-#' `nperm * p` x `n_obs` matrix, which can get large. Permutations are therefore
-#' processed in blocks, bounding that at `perm_block * p` x `n_obs` while
-#' keeping the products big enough for BLAS to be worth it.
-#'
-#' Results are pooled across imputed datasets with Rubin's rules, exactly as the
-#' unpermuted fit is (see [vw_pool_fast()]).
-#'
-#' @returns A numeric matrix of t-statistics with one row per permutation and
-#'   one column per vertex in the chunk.
-#'
-#' @seealso [vw_fl_reduced()], [vw_tfce_correct()].
-#'
-#' @references
-#' Freedman, D. and Lane, D. (1983). A nonstochastic interpretation of reported
-#' significance levels. *Journal of Business and Economic Statistics*, 1, 292-298.
-#'
-#' Winkler, A.M., Ridgway, G.R., Webster, M.A., Smith, S.M. and Nichols, T.E.
-#' (2014). Permutation inference for the general linear model. *NeuroImage*,
-#' 92, 381-397.
-#'
-#' @author Serena Defina, 2026.
-#'
-#' @keywords internal
-#'
-vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
-
-  nperm <- nrow(prep[[1]]$G)
-  n_vert <- ncol(Y)
-
-  qhat <- vector("list", m)
-  se <- vector("list", m)
-
-  for (i in seq_len(m)) {
-
-    pi_ <- prep[[i]]
-    p <- pi_$p
-
-    # ---- Reduced model fitted values and residuals -------------------------
-    R0 <- if (is.null(pi_$Hr)) {
-      Y
-    } else {
-      Y - pi_$Xr %*% (pi_$Hr %*% Y)
-    }
-
-    # ---- Permuted coefficient of the tested term: one matrix product -------
-    b_k <- pi_$G %*% R0                       # nperm x n_vert
-
-    # ---- Permuted residual sums of squares ---------------------------------
-    # ||D_sqrt(w) P R0||^2, permutation-invariant only when unweighted, so the
-    # weights are re-indexed along with everything else
-    rss <- pi_$Gw %*% (R0 * R0)               # nperm x n_vert
-
-    # ... minus the part explained by the full design
-    for (start in seq.int(1L, nperm, by = perm_block)) {
-
-      idx <- seq.int(start, min(start + perm_block - 1L, nperm))
-
-      # Stack t(Qsw[inv, ]) for each permutation in this block
-      Gq <- do.call(rbind, lapply(idx, function(pp) {
-        t(pi_$Qsw[pi_$inv[pp, ], , drop = FALSE])
-      }))                                     # (length(idx) * p) x n
-
-      QtR <- Gq %*% R0                        # (length(idx) * p) x n_vert
-
-      for (j in seq_along(idx)) {
-        rows <- ((j - 1L) * p + 1L):(j * p)
-        rss[idx[j], ] <- rss[idx[j], ] - colSums(QtR[rows, , drop = FALSE]^2)
-      }
-    }
-
-    # Numerical safety: a tiny negative value here is round-off on a
-    # near-perfect fit
-    rss[rss <= 0] <- NA_real_
-
-    qhat[[i]] <- b_k
-    se[[i]] <- sqrt(pi_$dXtX_k * rss / pi_$df)
-  }
-
-  # Pool over imputed datasets with Rubin's rules, as the unpermuted fit does
-  pooled <- vw_pool_fast(qhat = qhat, se = se, m = m, df_com = prep[[1]]$df,
-                         pvalue_method = "t")
-
-  tmap <- pooled$t
-  tmap[!is.finite(tmap)] <- 0
-
-  tmap
-}
-
-
 # ── Restricted permutation (exchangeability blocks) ───────────────────────────
 #
 # Unrestricted permutation assumes every observation is exchangeable under the
@@ -531,6 +315,222 @@ vw_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
                         perm = perm$perm,
                         icc_resolution = icc_resolution)
   }
+}
+
+
+#' @title Pre-compute everything a Freedman-Lane permutation run needs
+#'
+#' @description
+#' Prepares the reduced ("nuisance only") model for testing one term, plus the
+#' permutation-indexed design vectors that [vw_perm_tmaps()] multiplies the
+#' brain data by.
+#'
+#' Nothing here depends on the brain data, so this is computed once per tested
+#' term rather than once per chunk of vertices.
+#'
+#' @param template A `vw_lm_template`, see [precompile_lm()].
+#' @param k Integer index of the design-matrix **column** being tested.
+#' @param perm_inv The `inv` matrix from [vw_perm_matrix()].
+#'
+#' @details
+#' The tested term is identified by its column in the design matrix, not by a
+#' formula term. These are not interchangeable: a factor with three levels
+#' contributes two design columns, neither of which is a formula term on its
+#' own, so the reduced model is built by dropping a *column* of \eqn{X}.
+#'
+#' \strong{On weights.} The weights are folded into the fixed design vectors
+#' (`hk`, `Q`, `w` itself) *before* they are re-indexed by the inverse
+#' permutation. This is not interchangeable with whitening the residuals and
+#' then permuting them: \eqn{\sqrt{w}} belongs to an observation *row*, while a
+#' permutation moves residuals between rows, so
+#' \eqn{D_{\sqrt w} P R_0 \neq P D_{\sqrt w} R_0}. Getting this the wrong way
+#' round leaves unweighted runs correct and weighted runs quietly wrong.
+#'
+#' @returns A `list` with one element per imputed dataset, each holding the
+#'   reduced design `Xr` and projection `Hr`, the permutation-indexed matrices
+#'   `G` (for the coefficient) and `Gw` (for the residual norm), the
+#'   weight-scaled orthonormal basis `Qsw`, and the scalars needed to turn those
+#'   into a t-statistic.
+#'
+#' @seealso [vw_perm_tmaps()], [precompile_lm()].
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_fl_reduced <- function(template, k, perm_inv) {
+
+  p <- template$n_terms
+
+  if (k < 1L || k > p) {
+    vw_error("Tested column {.val {k}} is outside the design matrix
+             ({.val {p}} columns).")
+  }
+
+  lapply(seq_len(template$m), function(i) {
+
+    X <- template$X[[i]]
+    w <- template$w[[i]]
+    n <- template$n_obs
+
+    # Unweighted models are just w = 1 throughout
+    wi <- if (is.null(w)) rep.int(1, n) else w
+    sw <- sqrt(wi)
+
+    # ---- Reduced ("nuisance only") model: drop the tested column ------------
+    Xr <- X[, -k, drop = FALSE]
+
+    Hr <- if (ncol(Xr) == 0L) {
+      # Testing the only column: the reduced model is empty, so the nuisance
+      # fitted values are 0 and the residuals are the data itself
+      NULL
+    } else {
+      XrtXi <- chol2inv(chol(crossprod(Xr * sw)))
+      tcrossprod(XrtXi, Xr) * rep(wi, each = ncol(Xr))
+    }
+
+    # ---- Permutation-indexed design vectors --------------------------------
+    # Row k of the full projection H. Note H %*% X = I, so this row annihilates
+    # every *other* column of X, which is why the nuisance fitted values drop
+    # out of the permuted coefficient entirely (see `vw_perm_tmaps()`).
+    hk <- template$H[[i]][k, ]
+
+    # Orthonormal basis of the column space of the whitened design, scaled by
+    # sqrt(w) *before* permutation (see Details)
+    Q <- qr.Q(qr(X * sw))
+
+    list(Xr = Xr,
+         Hr = Hr,
+         G  = matrix(hk[perm_inv], nrow = nrow(perm_inv)),   # nperm x n
+         Gw = matrix(wi[perm_inv], nrow = nrow(perm_inv)),   # nperm x n
+         Qsw = Q * sw,                                       # n x p
+         inv = perm_inv,
+         dXtX_k = template$XtX_inv[[i]][k, k],
+         df = template$df,
+         p = p,
+         n = n)
+  })
+}
+
+
+#' @title Permuted t-statistic maps for a chunk of vertices
+#'
+#' @description
+#' Returns the t-statistic of the tested term under every permutation, for a
+#' whole chunk of vertices at once, without ever refitting a model.
+#'
+#' @param Y Numeric matrix of brain data: one **row per observation** (already
+#'   restricted and ordered to `template$keep`) and one **column per vertex**.
+#' @param prep The output of [vw_fl_reduced()].
+#' @param m Number of (imputed) datasets.
+#' @param perm_block Number of permutations handled per matrix product. Trades
+#'   memory for speed, see Details. Default: 250.
+#'
+#' @details
+#' \strong{Why this is fast.} Freedman-Lane builds the permuted data as
+#' \eqn{Y^*_\pi = F_0 + P_\pi R_0}, where \eqn{F_0} and \eqn{R_0} are the fitted
+#' values and residuals of the reduced model. Refitting the full model then
+#' gives, for the tested column \eqn{k},
+#'
+#' \deqn{\hat\beta_{k,\pi} = h_k^\top (F_0 + P_\pi R_0) = h_k^\top P_\pi R_0}
+#'
+#' because \eqn{H X = I} makes \eqn{h_k} orthogonal to every column of the
+#' reduced design, so \eqn{h_k^\top F_0 = 0}. Re-indexing \eqn{h_k} by the
+#' inverse permutation turns *all* permuted coefficients into a single matrix
+#' product. The residual sums of squares follow the same way, using
+#' \eqn{\lVert (I - QQ^\top) v \rVert^2 = \lVert v \rVert^2 - \lVert Q^\top v
+#' \rVert^2}.
+#'
+#' So each chunk of vertices costs a couple of matrix products rather than
+#' `nperm` model fits, and the brain data is read once.
+#'
+#' \strong{`perm_block`.} The residual-norm term needs an
+#' `nperm * p` x `n_obs` matrix, which can get large. Permutations are therefore
+#' processed in blocks, bounding that at `perm_block * p` x `n_obs` while
+#' keeping the products big enough for BLAS to be worth it.
+#'
+#' Results are pooled across imputed datasets with Rubin's rules, exactly as the
+#' unpermuted fit is (see [vw_pool_fast()]).
+#'
+#' @returns A numeric matrix of t-statistics with one row per permutation and
+#'   one column per vertex in the chunk.
+#'
+#' @seealso [vw_fl_reduced()], [vw_tfce_correct()].
+#'
+#' @references
+#' Freedman, D. and Lane, D. (1983). A nonstochastic interpretation of reported
+#' significance levels. *Journal of Business and Economic Statistics*, 1, 292-298.
+#'
+#' Winkler, A.M., Ridgway, G.R., Webster, M.A., Smith, S.M. and Nichols, T.E.
+#' (2014). Permutation inference for the general linear model. *NeuroImage*,
+#' 92, 381-397.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
+
+  nperm <- nrow(prep[[1]]$G)
+  n_vert <- ncol(Y)
+
+  qhat <- vector("list", m)
+  se <- vector("list", m)
+
+  for (i in seq_len(m)) {
+
+    pi_ <- prep[[i]]
+    p <- pi_$p
+
+    # ---- Reduced model fitted values and residuals -------------------------
+    R0 <- if (is.null(pi_$Hr)) {
+      Y
+    } else {
+      Y - pi_$Xr %*% (pi_$Hr %*% Y)
+    }
+
+    # ---- Permuted coefficient of the tested term: one matrix product -------
+    b_k <- pi_$G %*% R0                       # nperm x n_vert
+
+    # ---- Permuted residual sums of squares ---------------------------------
+    # ||D_sqrt(w) P R0||^2, permutation-invariant only when unweighted, so the
+    # weights are re-indexed along with everything else
+    rss <- pi_$Gw %*% (R0 * R0)               # nperm x n_vert
+
+    # ... minus the part explained by the full design
+    for (start in seq.int(1L, nperm, by = perm_block)) {
+
+      idx <- seq.int(start, min(start + perm_block - 1L, nperm))
+
+      # Stack t(Qsw[inv, ]) for each permutation in this block
+      Gq <- do.call(rbind, lapply(idx, function(pp) {
+        t(pi_$Qsw[pi_$inv[pp, ], , drop = FALSE])
+      }))                                     # (length(idx) * p) x n
+
+      QtR <- Gq %*% R0                        # (length(idx) * p) x n_vert
+
+      for (j in seq_along(idx)) {
+        rows <- ((j - 1L) * p + 1L):(j * p)
+        rss[idx[j], ] <- rss[idx[j], ] - colSums(QtR[rows, , drop = FALSE]^2)
+      }
+    }
+
+    # Numerical safety: a tiny negative value here is round-off on a
+    # near-perfect fit
+    rss[rss <= 0] <- NA_real_
+
+    qhat[[i]] <- b_k
+    se[[i]] <- sqrt(pi_$dXtX_k * rss / pi_$df)
+  }
+
+  # Pool over imputed datasets with Rubin's rules, as the unpermuted fit does
+  pooled <- vw_pool_fast(qhat = qhat, se = se, m = m, df_com = prep[[1]]$df,
+                         pvalue_method = "t")
+
+  tmap <- pooled$t
+  tmap[!is.finite(tmap)] <- 0
+
+  tmap
 }
 
 

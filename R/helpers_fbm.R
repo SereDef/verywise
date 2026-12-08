@@ -134,6 +134,7 @@ fbm_col_has_na <- function(X, n_cores = 1,
     row.mask = row.mask, col.mask = col.mask, verbose = verbose)
 }
 
+
 #' @title Generate a set of backing file (bk) names
 #' @keywords internal
 build_output_bks <- function(result_path, res_bk_names, verbose = TRUE) {
@@ -188,4 +189,51 @@ build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
   
   bigstatsr::FBM(nrow = nrow, ncol = ncol, init = init, type = precision, backingfile = res_bk_path)
   
+}
+
+
+#' @title Create the file-backed containers for the model results
+#'
+#' @description
+#' One [bigstatsr::FBM] per statistic, all with one column per vertex. The
+#' names (and order) of the returned list are the `stat_names` understood by
+#' [convert_to_mgh()].
+#'
+#' @param result_path Base path of the output files.
+#' @param n_terms Number of (fixed effect) model terms.
+#' @param n_verts Number of vertices in the template.
+#' @param n_resid Number of residuals per vertex (i.e. observations used).
+#' @param n_fit_stats Number of model fit statistics stored per vertex.
+#' @param with_cov Logical, whether to also create a covariance container.
+#' @param verbose Logical.
+#'
+#' @returns A named `list` of [bigstatsr::FBM] objects: `coef`, `se`, `p`,
+#'   `mfit`, `resid` and (optionally) `cov`.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_build_output_fbms <- function(result_path, n_terms, n_verts, n_resid,
+                                 n_fit_stats, with_cov = FALSE, verbose = FALSE) {
+
+  # Note: default single precision (32 bits)
+  fbms <- list(
+    # Coefficients, SE and P-values
+    coef = build_output_fbm(result_path, "coef", nrow = n_terms, ncol = n_verts,
+                            verbose = verbose),
+    se   = build_output_fbm(result_path, "se",   nrow = n_terms, ncol = n_verts),
+    p    = build_output_fbm(result_path, "p",    nrow = n_terms, ncol = n_verts),
+    # Fit statistics
+    mfit = build_output_fbm(result_path, "mfit", nrow = n_fit_stats, ncol = n_verts),
+    # Residuals
+    resid = build_output_fbm(result_path, "resid", nrow = n_resid, ncol = n_verts)
+  )
+
+  # Covariance between two terms
+  if (with_cov) {
+    fbms$cov <- build_output_fbm(result_path, "cov", nrow = 1, ncol = n_verts)
+  }
+
+  fbms
 }

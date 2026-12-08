@@ -150,6 +150,115 @@ vw_pool <- function(out_stats, m, n_terms,
   )
 }
 
+
+#' @title Vectorized pooling of linear model estimates across imputed datasets
+#'
+#' @description
+#' Applies Rubin's rules to estimates and standard errors for many outcomes
+#' (i.e. vertices) at once. This is the matrix equivalent of [vw_pool()], which
+#' operates one vertex at a time.
+#'
+#' @param qhat A `list` of `m` matrices of point estimates
+#'   (`n_terms` x `n_vertices`).
+#' @param se A `list` of `m` matrices of standard errors, same dimensions as
+#'   `qhat`.
+#' @param m Integer, the number of (imputed) datasets.
+#' @param df_com Residual degrees of freedom of the complete-data model. Used
+#'   for the Barnard-Rubin degrees of freedom adjustment (see
+#'   [barnard.rubin()]). Default: `Inf`.
+#' @param pvalue_method Either `"t"` (default) or `"t-as-z"`, see [chunk_lm()].
+#' @param min_pvalue Numeric lower bound for p-values. Default: `2^-149`.
+#'
+#' @returns A `list` with the pooled `coef`, `se`, `t` and `p` matrices (and the
+#'   degrees of freedom `df` used for the p-values).
+#'
+#' @references
+#' Rubin, D.B. (1987). *Multiple Imputation for Nonresponse in Surveys*.
+#' New York: John Wiley and Sons.
+#'
+#' Barnard, J. and Rubin, D.B. (1999). Small sample degrees of freedom with
+#' multiple imputation. *Biometrika*, 86, 948-955.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @export
+#'
+vw_pool_fast <- function(qhat,
+                         se,
+                         m = length(qhat),
+                         df_com = Inf,
+                         pvalue_method = "t",
+                         min_pvalue = 2^-149) {
+
+  if (m == 1L) {
+
+    coef <- qhat[[1]]
+    se_p <- se[[1]]
+    df <- df_com
+
+  } else {
+
+    # Pooled coefficient
+    coef <- Reduce(`+`, qhat) / m
+    # Within-imputation variance (mean squared SE)
+    ubar <- Reduce(`+`, lapply(se, function(s) s * s)) / m
+    # Between-imputation variance
+    b <- Reduce(`+`, lapply(qhat, function(q) (q - coef)^2)) / (m - 1)
+    # Total variance
+    tvar <- ubar + (1 + 1 / m) * b
+
+    se_p <- sqrt(tvar)
+
+    # Barnard-Rubin adjusted degrees of freedom
+    df <- barnard.rubin(lambda = (1 + 1 / m) * b / tvar, m = m, dfcom = df_com)
+  }
+
+  tval <- coef / se_p
+
+  pval <- if (pvalue_method == "t-as-z") {
+    2 * stats::pnorm(-abs(tval))
+  } else {
+    2 * stats::pt(-abs(tval), df = df)
+  }
+
+  # pt() / pnorm() drop the dim attribute when `df` is a matrix
+  dim(pval) <- dim(tval)
+
+  pval[pval < min_pvalue] <- min_pvalue
+
+  list(coef = coef, se = se_p, t = tval, p = pval, df = df)
+}
+
+
+#' @title Pool the covariance between two terms across imputed datasets
+#'
+#' @param cov_w List of `m` within-imputation covariance vectors (one value
+#'   per vertex).
+#' @param qhat List of `m` coefficient matrices (`n_terms` x `n_vertices`).
+#' @param cov_eff Integer vector of length two: the two term indices.
+#' @param m Number of (imputed) datasets.
+#'
+#' @returns A 1 x `n_vertices` matrix.
+#'
+#' @keywords internal
+#' @noRd
+.pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
+
+  if (m == 1) return(matrix(cov_w[[1]], nrow = 1L))
+
+  # Within-imputation covariance
+  ubar_cov <- Reduce(`+`, cov_w) / m
+  # Between-imputation covariance
+  e1 <- do.call(rbind, lapply(qhat, function(q) q[cov_eff[1], ]))
+  e2 <- do.call(rbind, lapply(qhat, function(q) q[cov_eff[2], ]))
+  e1 <- e1 - rep(colMeans(e1), each = m)
+  e2 <- e2 - rep(colMeans(e2), each = m)
+  b_cov <- colSums(e1 * e2) / (m - 1)
+
+  matrix(ubar_cov + (1 + 1 / m) * b_cov, nrow = 1L)
+}
+
+
 #' @title
 #' Pooled degrees of freedom calculation
 #'

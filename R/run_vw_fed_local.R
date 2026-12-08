@@ -345,3 +345,62 @@ run_vw_fed_local <- function(
 
   return(c(site_info, XtY = XtY, psumsY = psumsY))
 }
+
+
+#' @title Compress a site's results into a tar.gz archive
+#'
+#' @description
+#' Creates a gzip-compressed tar archive containing a sufficient statistics
+#' from the local site. The archive is written to the output directory and 
+#' can be safely shared among insititutions
+#'
+#' @param outp_dir Character scalar. Directory containing the local output files
+#'   to be packaged (e.g., FBM `.rds` + `.bk` pairs and other `.rds` objects).
+#' @param site_name Character scalar. Site identifier used as the archive basename
+#'   (output file will be `{site_name}.tar.gz`).
+#' @param then_rm_files Logical. Remove input files after compressing them? 
+#'   Default: TRUE.
+#'
+#' @return Invisibly returns `NULL`. Called for its side effect of creating the
+#'   `{site_name}.tar.gz` file.
+#'
+#' @examples
+#' \dontrun{
+#' # Suppose outp_dir contains:
+#' #   XtY.rds, XtY.bk, psumsY.rds, psums.bk, static.rds
+#' compress_local(outp_dir = "path/to/site_outputs", site_name = "siteA")
+#' # Creates "siteA.tar.gz" in `outp_dir`.
+#' }
+#'
+#' @author Serena Defina, 2026.
+#' 
+#' @export
+#' 
+compress_local <- function(outp_dir, site_name, then_rm_files = TRUE) {
+
+  files_to_tar <- list.files(
+    path = outp_dir,
+    # Only this site's files (several sites may share an output directory)
+    pattern = paste0("^", gsub("([.|()\\\\^{}+$*?\\[\\]])", "\\\\\\1", site_name),
+                     "\\..*(XtY\\.rds|XtY\\.bk|psumsY\\.rds|psumsY\\.bk|static\\.rds)$"),
+    full.names = FALSE)
+  
+  # Define the output tar path (absolute path so it's valid after setwd)
+  tar_path <- file.path(normalizePath(outp_dir), paste0(site_name, ".tar.gz"))
+  
+  # Temporarily change working directory so files are stored without path prefixes
+  old_wd <- setwd(outp_dir)
+  on.exit(setwd(old_wd))
+  
+  # Create tar
+  utils::tar(
+    tarfile = tar_path,
+    files = files_to_tar,
+    compression = "gzip",
+    tar = "internal" # cross-platform compatibility
+  )
+
+  if (then_rm_files) file.remove(files_to_tar)
+    
+  invisible(NULL)
+}

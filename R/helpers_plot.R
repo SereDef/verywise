@@ -1,92 +1,3 @@
-#' Validate and load hemisphere data
-#'
-#' @description
-#' Checks if the input is a valid file path or numeric vector. If a `.mgh` file 
-#' path is provided, it automatically loads it. Validates that the number of 
-#' vertices matches the specified FreeSurfer template.
-#'
-#' @param hemi A numeric vector, a character string representing a file path 
-#'   (e.g., `.mgh`, `.gii`), or `NULL`.
-#' @param fs_template A character string specifying the FreeSurfer template 
-#'   (e.g., `"fsaverage5"`, `"fsaverage"`).
-#'
-#' @return A numeric vector representing the surface data, or `NULL` if the input is `NULL`.
-#' 
-check_hemi <- function(hemi, fs_template) {
-  
-  if (is.null(hemi)) return(hemi)  # empty or file path: skip check
-  
-  hemi_name <- deparse(substitute(hemi))
-  
-  if (is.character(hemi)) {
-    if (!file.exists(hemi)) vw_error("{hemi_name} file not found: {.file {hemi}}")
-    
-    if (grepl('\\.mgh$', hemi, ignore.case = TRUE)) {
-      hemi <- load.mgh(hemi)
-    } else {
-      # nilearn.surface.load_surf_data()
-      nilearn_surf_ext <- c("\\.mgz$", "\\.gii$", "\\.nii$",
-                            "\\.nii\\.gz$", "\\.npy$", "\\.txt$", "\\.csv$")
-    
-      if (!any(grepl(paste(nilearn_surf_ext, collapse = "|"), hemi, ignore.case = TRUE)))
-          vw_message(c("!" = "{hemi_name}: unrecognised file extension in {.file {basename(hemi)}}.",
-                      " " = "nilearn will attempt to load it anyway but things may get weird.",
-                      ">" = "try reading it in yourself and providing a vector instead, or using 
-                      one of the supported extensions (e.g. .mgh, .mgz, .csv... see `nilearn.surface.load_surf_data()`)"
-      ))
-
-      return(hemi)
-    }
-  }
-
-  hemi <- as.numeric(hemi)
-
-  n_vert <- count_vertices(fs_template)
-
-  if (length(hemi) < n_vert) {
-    vw_error("{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
-      {fs_template} template ({n_vert}), set `fs_template` to the correct resolution.")
-  }
-
-  if (length(hemi) > n_vert) {
-      vw_message("!" = "{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
-      {fs_template} template ({n_vert}), I will try to subset it.")
-  }
-
-  hemi
-}
-
-#' Validate a logical surface mask
-#'
-#' @description
-#' Ensures the provided mask is a logical vector and matches the vertex 
-#' resolution of the specified FreeSurfer template.
-#'
-#' @param mask A logical vector used for thresholding, or `NULL`.
-#' @param fs_template A character string specifying the FreeSurfer template.
-#'
-#' @return A logical vector, or `NULL` if the input is `NULL`.
-#' 
-check_mask <- function(mask, fs_template) {
-  
-  if (is.null(mask)) return(mask)  # empty or file path: skip check
-  
-  mask_name <- deparse(substitute(mask))
-
-  if (!is.logical(mask)) {
-     vw_error("{.arg {mask_name}} must be a logical vector or NULL.")
-  }
-
-  n_vert <- count_vertices(fs_template)
-
-  if (length(mask) != n_vert) {
-      vw_message("!" = "{mask_name} vector length ({.warn {length(mask)}}) does not match 
-      {fs_template} template ({n_vert}), I will try to subset it.")
-  }
-
-  mask
-}
-
 #' Resolve FreeSurfer surface mesh location
 #'
 #' @description
@@ -128,7 +39,7 @@ resolve_mesh <- function(fs_template, fs_home, verbose = TRUE) {
   NULL 
 }
 
-# ===========================================================================================
+
 #' Load and threshold coefficient maps
 #'
 #' @description
@@ -216,6 +127,7 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
   list(coef = coef, mask = mask)
 }
 
+
 #' Load threshold significance maps
 #'
 #' Internal helper to locate and load specific threshold `.mgh` files
@@ -279,88 +191,69 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
   return(load.mgh(file))
 }
 
-# =============================================================================================
-#' Compute vertex-wise differences between two maps
-#'
-#' @description
-#' Calculates the absolute difference (`a - b`) between two cortical surface maps 
-#' for both the left and right hemispheres. Prints statistical summaries of the 
-#' difference distribution.
-#'
-#' @param lh_a,lh_b Left hemisphere data maps (numeric vectors or file paths) to contrast.
-#' @param rh_a,rh_b Right hemisphere data maps (numeric vectors or file paths) to contrast.
-#' @param label_a Character string representing the name of the first map (`a`).
-#' @param label_b Character string representing the name of the second map (`b`).
-#' @param cutoffs Numeric vector of absolute-difference thresholds to report,
-#'   in addition to the base `a < b` comparison at 0. For each nonzero cutoff
-#'   `c`, prints the count/percentage of vertices where `a` exceeds `b` by more
-#'   than `c`, and where `b` exceeds `a` by more than `c`. `0` is always
-#'   included even if not explicitly passed. Default: `0`.
-#' @param digits Integer, number of decimal places for the summary statistics
-#'   row. Default: `3`.
-#'
-#' @return A named list containing `lh` and `rh` numeric vectors representing 
-#'   the calculated differences (`a - b`).
-#' @export
-#' 
-vw_diff <- function(lh_a = NULL, lh_b = NULL,
-                    rh_a = NULL, rh_b = NULL,
-                    label_a = "a", label_b = "b", 
-                    cutoffs = 0, digits = 3) {
+
+# Session-level init flag
+# Avoids querying reticulate::py (which is NULL before first Python call).
+.vw_surf_env <- new.env(parent = emptyenv())
+
+
+.vw_surf_env$ready <- FALSE
+
+
+.vw_surf_init_py <- function() {
+  if (isTRUE(.vw_surf_env$ready)) return(invisible(NULL))
+
+  # Ensure reticulate is available
+  require_packages('reticulate', call_fn = 'plot_vw_surf')
+
+  req_pkgs <- c("nilearn", "numpy", "matplotlib", "plotly", "kaleido", 
+                "choreographer", "logistro")
   
-  lh_diff <- .hemi_diff(.resolve_map(lh_a), .resolve_map(lh_b), "lh")
-  rh_diff <- .hemi_diff(.resolve_map(rh_a), .resolve_map(rh_b), "rh")
+  # Declare requirements
+  reticulate::py_require(req_pkgs)
 
-  all_diff <- c(lh_diff, rh_diff)
-
-  diff_summary <- .print_diff_stats(all_diff, label_a = label_a, label_b = label_b,
-                                    digits = digits)
+  missing_pkgs <- Filter(
+    function(x) !reticulate::py_module_available(x), req_pkgs)
   
-  cutoffs <- sort(unique(c(0, cutoffs)))
-
-  for (cutoff in cutoffs) {
-    .print_diff_cutoff(all_diff, cutoff = cutoff, label_a = label_a, label_b = label_b,
-                        n_finite = diff_summary$n_finite)
+  if (length(missing_pkgs) > 0) {
+    vw_error(c(
+      "Surface plotting requires Python packages that are not available:",
+      "i" = "Missing: {.pkg {missing_pkgs}}",
+      "i" = "{.pkg verywise} tries to auto-configure these, but this fails if you are using a custom Python setup (e.g., on an HPC cluster) or have {.envvar RETICULATE_PYTHON} set.",
+      " " = "To fix this, choose one of the following options:",
+      "*" = "Unset {.envvar RETICULATE_PYTHON} in your {.file .Renviron} and restart R to let {.pkg verywise} manage the environment.",
+      "*" = "Install the missing packages in your active Python environment via the terminal:",
+      " " = " {.code pip install {paste(missing_pkgs, collapse = ' ')}}",
+      " " = " Then ensure your {.file .Renviron} points directly to that environment's Python:",
+      " " = " {.code RETICULATE_PYTHON=/path/to/your/venv/bin/python}"
+    ))
   }
 
-  return(list('lh' = lh_diff, 'rh' = rh_diff))
+  patch_file <- system.file("python", "patch_kaleido.py", package = "verywise")
+  main_file <- system.file("python", "plot_vw_surf.py", package = "verywise")
+
+  if (!nzchar(main_file))
+    stop("verywise: could not find inst/python/plot_vw_surf.py - ",
+         "try reinstalling the package.", call. = FALSE)
+  
+  # Apply the kaleido/orjson patch before loading the renderer
+  reticulate::py_run_string(
+    paste(readLines(patch_file), collapse = "\n")
+  )
+  
+  py_code <- paste(readLines(main_file), collapse = "\n")
+
+  tryCatch(
+    reticulate::py_run_string(py_code),
+    # reticulate::source_python(py_file),
+    error = function(e) stop(
+      "verywise: failed to load Python brain-plot renderer.\n",
+      "Ensure nilearn, matplotlib, and numpy are installed.\n",
+      "Original error: ", conditionMessage(e),
+      call. = FALSE
+    )
+  )
+  
+  .vw_surf_env$ready <- TRUE
+  invisible(NULL)
 }
-
-#' Subtract hemisphere maps safely
-#'
-#' Internal helper to subtract map `b` from `a` with sanity and length checks.
-#'
-#' @keywords internal
-#' @noRd
-.hemi_diff <- function(a, b, hemi) {
-    if (is.null(a) && is.null(b)) return(NULL)
-
-    if (is.null(a) || is.null(b)) {
-      which_null <- if (is.null(a)) "a" else "b"
-      vw_error(c("{hemi}_{which_null} is NULL", 
-      "i" = "You must supply both {hemi}_a and {hemi}_b, for a diff to be calculated."))
-    }
-    
-    if (length(a) != length(b)) {
-      vw_error(c("{hemi}_a and {hemi}_b have different lengths ({length(a)} vs {length(b)}).",
-        "i" = "Both maps must be on the same surface template."
-      ))
-    }
-
-    a - b
-}
-
-#' Resolve map input to numeric vector
-#'
-#' Internal helper to load an MGH file if a character path is provided, 
-#' or return the object directly if it's already a numeric vector.
-#'
-#' @keywords internal
-#' @noRd
-.resolve_map <- function(x) {
-  if (is.character(x)) return(load.mgh(x))
-  if (is.null(x) || is.numeric(x)) return(x)
-  vw_error("{.arg {deparse(substitute(x))}} must be a numeric vector or a file path, not {.cls {class(x)}}.")
-}
-
-

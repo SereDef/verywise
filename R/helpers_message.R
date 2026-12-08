@@ -1,4 +1,3 @@
-
 VW_THEME <- list(
   ".val"  = list(color = "blue", "font-weight" = "bold"),
   ".val2" = list(color = "blue"),
@@ -94,6 +93,7 @@ vw_message <- function(..., verbose = TRUE, type = NULL) {
   invisible(NULL)
 }
 
+
 #' @title Themed error
 #'
 #' @description
@@ -118,6 +118,7 @@ vw_error <- function(msg, ..., call = rlang::caller_env()) {
   cli::cli_abort(msg, ..., call = call, .envir = rlang::caller_env())
 }
 
+
 # ---------------------------------------------------------------------------
 # Internal dispatchers
 # ---------------------------------------------------------------------------
@@ -139,6 +140,7 @@ vw_error <- function(msg, ..., call = rlang::caller_env()) {
   )
   invisible(NULL)
 }
+
 
 #' @keywords internal
 .cli_table <- function(tab, title = NULL) {
@@ -175,9 +177,9 @@ cli_round <- function(x, digits) {
   structure(x, n_digits = digits, class = c("cli_round", class(x)))
 }
 
+
 # S3 method dispatched automatically by {.val {...}} via cli_format()
 #' @exportS3Method cli::cli_format
 cli_format.cli_round <- function(x, style = NULL, ...) {
   formatC(unclass(x), digits = attr(x, "n_digits"), format = "f")
 }
-

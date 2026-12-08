@@ -27,65 +27,6 @@ check_formula <- function(formula, measure_control = TRUE,
 }
 
 
-#' @title Locate the brain measure in a model formula
-#'
-#' @description
-#' The brain (surface) measure is the variable whose name starts with `vw_`. It
-#' can be either the **outcome** (left-hand side, e.g.
-#' `vw_thickness ~ age + sex`) or, in [run_vw_lm()] only, the **exposure**
-#' (right-hand side, e.g. `bmi ~ vw_thickness + age + sex`). In the latter case
-#' it may also enter interactions (`bmi ~ vw_thickness * sex`).
-#'
-#' @param formula A model formula.
-#'
-#' @returns A `list` with elements `role` (`"outcome"` or `"exposure"`), `var`
-#'   (the name of the brain variable) and `outcome` (the name of the outcome
-#'   variable, identical to `var` when the brain is the outcome).
-#'
-#' @author Serena Defina, 2026.
-#'
-#' @keywords internal
-#'
-vw_brain_role <- function(formula) {
-
-  has_lhs <- length(formula) == 3L
-
-  lhs <- if (has_lhs) all.vars(formula[[2L]]) else character(0)
-  rhs <- all.vars(formula[[length(formula)]])
-
-  brain_lhs <- grep("^vw_", lhs, value = TRUE)
-  brain_rhs <- unique(grep("^vw_", rhs, value = TRUE))
-
-  if (length(brain_rhs) == 0L) {
-    # Brain as outcome (the default). NOTE: when no `vw_` variable is found at
-    # all, the first variable is returned, so that `check_measure()` can tell
-    # the user it is not a valid brain metric.
-    var <- all.vars(formula)[1]
-    return(list(role = "outcome", var = var, outcome = var))
-  }
-
-  if (length(brain_lhs) > 0L) {
-    vw_error(c("x" = "Brain measures found on both sides of `formula`:
-                      {.val {c(brain_lhs, brain_rhs)}}.",
-               "i" = "Only one brain measure per model is supported, either as
-                      the outcome or as the exposure."))
-  }
-
-  if (length(brain_rhs) > 1L) {
-    vw_error(c("x" = "More than one brain measure on the right-hand side of
-                      `formula`: {.val {brain_rhs}}.",
-               "i" = "Only one brain measure per model is supported."))
-  }
-
-  if (length(lhs) != 1L) {
-    vw_error(c("x" = "When the brain measure is the exposure, `formula` needs a
-                      single (phenotype) outcome variable on its left-hand side.",
-               "i" = "For example: {.code bmi ~ {brain_rhs} + age + sex}."))
-  }
-
-  list(role = "exposure", var = brain_rhs, outcome = lhs)
-}
-
 check_measure <- function(measure, 
                           fs_metrics = c("thickness", "area", "area.pial", "curv", "jacobian_white", "pial", "pial_lgi", "sulc", "volume",
                                          "w_g.pct", "white.H", "white.K")) {
@@ -98,39 +39,72 @@ check_measure <- function(measure,
   
 }
 
-check_path <- function(dir_path, create_if_not = FALSE) { # file_exists = NULL
 
-  param_name <- deparse(substitute(dir_path))
+#' @title Validate the settings shared by all vertex-wise pipelines
+#'
+#' @description
+#' Checks the numeric parameters that every `run_*` function accepts and, when
+#' Monte Carlo cluster correction is requested, the FreeSurfer set-up.
+#'
+#' @param seed Integer random seed.
+#' @param chunk_size Number of vertices processed per chunk.
+#' @param n_cores Number of CPU cores requested.
+#' @param mtc Multiple testing correction strategies, already resolved with
+#'   [check_mtc()] by the caller. Any of `"mcz"`, `"rft"`, `"fdr"` (and
+#'   `"tfce"`, which needs no validation here), see Details.
+#'   Default: `"mcz"`.
+#' @param fwhm Smoothing kernel full-width half-maximum, or `NULL` to skip the
+#'   check (e.g. in [run_vw_meta()], where it is read from the input studies).
+#' @param mcz_thr,cwp_thr Cluster-forming and cluster-wise p-value thresholds.
+#' @param FS_HOME FreeSurfer home directory.
+#' @param verbose Logical.
+#'
+#' @details
+#' `mcz_thr` is validated differently depending on the method(s) requested.
+#' `"mcz"` can only use the thresholds FreeSurfer ships Monte Carlo simulation
+#' tables for, so it is restricted to that set. `"rft"` passes the threshold
+#' straight to `mri_surfcluster --thmin` as a continuous
+#' \eqn{-\log_{10}(p)} value, so any value in \[10, 50\] is allowed there.
+#'
+#' @returns The (possibly reduced) number of cores to use, see `check_cores()`.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_validate_common <- function(seed, chunk_size, n_cores,
+                               mtc = "fdr",
+                               fwhm = NULL,
+                               mcz_thr = 30,
+                               cwp_thr = 0.025,
+                               FS_HOME = Sys.getenv("FREESURFER_HOME"),
+                               verbose = TRUE) {
 
-  if (param_name == "outp_dir" & is.null(dir_path)) {
-    outp_dir <- file.path(getwd(), "verywise_results")
-    vw_message(c("!"="output directory unspecified, which is not recommended.",
-                 "i"="You can find the results at {.file {outp_dir}}"))
-    dir.create(outp_dir, showWarnings = FALSE)
-    return(outp_dir)
-  }
+  check_numeric_param(seed, integer = TRUE, lower = 0)
+  check_numeric_param(chunk_size, integer = TRUE, lower = 1, upper = 5000) # for memory safety
 
-  if (!dir.exists(dir_path)) {
-    if (create_if_not) {
-      vw_message(c("!"="`{param_name}` specified ({.file {dir_path}}) does not exist.",
-                   " "= "I'll try to create it."))
-      dir.create(dir_path, recursive=TRUE)
+  if (any(MTC_CLUSTER_METHODS %in% mtc)) {
+
+    if (!is.null(fwhm)) check_numeric_param(fwhm, lower = 1, upper = 30)
+    # 0.05 is the conventional maximum, 0.025 the default (Bonferroni-corrected
+    # for analysing two hemispheres), but anything stricter is valid too.
+    # 0 is meaningful: `mri_surfcluster` then reports every cluster unpruned.
+    check_numeric_param(cwp_thr, lower = 0, upper = 0.05)
+
+    if ("mcz" %in% mtc) {
+      # Only the thresholds FreeSurfer ships CSD tables for
+      check_numeric_param(mcz_thr, set = c(13, 20, 23, 30, 33, 40))
     } else {
-      vw_error("`{param_name}` specified ({.file {dir_path}}) does not exist.")
+      # `rft` reads the threshold as a continuous -log10(p) value
+      check_numeric_param(mcz_thr, lower = 10, upper = 50)
     }
+
+    check_freesurfer_setup(FS_HOME, verbose = verbose)
   }
 
-  # Check for files inside the folder [not used in the latest version]
-  # if (!is.null(file_exists)) {
-  #   file_exists <- as.vector(file_exists, mode = 'character')
-  #   for (f in file_exists) {
-  #     file_path <- file.path(dir_path, f)
-  #     if (file.exists(file_path)) return(file_path)
-  #   }
-  # }
-
-  return(dir_path)
+  check_cores(n_cores)
 }
+
 
 check_data_list <- function(data_list, folder_id, formula) {
 
@@ -153,6 +127,7 @@ check_data_list <- function(data_list, folder_id, formula) {
 
   invisible(NULL)
 }
+
 
 check_data_frame <- function(data, folder_id, formula) {
 
@@ -187,36 +162,6 @@ check_data_frame <- function(data, folder_id, formula) {
 }
 
 
-check_stack_file <- function(fixed_terms, outp_dir) {
-
-  stack_ids <- data.frame("stack_number" = seq_along(fixed_terms),
-                          "stack_name" = as.character(fixed_terms),
-                          stringsAsFactors = FALSE)
-
-  stack_file <- file.path(outp_dir, "stack_names.txt")
-
-  if (file.exists(stack_file)) {
-    # Read existing file
-    existing_stack_ids <- utils::read.table(stack_file,
-                                            header = TRUE,
-                                            sep = "\t",
-                                            stringsAsFactors = FALSE)
-    # Compare with new stacks
-    if (!identical(existing_stack_ids, stack_ids)) {
-      stop(sprintf("A `stack_names.txt` file already exists in `%s`", outp_dir),
-           " but its content looks different than expected from your formula. ",
-           "This is not allowed to avoid overwriting results by mistake. ",
-           "Please use different output directories for different models. ",
-           "If overwriting was intentional, please manually delete the existing",
-           " `stack_names.txt` file.")
-    }
-  } else {
-    # Write it
-    utils::write.table(stack_ids, stack_file, sep = "\t", row.names = FALSE)
-  }
-}
-
-
 check_cov_spec <- function(save_cov, fixed_terms) {
   if (is.null(save_cov)) return(NULL)
   
@@ -230,6 +175,7 @@ check_cov_spec <- function(save_cov, fixed_terms) {
   }
   which(fixed_terms %in% save_cov)
 }
+
 
 check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
 
@@ -265,6 +211,7 @@ check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
   return(found_file)  # caller gets the real filename, including real template
 }
 
+
 # Internal helper — avoids repeating the rownames check
 .check_rownames_present <- function(path, ss_file) {
   rn_file <- sub("\\.fsaverage[^.]*\\.supersubject\\.rds$", ".ss.rownames.csv", ss_file)
@@ -294,6 +241,7 @@ check_weights <- function(weights, data1) {
   stop("The weights format you provided is not valid.")
 }
 
+
 check_cores <- function(n_cores){
 
   n_cores <- as.integer(n_cores)
@@ -317,50 +265,27 @@ check_cores <- function(n_cores){
   return(n_cores)
 }
 
-check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
 
-  # Set up the necessary FreeSurfer global variables
-  # NOTE: `||` (not `|`) so that a NULL `FS_HOME` short-circuits instead of
-  # producing a zero-length condition
-  if (is.null(FS_HOME) || !nzchar(FS_HOME)) {
+check_numeric_param <- function(param, lower = -Inf, upper = Inf,
+  integer = FALSE, set = NULL) {
+  
+  param_name <- deparse(substitute(param))
 
-    if (!nzchar(Sys.getenv("FREESURFER_HOME"))) {
-      vw_error("FREESURFER_HOME needs to be specified or set up.")
-    }
-    # This is the default already but I recall that in case the user set this
-    # after the package was compiled
-    FS_HOME <- Sys.getenv("FREESURFER_HOME")
-
-  } else {
-
-    # `system()` runs through /bin/sh, which is dash (not bash) on Debian and
-    # Ubuntu: it has no `source` builtin, so use the portable `.` instead
-    exit_code <- system(
-      paste(".", shQuote(file.path(FS_HOME, "SetUpFreeSurfer.sh")), "2>/dev/null"),
-      ignore.stdout = TRUE)
-
-    if (exit_code != 0) { # --> sourcing failed
-      vw_error("{.path {FS_HOME}} is not a FREESURFER_HOME directory.")
-    }
-
-    Sys.setenv(FREESURFER_HOME = FS_HOME)
-
+  if (!is.numeric(param) || length(param) != 1 || is.na(param)) {
+    cli::cli_abort("{.strong {param_name}} must be a single numeric value.")
   }
-
-  vw_message("Using FreeSurfer version {.val3 { basename(FS_HOME) }}",
-             type = 'note', verbose = verbose)
-
-  if (!nzchar(Sys.getenv("SUBJECTS_DIR"))) {
-    Sys.setenv(SUBJECTS_DIR = file.path(FS_HOME, "subjects"))
+  if (integer && (param %% 1 != 0)) {
+    cli::cli_abort("{.strong {param_name}} must be an integer.")
   }
-  # Add $FREESURFER_HOME/bin to $PATH (if not there already) so that FreeSurfer
-  # commands can also be called from RStudio
-  fs_bin <- file.path(FS_HOME, "bin")
-  if (!fs_bin %in% strsplit(Sys.getenv("PATH"), ":", fixed = TRUE)[[1]]) {
-    Sys.setenv(PATH = paste(Sys.getenv("PATH"), fs_bin, sep = ":"))
+  if (param < lower || param > upper) {
+    cli::cli_abort("{.strong {param_name}} must be between:
+       {.val {lower}} and {.val {upper}}.")
   }
-  return(invisible(NULL))
+  if (!is.null(set) && !param %in% set) {
+    cli::cli_abort("{.strong {param_name}} must be one of: {.or {.val {set}}}.")
+  }
 }
+
 
 #' @title Validate the multiple testing correction strategy
 #'
@@ -563,64 +488,6 @@ check_tfce_control <- function(tfce_control, fs_template, hemi,
 }
 
 
-check_numeric_param <- function(param, lower = -Inf, upper = Inf,
-  integer = FALSE, set = NULL) {
-  
-  param_name <- deparse(substitute(param))
-
-  if (!is.numeric(param) || length(param) != 1 || is.na(param)) {
-    cli::cli_abort("{.strong {param_name}} must be a single numeric value.")
-  }
-  if (integer && (param %% 1 != 0)) {
-    cli::cli_abort("{.strong {param_name}} must be an integer.")
-  }
-  if (param < lower || param > upper) {
-    cli::cli_abort("{.strong {param_name}} must be between:
-       {.val {lower}} and {.val {upper}}.")
-  }
-  if (!is.null(set) && !param %in% set) {
-    cli::cli_abort("{.strong {param_name}} must be one of: {.or {.val {set}}}.")
-  }
-}
-
-check_row_match <- function(ss_file, pheno, folder_ids) {
-
-  rownames_file <- sub('\\.fsaverage\\d*\\.supersubject\\.bk$',
-                       '.ss.rownames.csv', ss_file)
-
-  ss_rownames <- scan(file = rownames_file,
-                      what = character(), sep = "\n", quiet = TRUE)
-
-  if (!identical(ss_rownames, folder_ids)) {
-
-    vw_message(' * matching phenotype with brain surface data')
-
-    # There should be no NA in match(ss_rownames, folder_ids) because
-    # there should be no ss_rownames that are not in folder_id
-    # (see build_supersubject and subset_supersubject functions)
-    matching_key <- match(ss_rownames, folder_ids)
-    if (any(is.na(matching_key))) stop("Some rows in ss are not in `folder_id`.")
-    
-    # Match the row names in ss
-    if (inherits(pheno, "data.frame")) {
-       pheno <- pheno[matching_key, ]
-    } else {
-      # folder_id should be identical in all dfs (see check_data_list)
-      pheno <- lapply(pheno, function(df) { return(df[matching_key, ])})
-    }
-
-    # Note the user was already notified and an error should have already occurred
-    # if the drop was above the cutoff
-    obs_drop <- length(folder_ids) - length(matching_key)
-    if (obs_drop > 0) {
-      vw_message('   ', obs_drop, ' observations were dropped from phenotype.')
-    }
-  }
-
-  return(pheno)
-}
-
-
 check_lambda_grid <- function(lambda_grid) {
 
   # The default grid is written once, in the signature of `vw_lambda_search()`,
@@ -698,4 +565,95 @@ check_lambda_search <- function(lambda_search) {
   }
 
   do.call(vw_lambda_search, lambda_search)
+}
+
+
+#' Validate and load hemisphere data
+#'
+#' @description
+#' Checks if the input is a valid file path or numeric vector. If a `.mgh` file 
+#' path is provided, it automatically loads it. Validates that the number of 
+#' vertices matches the specified FreeSurfer template.
+#'
+#' @param hemi A numeric vector, a character string representing a file path 
+#'   (e.g., `.mgh`, `.gii`), or `NULL`.
+#' @param fs_template A character string specifying the FreeSurfer template 
+#'   (e.g., `"fsaverage5"`, `"fsaverage"`).
+#'
+#' @return A numeric vector representing the surface data, or `NULL` if the input is `NULL`.
+#' 
+check_hemi <- function(hemi, fs_template) {
+  
+  if (is.null(hemi)) return(hemi)  # empty or file path: skip check
+  
+  hemi_name <- deparse(substitute(hemi))
+  
+  if (is.character(hemi)) {
+    if (!file.exists(hemi)) vw_error("{hemi_name} file not found: {.file {hemi}}")
+    
+    if (grepl('\\.mgh$', hemi, ignore.case = TRUE)) {
+      hemi <- load.mgh(hemi)
+    } else {
+      # nilearn.surface.load_surf_data()
+      nilearn_surf_ext <- c("\\.mgz$", "\\.gii$", "\\.nii$",
+                            "\\.nii\\.gz$", "\\.npy$", "\\.txt$", "\\.csv$")
+    
+      if (!any(grepl(paste(nilearn_surf_ext, collapse = "|"), hemi, ignore.case = TRUE)))
+          vw_message(c("!" = "{hemi_name}: unrecognised file extension in {.file {basename(hemi)}}.",
+                      " " = "nilearn will attempt to load it anyway but things may get weird.",
+                      ">" = "try reading it in yourself and providing a vector instead, or using 
+                      one of the supported extensions (e.g. .mgh, .mgz, .csv... see `nilearn.surface.load_surf_data()`)"
+      ))
+
+      return(hemi)
+    }
+  }
+
+  hemi <- as.numeric(hemi)
+
+  n_vert <- count_vertices(fs_template)
+
+  if (length(hemi) < n_vert) {
+    vw_error("{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
+      {fs_template} template ({n_vert}), set `fs_template` to the correct resolution.")
+  }
+
+  if (length(hemi) > n_vert) {
+      vw_message("!" = "{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
+      {fs_template} template ({n_vert}), I will try to subset it.")
+  }
+
+  hemi
+}
+
+
+#' Validate a logical surface mask
+#'
+#' @description
+#' Ensures the provided mask is a logical vector and matches the vertex 
+#' resolution of the specified FreeSurfer template.
+#'
+#' @param mask A logical vector used for thresholding, or `NULL`.
+#' @param fs_template A character string specifying the FreeSurfer template.
+#'
+#' @return A logical vector, or `NULL` if the input is `NULL`.
+#' 
+check_mask <- function(mask, fs_template) {
+  
+  if (is.null(mask)) return(mask)  # empty or file path: skip check
+  
+  mask_name <- deparse(substitute(mask))
+
+  if (!is.logical(mask)) {
+     vw_error("{.arg {mask_name}} must be a logical vector or NULL.")
+  }
+
+  n_vert <- count_vertices(fs_template)
+
+  if (length(mask) != n_vert) {
+      vw_message("!" = "{mask_name} vector length ({.warn {length(mask)}}) does not match 
+      {fs_template} template ({n_vert}), I will try to subset it.")
+  }
+
+  mask
 }

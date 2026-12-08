@@ -1,118 +1,74 @@
-#' @title Unpack R formula
+#' @title Estimate a single outcome linear mixed model and extract statistics
 #'
 #' @description
-#' Get the terms for the (fixed) effect for the given formula.
-#' Wors for `lme4` as well as regular `lm` style formulas.
+#' Fits a linear mixed model to a single vertex outcome using [lme4::lmer()] and 
+#' extracts fixed effects and model fit statistics. This function
+#' is called repeatedly across all cortical vertices during vertex-wise
+#' analysis in the [run_vw_slowlmm()] pipeline.
 #'
-#' @param formula A formula object, for example specifying a LME model.
-#' @param df A data.frame, for example the first element in the list
-#'   output of \code{\link{imp2list}}.
-#' @param return_X Logical. Whether to return the whole design matrix or
-#'   just the (fixed) term names.
+#' @param imp A data.frame containing the phenotype dataset
+#'  (in verywise format).
+#' @param y A numeric vector of outcome values representing a single
+#'  vertex from the super-subject matrix.
+#' @param y_name String with the outcome name (as specified in the formula)
+#' @param model_formula A model formula object. This should specify a linear mixed
+#'  model `lme4` syntax. Example: `vw_thickness ~ age * sex + site + (1|participant_id)`.
+#' @param REML Logical specifying whether to optimize the REML criterion (as opposed to
+#'  the log-likelihood). Default: TRUE. Use `REML = FALSE` if you intend to do model
+#'  comparison (using AIC output).
+#' @param lmm_control Optional list (of correct class, resulting from [lme4::lmerControl()] 
+#'  containing control parameters to be passed to [lme4::lmer()] (e.g. optimizer choice, 
+#'  convergence criteria, see the `?lmerControl` documentation for details.
+#'  Default: (uses default settings).
+#' @param weights Optional string or numeric vector of weights for the linear mixed model.
+#'   You can use this argument to specify inverse-probability weights. If this
+#'   is a string, the function look for a column with that name in the phenotype
+#'   data. Note that these are not normalized or standardized in any way.
+#'   Default: \code{NULL} (no weights).
+#' @param cov_eff A vector or fixed effect term indices for which to extract a
+#'   covariance (used in simple slope analyses).
 #'
-#' @return A design matrix or a character vector of (fixed) term names.
+#' @returns The same named `list` as [refit_lmm()] (the two functions share
+#'   their output formatting step, see [extract_lmm_stats()]):
+#' **On error:** a single `error` element with the message produced by
+#'   [lme4::lmer()].
+#' **On success:** `stats` (a `data.frame` of `term`, `qhat` and `se`, one row
+#'   per fixed-effect term), `resid`, `model_fit`, `cov` and `warning`.
 #'
-#' @author Serena Defina, 2026.
+#' @seealso [run_vw_slowlmm()] for the main interface.
 #'
-unpack_formula <- function(formula, df, return_X = FALSE) {
+#' @importFrom lme4 lmer fixef isSingular VarCorr
+#' @importFrom stats vcov residuals AIC var predict
+#' 
+#' @export
+#'
+single_lmm <- function(imp, y, y_name, model_formula = NULL,
+    REML, lmm_control, weights = NULL, cov_eff = NULL){
 
-  # 1. Drop random terms (if present)
-  # width.cutoff to ensure long formulas are returned as a single 
-  # character string rather than split after 60 char.
-  if (any(grepl("\\|", deparse(formula, width.cutoff = 500L)))) {
-    formula <- drop_random_terms(formula)
+  if (!is.null(weights) && !is.numeric(weights)) {
+    weights <- imp[[weights]]
   }
 
-  # 2. Drop response (lhs)
-  rhs <- stats::delete.response(stats::terms(formula))
+  fml_env <- environment(model_formula)
+  environment(model_formula) <- list2env(
+    list(weights = weights),
+    parent = if (is.null(fml_env)) baseenv() else fml_env)
 
-  # A brain measure on the right-hand side (brain as exposure, see
-  # `run_vw_lm()`) is not in the phenotype data: a numeric placeholder is
-  # enough to get the design matrix column names
-  brain_rhs <- setdiff(grep("^vw_", all.vars(rhs), value = TRUE), names(df))
-  for (v in brain_rhs) df[[v]] <- rep(1, nrow(df))
+  # Fit linear mixed model using `lme4::lmer`
+  fitted <- fit_quietly({
+    # Add (vertex) outcome to (single) dataset
+    imp[y_name] <- y
 
-  # 3. Build design matrix
-  X <- stats::model.matrix(rhs, data = df)
-
-  if (return_X) return(X) else {
-    # Extract term names
-    fixed_terms <- colnames(X)
-    return(fixed_terms)
-  }
-}
-
-#' @title Pre-compile a linear mixed model template
-#'
-#' @description 
-#' Fits a `lme4::lmer` model (on each imputed dataset) using a dummy outcome
-#' variable. It produces a list of fitted model templates that can be updated
-#' with vertex outcome data, avoiding the overhead of re-specifying the 
-#' random-effects structure for every vertex/surface measure.
-#'
-#' @param formula A two-sided `formula` object passed to [lme4::lmer()].
-#'   The left-hand side is replaced by a dummy outcome column named
-#'   `vw_<measure>` before fitting.
-#' @param data_list A `list` of `data.frame` objects, typically constructed
-#'   by [imp2list()] Each element must contain all variables referenced by 
-#'   `formula`.
-#' @param tmp_y A numeric vector used as the dummy outcome. Must have the
-#'   same length as the number of rows in each element of `data_list`.
-#' @param measure A character string naming the brain surface measure
-#'   (e.g. `"thickness"`, `"area"`). Used to construct the temporary
-#'   outcome column `vw_<measure>` injected into each imputed dataset.
-#' @param weights Either `NULL` (no observation weights), a numeric vector
-#'   of weights of the same length as the rows in each imputed dataset, or
-#'   a character string giving the name of a column in each dataset that
-#'   contains the weights.
-#' @param REML Logical. Whether to use restricted maximum likelihood
-#'   estimation. Passed directly to [lme4::lmer()]. Defaults to `TRUE`.
-#' @param lmm_control A `lmerControl` object produced by
-#'   [lme4::lmerControl()], used to fine-tune the optimiser behaviour.
-#'   Defaults to `lme4::lmerControl(calc.derivs = FALSE)`.
-#' @param verbose Logical. If `TRUE`, emits a `cli` progress step during
-#'   model construction.
-#'
-#' @returns A `list` of the same length as `data_list`, where each element
-#'   is a fitted `lmerMod` object estimated on the corresponding imputed
-#'   dataset with the dummy outcome. These objects are intended for use
-#'   with [lme4::refit()] or equivalent downstream functions in the
-#'   `verywise` pipeline.
-#' 
-#' @author Serena Defina, 2026
-#' 
-precompile_model <- function(formula,
-                             data_list,
-                             tmp_y,
-                             measure,
-                             weights = NULL,
-                             REML = TRUE,
-                             lmm_control = lme4::lmerControl(calc.derivs=FALSE),
-                             verbose) {
-  
-  if (verbose) cli::cli_progress_step('Construct model template', spinner=TRUE)
-
-  # Fit model template (once per imputed dataset)
-  model_template <- lapply(data_list, function(imp) {
-
-    imp[paste0("vw_", measure)] <- tmp_y  # dummy outcome
-    
-    weight_vec <- if (is.character(weights)) imp[[weights]] else weights
-   
-    tmp_fit <- suppressMessages(do.call(lme4::lmer, 
-      list(formula = formula, data = imp, REML = REML, 
-           control = lmm_control, weights = weight_vec)))
-
-    # Embed the control settings into the call so update() can access them ?  
-    # tmp_fit@call$control <- lmm_control
-    # mp_fit@call$REML <- REML
-
-    return(tmp_fit)
+    lmer(formula = model_formula, data = imp,
+         weights = weights, REML = REML, control = lmm_control)
   })
 
-  if (verbose) cli::cli_progress_done()
-  model_template
+  if (!is.null(fitted$error)) return(list("error" = fitted$error))
+
+  extract_lmm_stats(fitted$fit, cov_eff = cov_eff,
+                    warning_msg = fitted$warning)
 }
+
 
 #' @title Refit a pre-compiled linear mixed model with a new outcome and extract statistics
 #'
@@ -328,77 +284,6 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
        "warning" = warning_msg)
 }
 
-#' @title Estimate a single outcome linear mixed model and extract statistics
-#'
-#' @description
-#' Fits a linear mixed model to a single vertex outcome using [lme4::lmer()] and 
-#' extracts fixed effects and model fit statistics. This function
-#' is called repeatedly across all cortical vertices during vertex-wise
-#' analysis in the [run_vw_slowlmm()] pipeline.
-#'
-#' @param imp A data.frame containing the phenotype dataset
-#'  (in verywise format).
-#' @param y A numeric vector of outcome values representing a single
-#'  vertex from the super-subject matrix.
-#' @param y_name String with the outcome name (as specified in the formula)
-#' @param model_formula A model formula object. This should specify a linear mixed
-#'  model `lme4` syntax. Example: `vw_thickness ~ age * sex + site + (1|participant_id)`.
-#' @param REML Logical specifying whether to optimize the REML criterion (as opposed to
-#'  the log-likelihood). Default: TRUE. Use `REML = FALSE` if you intend to do model
-#'  comparison (using AIC output).
-#' @param lmm_control Optional list (of correct class, resulting from [lme4::lmerControl()] 
-#'  containing control parameters to be passed to [lme4::lmer()] (e.g. optimizer choice, 
-#'  convergence criteria, see the `?lmerControl` documentation for details.
-#'  Default: (uses default settings).
-#' @param weights Optional string or numeric vector of weights for the linear mixed model.
-#'   You can use this argument to specify inverse-probability weights. If this
-#'   is a string, the function look for a column with that name in the phenotype
-#'   data. Note that these are not normalized or standardized in any way.
-#'   Default: \code{NULL} (no weights).
-#' @param cov_eff A vector or fixed effect term indices for which to extract a
-#'   covariance (used in simple slope analyses).
-#'
-#' @returns The same named `list` as [refit_lmm()] (the two functions share
-#'   their output formatting step, see [extract_lmm_stats()]):
-#' **On error:** a single `error` element with the message produced by
-#'   [lme4::lmer()].
-#' **On success:** `stats` (a `data.frame` of `term`, `qhat` and `se`, one row
-#'   per fixed-effect term), `resid`, `model_fit`, `cov` and `warning`.
-#'
-#' @seealso [run_vw_slowlmm()] for the main interface.
-#'
-#' @importFrom lme4 lmer fixef isSingular VarCorr
-#' @importFrom stats vcov residuals AIC var predict
-#' 
-#' @export
-#'
-single_lmm <- function(imp, y, y_name, model_formula = NULL,
-    REML, lmm_control, weights = NULL, cov_eff = NULL){
-
-  if (!is.null(weights) && !is.numeric(weights)) {
-    weights <- imp[[weights]]
-  }
-
-  fml_env <- environment(model_formula)
-  environment(model_formula) <- list2env(
-    list(weights = weights),
-    parent = if (is.null(fml_env)) baseenv() else fml_env)
-
-  # Fit linear mixed model using `lme4::lmer`
-  fitted <- fit_quietly({
-    # Add (vertex) outcome to (single) dataset
-    imp[y_name] <- y
-
-    lmer(formula = model_formula, data = imp,
-         weights = weights, REML = REML, control = lmm_control)
-  })
-
-  if (!is.null(fitted$error)) return(list("error" = fitted$error))
-
-  extract_lmm_stats(fitted$fit, cov_eff = cov_eff,
-                    warning_msg = fitted$warning)
-}
-
 
 #' @title Safe calculation helper
 #' 
@@ -408,24 +293,4 @@ single_lmm <- function(imp, y, y_name, model_formula = NULL,
 safe_calc <- function(expr) {
   result <- tryCatch(expr, error = function(e) NA_real_)
   if (is.null(result) || length(result) == 0) NA_real_ else result
-}
-
-#' @title Remove random terms from formula
-#' 
-#' @keywords internal 
-drop_random_terms <- function(formula) {
-  # Remove (... | ...) bar terms 
-  rhs_str <- deparse(formula[[length(formula)]], width.cutoff = 500L)
-  
-  # Remove each (expr | group) block, including surrounding +
-  rhs_str <- gsub("\\s*\\+\\s*\\([^)]*\\|[^)]*\\)", "", rhs_str)
-  rhs_str <- gsub("\\([^)]*\\|[^)]*\\)\\s*\\+\\s*", "", rhs_str)
-  rhs_str <- gsub("^\\([^)]*\\|[^)]*\\)$", "1", rhs_str)
-  rhs_str <- trimws(rhs_str)
-  if (nchar(rhs_str) == 0L) rhs_str <- "1"
-
-  response <- if (length(formula) == 3L) deparse(formula[[2L]]) else NULL
-  f <- stats::reformulate(rhs_str, response = response)
-  environment(f) <- environment(formula)
-  f
 }

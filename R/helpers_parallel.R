@@ -1,3 +1,31 @@
+#' @title Prepare the R session for a vertex-wise analysis
+#'
+#' @description
+#' Silences the `bigstatsr` float downcast warning and sets a parallel-safe RNG
+#' (`"L'Ecuyer-CMRG"`) with the requested seed.
+#'
+#' @param seed Integer random seed.
+#'
+#' @returns Invisibly, the previous `options()` values, so that the caller can
+#'   restore them with `on.exit(options(old_opts), add = TRUE)`.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_prepare_session <- function(seed) {
+
+  # Avoid bigstatsr warning about lost precision (float vs. double)
+  old_opts <- options(bigstatsr.downcast.warning = FALSE)
+
+  # Ensure reproducible seeds in parallel settings
+  RNGkind("L'Ecuyer-CMRG")
+  set.seed(seed)
+
+  invisible(old_opts)
+}
+
+
 # ============================== Load balancing ================================
 
 #' @title
@@ -40,6 +68,7 @@ make_chunk_sequence <- function(iv, chunk_size = 1000) {
 
   return(chunk_seq)
 }
+
 
 # ============================= Parallel backend ===============================
 
@@ -211,6 +240,7 @@ init_progress_tracker <- function(chunk, chunk_seq,
   
   invisible(NULL)
 }
+
 
 #' @title
 #' Update within-chunk progress for a (milestone) vertex

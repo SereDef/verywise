@@ -1,3 +1,127 @@
+#' @title Estimate the smoothness of the model residuals
+#'
+#' @description
+#' Wrapper around [estimate_fwhm()] that clamps the estimate to the \[1, 30\]
+#' range supported by the FreeSurfer Monte Carlo simulation tables, and reports
+#' what happened.
+#'
+#' @param result_path Base path of the output files (where the residuals are).
+#' @param hemi Hemisphere.
+#' @param mask Vertices to include in the estimation.
+#' @param fs_template FreeSurfer template.
+#' @param verbose Logical.
+#'
+#' @returns The (clamped) FWHM estimate.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_estimate_smoothness <- function(result_path, hemi, mask, fs_template,
+                                   verbose = TRUE) {
+
+  # Estimate full-width half maximum (using FreeSurfer)
+  fwhm <- estimate_fwhm(result_path = result_path,
+                        hemi = hemi,
+                        mask = mask,
+                        fs_template = fs_template)
+
+  # Clamp to the range cluster-wise correction can use, see `vw_clamp_fwhm()`,
+  # which also reports when the estimate had to be adjusted
+  fwhm_clamped <- vw_clamp_fwhm(fwhm, verbose = verbose)
+
+  if (isTRUE(all.equal(fwhm, fwhm_clamped))) {
+    vw_message("Estimated smoothness = {.val {fwhm}}", type = 'note', verbose = verbose)
+  }
+
+  fwhm_clamped
+}
+
+
+#' @title Apply cluster-wise correction to every result stack
+#'
+#' @description
+#' Runs [compute_clusters()] (FreeSurfer's `mri_surfcluster`) on each stack of
+#' p-values and collects the output cluster numbers into a single file-backed
+#' matrix with one row per stack.
+#'
+#' @param result_path Base path of the output files.
+#' @param stack_paths Character vector of stack paths to correct (one per model
+#'   term).
+#' @param hemi,fs_template Hemisphere and FreeSurfer template.
+#' @param fwhm Smoothness estimate, see [vw_estimate_smoothness()].
+#' @param FS_HOME FreeSurfer home directory.
+#' @param method Which cluster-wise correction to apply: `"mcz"` (FreeSurfer
+#'   Monte Carlo simulations) or `"rft"` (Gaussian random field theory), see
+#'   [compute_clusters()].
+#' @param mcz_thr,cwp_thr Cluster-forming and cluster-wise p-value thresholds.
+#' @param n_verts Number of vertices in the template.
+#' @param save_optional_cluster_info Logical, see [compute_clusters()].
+#' @param mask Optional mask file passed to `mri_surfcluster`.
+#' @param clust_name Suffix used for the cluster output container. Defaults to
+#'   the method-specific name in `MTC_CLUST_NAMES`, so that several methods can
+#'   be applied in one run without overwriting each other.
+#' @param fs_verbose Logical, verbosity of the FreeSurfer calls.
+#' @param verbose Logical.
+#'
+#' @returns A [bigstatsr::FBM] of cluster numbers (one row per stack), or `NULL`
+#'   if the clusters could not be computed.
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_correct_clusters <- function(result_path, stack_paths, hemi, fwhm, FS_HOME,
+                                mcz_thr, cwp_thr, fs_template, n_verts,
+                                method = c("mcz", "rft"),
+                                save_optional_cluster_info = FALSE,
+                                mask = NULL,
+                                clust_name = NULL,
+                                fs_verbose = FALSE,
+                                verbose = TRUE) {
+
+  method <- match.arg(method)
+  clust_name <- clust_name %||% MTC_CLUST_NAMES[[method]]
+
+  if (verbose) {
+    cli::cli_progress_step("Clusterwise correction ({toupper(method)})",
+                           spinner = TRUE)
+  }
+
+  ct_vw <- NULL
+
+  for (stack_n in seq_along(stack_paths)) {
+
+    ocn <- compute_clusters(stack_path = stack_paths[stack_n],
+                            hemi = hemi,
+                            fwhm = fwhm,
+                            FS_HOME = FS_HOME,
+                            method = method,
+                            mcz_thr = mcz_thr,
+                            cwp_thr = cwp_thr,
+                            fs_template = fs_template,
+                            full_surfcluster_output = save_optional_cluster_info,
+                            mask = mask,
+                            verbose = fs_verbose)
+
+    if (is.null(ocn)) break # did not compute clusters
+
+    # else
+    if (is.null(ct_vw)) {
+      # create cluster storage (once)
+      ct_vw <- build_output_fbm(result_path, clust_name,
+                                nrow = length(stack_paths), ncol = n_verts)
+    }
+
+    ct_vw[stack_n, ] <- ocn
+  }
+
+  if (verbose) cli::cli_progress_done()
+
+  ct_vw
+}
+
+
 #' @title Estimate full-width half maximum (FWHM)
 #'
 #' @description
@@ -100,7 +224,6 @@ vw_clamp_fwhm <- function(fwhm, verbose = TRUE) {
 
   clamped
 }
-
 
 
 #' @title Locate the Monte Carlo simulation table for a correction
