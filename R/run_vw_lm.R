@@ -19,9 +19,10 @@
 #' participant), use [run_vw_lmm()] instead.
 #'
 #' @param formula A model formula object specifying a (single-level) linear
-#'   model, i.e. `stats::lm` syntax. The outcome variable should be one of the
-#'   supported brain surface metrics (see Details). Example:
-#'   `vw_thickness ~ age * sex + site`.
+#'   model, i.e. `stats::lm` syntax. It must include exactly one of the
+#'   supported brain surface metrics (see Details), either as the **outcome**,
+#'   e.g. `vw_thickness ~ age * sex + site`, or as the **exposure**, e.g.
+#'   `bmi ~ vw_thickness + age + sex` (see "Brain as exposure" below).
 #'   Random-effect (`lme4`-style) terms are not allowed here.
 #' @param pheno Either a `data.frame`/`tibble` containing the
 #'   "phenotype" data (i.e., already loaded in the global environment), or a
@@ -192,6 +193,36 @@
 #' here: the solution is exact. Vertices whose brain data contain non-finite
 #' values are skipped and logged to the `.issues.log` file.
 #'
+#' \strong{Brain as exposure:}
+#' The brain measure can also be a predictor, e.g.
+#' `bmi ~ vw_thickness + age + sex`. The outcome is then a phenotype (the same
+#' at every vertex) and the brain enters the design matrix, either as a main
+#' effect or in interactions (`bmi ~ vw_thickness * sex + age`). It must enter
+#' linearly: transformations such as `log(vw_thickness)` or
+#' `poly(vw_thickness, 2)` are rejected.
+#'
+#' This is still solved in closed form. The covariates \eqn{Z} (all the terms
+#' that do not involve the brain) are the same at every vertex, so they are
+#' projected out **once**; by the Frisch-Waugh-Lovell theorem each vertex then
+#' only needs the brain columns residualised on \eqn{Z} (see [chunk_lm_bx()]).
+#' The results are identical to fitting `stats::lm()` at every vertex.
+#' Vertices where the brain measure is constant, or collinear with the
+#' covariates, cannot be estimated: they are skipped and logged to the
+#' `.issues.log` file.
+#'
+#' A few things differ from the brain-as-outcome models:
+#' \itemize{
+#'   \item observations with a missing *outcome* are dropped (the brain data
+#'     cannot be imputed, but the outcome and covariates can);
+#'   \item the smoothness of the statistic maps, which the cluster-wise
+#'     corrections need, is driven by the brain data rather than by the
+#'     outcome. It is therefore estimated from the brain measure residualised
+#'     on the covariates, which is also what `resid` holds (and what
+#'     `save_residuals` saves);
+#'   \item `mtc = "tfce"` can only correct the brain term, in a model without
+#'     brain interactions.
+#' }
+#'
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
 #' (created with `mice` or similar packages), pooling results according
@@ -229,7 +260,9 @@
 #'
 #' @return A list of file-backed matrices ([bigstatsr::FBM] objects)
 #' containing pooled coefficients, SEs, p-values, model fit statistics
-#' (\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals.
+#' (\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals (of the
+#' brain measure: with the brain as exposure, these are the brain data
+#' residualised on the covariates, see Details).
 #' Each cluster-wise correction requested in `mtc` adds one further element of
 #' cluster numbers: `mcz_clust` for `"mcz"` and `rft_clust` for `"rft"`.
 #' Results are also automatically saved to disk in .mgh format.
@@ -301,15 +334,29 @@ run_vw_lm <- function(
   hemi <- match.arg(hemi)
   pvalue_method <- match.arg(pvalue_method)
 
-  measure <- check_formula(formula)
-  model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
+  measure <- check_formula(formula, allow_exposure = TRUE)
+  # Is the brain the outcome (`vw_thickness ~ age`) or the exposure
+  # (`bmi ~ vw_thickness + age`)?
+  brain <- vw_brain_role(formula)
+  brain_is_exposure <- brain$role == "exposure"
+
+  model_desc <- if (brain_is_exposure) {
+    paste(deparse(formula, width.cutoff = 500L), collapse = ' ')
+  } else {
+    paste(as.character(formula)[c(1,3)], collapse = ' ') # Only rhs
+  }
 
   if (any(grepl("\\|", deparse(formula, width.cutoff = 500L)))) {
     vw_error(c("x" = "`formula` contains random-effect terms: {.val2 {model_desc}}",
                ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."))
   }
 
-  vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  if (brain_is_exposure) {
+    vw_message('* Exposure: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+    vw_message('* Outcome:  {.val2 {brain$outcome}}', verbose = verbose)
+  } else {
+    vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  }
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
   # Check user input ===========================================================
@@ -434,6 +481,21 @@ run_vw_lm <- function(
                       {.val2 {model_template$df}} residual degrees of freedom"),
     verbose = verbose)
 
+  # With the brain as exposure, the permutation null is only exact for the
+  # brain term itself (see `vw_perm_fun.vw_lm_bx_template()`): check this now,
+  # rather than after the whole fit
+  if (brain_is_exposure && "tfce" %in% mtc) {
+    brain_terms <- fixed_terms[model_template$brain_cols]
+    if (model_template$q != 1L || !all(tfce_control$terms %in% brain_terms)) {
+      vw_error(c(
+        "x" = "With the brain as exposure, {.val tfce} can only correct the
+               brain term, in a model without brain interactions.",
+        "i" = "Requested: {.val {tfce_control$terms}}; brain term{?s}:
+               {.val {brain_terms}}.",
+        ">" = "Use {.val fdr}, {.val mcz} or {.val rft} for the other terms."))
+    }
+  }
+
   weights_desc <- vw_describe_weights(weights, model_template$w[[1]])
 
   if (!is.null(weights)) {
@@ -475,8 +537,9 @@ run_vw_lm <- function(
     expr = {
       foreach::foreach(chunk = chunk_seq,
         .packages = c("bigstatsr"),
-        .export = c("chunk_lm", "vw_pool_fast", "barnard.rubin",
-                    "init_progress_tracker")
+        .export = c("chunk_lm", "chunk_lm_bx", ".batched_sym_inv",
+                    ".bx_vcov_entry", ".pool_cov", "vw_pool_fast",
+                    "barnard.rubin", "init_progress_tracker")
     ) %dopar% { # Only parallel if n_cores > 1
 
       # Progress updates
@@ -504,6 +567,16 @@ run_vw_lm <- function(
         # Solve all models in this chunk at once & pool over imputed datasets
         out_stats <- chunk_lm(Y = Y, template = model_template,
           cov_eff = cov_terms, pvalue_method = pvalue_method)
+
+        # With the brain as exposure, some vertices cannot be estimated (e.g.
+        # the brain measure is constant, or collinear with the covariates)
+        if (!is.null(out_stats$ok) && !all(out_stats$ok)) {
+          cat(paste0(chunk[!out_stats$ok], "\t",
+                     "Brain exposure constant or collinear with the covariates,",
+                     " vertex skipped.\n", collapse = ""),
+              file = log_file, append = TRUE)
+          chunk <- chunk[out_stats$ok]
+        }
 
         # Write results to their respective FBM
         out$coef[, chunk] <- out_stats$coef
@@ -605,6 +678,8 @@ run_vw_lm <- function(
     list(
       'model'=model_desc,
       'model_type'='linear model',
+      'brain_role'=brain$role,
+      'outcome'=if (brain_is_exposure) brain$outcome else brain$var,
       'n_datasets'=m,
       'n_observations'=n_obs,
       'n_observations_effective'=n_obs_effective,

@@ -8,9 +8,12 @@ linear model}
 precompile_lm(formula, data_list, weights = NULL, verbose = TRUE)
 }
 \arguments{
-\item{formula}{A two-sided \code{formula} object. Only the right-hand side is
-used here (the left-hand side, i.e. the brain measure, is supplied at
-each vertex). Random-effect (\code{lme4}-style) terms are not allowed.}
+\item{formula}{A two-sided \code{formula} object. When the brain measure is the
+outcome, only the right-hand side is used here (the left-hand side, i.e.
+the brain measure, is supplied at each vertex). When a \code{vw_} brain measure
+is on the right-hand side instead (brain as exposure, e.g.
+\code{bmi ~ vw_thickness + age}), a \code{vw_lm_bx_template} is returned: see
+\code{\link[=chunk_lm_bx]{chunk_lm_bx()}}. Random-effect (\code{lme4}-style) terms are not allowed.}
 
 \item{data_list}{A \code{list} of \code{data.frame} objects, typically constructed by
 \code{\link[=imp2list]{imp2list()}}. Each element must contain all variables referenced by

@@ -435,6 +435,80 @@ vw_perm_fun.vw_lm_template <- function(template, k, perm, mfit = NULL, ...) {
 
 #' @export
 #' @keywords internal
+vw_perm_fun.vw_lm_bx_template <- function(template, k, perm, mfit = NULL, ...) {
+
+  # Freedman-Lane with the brain as exposure. When the tested column is the
+  # *only* brain-dependent one, the reduced ("nuisance only") model is y ~ Z:
+  # the same at every vertex. So each permutation is a single shuffled outcome
+  # shared by all vertices (which preserves their spatial dependence), and
+  # the whole permuted map is one matrix product per chunk:
+  #
+  #   y*  = Z g + P ytil                       (permuted reduced residuals)
+  #   b*  = xt'W y* / S = xt'W u / S,          u = M_Z P ytil
+  #   rss = u'W u - (xt'W u)^2 / S
+  #
+  # where xt is the brain data residualised on Z and S = xt'W xt. The u's do
+  # not depend on the brain, so they are computed once here.
+  if (!(k %in% template$brain_cols) || template$q != 1L) {
+    vw_error(c(
+      "x" = "With the brain as exposure, TFCE can only test the brain term,
+             in a model without brain interactions.",
+      "i" = "Tested: {.val {template$terms[k]}}; brain terms:
+             {.val {template$terms[template$brain_cols]}}."))
+  }
+
+  m <- template$m
+  df <- template$df
+
+  prep <- lapply(seq_len(m), function(i) {
+
+    Z <- template$Z[[i]]
+    H <- template$H[[i]]
+    w <- template$w[[i]]
+    wv <- if (is.null(w)) 1 else w
+
+    # One permuted residual vector per column (n x nperm)
+    U <- apply(perm$perm, 1L, function(p) template$ytil[[i]][p])
+    U <- U - Z %*% (H %*% U)
+
+    list(Z = Z, H = H, D = template$D[[i]][, 1L], wv = wv,
+         U = U, uu = colSums(wv * U * U))
+  })
+
+  function(Y, chunk) {
+
+    qhat <- se <- vector("list", m)
+
+    for (i in seq_len(m)) {
+
+      pi_ <- prep[[i]]
+
+      B <- Y * pi_$D
+      Bt <- B - pi_$Z %*% (pi_$H %*% B)
+      WBt <- pi_$wv * Bt
+      S <- colSums(WBt * Bt)
+      S[!(S > 1e-8 * colSums(pi_$wv * B * B))] <- NA_real_
+
+      C <- crossprod(pi_$U, WBt)                       # nperm x n_vert
+      S_rep <- rep(S, each = nrow(C))
+
+      rss <- pi_$uu - C * C / S_rep
+      rss[!(is.finite(rss) & rss > 0)] <- NA_real_
+
+      qhat[[i]] <- C / S_rep
+      se[[i]] <- sqrt(rss / df / S_rep)
+    }
+
+    tmap <- vw_pool_fast(qhat = qhat, se = se, m = m, df_com = df,
+                         pvalue_method = "t")$t
+    tmap[!is.finite(tmap)] <- 0
+    tmap
+  }
+}
+
+
+#' @export
+#' @keywords internal
 vw_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
                                             icc_resolution = 0.01, ...) {
 

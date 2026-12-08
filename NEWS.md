@@ -1,5 +1,13 @@
 # verywise 1.3.10
 
+**Brain as exposure in `run_vw_lm()`:**
+
+* The brain measure can now be a **predictor** rather than the outcome, e.g. `run_vw_lm(bmi ~ vw_thickness + age + sex, ...)`, including interactions (`bmi ~ vw_thickness * sex + age`). It is detected from the formula: a `vw_` variable on the right-hand side.
+* It is still solved in closed form and vectorised over vertices (Frisch-Waugh-Lovell: the covariates are projected out once, then each vertex needs only the brain columns residualised on them), so it runs at the same speed as the brain-as-outcome models and gives exactly the `stats::lm()` results at each vertex. Multiple imputation (of the outcome and covariates), weights and `save_cov` are supported.
+* The brain must enter the formula linearly: `log()`, `poly()`, `I(x^2)`, `scale()` and other transformations are rejected with an informative error. Vertices where the brain is constant or collinear with the covariates are skipped and logged.
+* For the cluster-wise corrections, the smoothness is estimated from the brain data residualised on the covariates (which is what drives the smoothness of the statistic maps), and that is what `resid` / `save_residuals` hold in this mode. `mtc = "tfce"` is supported for the brain term in models without brain interactions.
+* The other pipelines still require the brain to be the outcome, and say so.
+
 **New multiple testing correction:**
 
 * **`mtc` now accepts several strategies at once**, e.g. `mtc = c("mcz", "rft")`. Each writes its own output maps, so corrections can be compared without re-running the analysis. The default is unchanged (`"mcz"`), and single strings keep working.

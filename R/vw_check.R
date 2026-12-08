@@ -1,14 +1,89 @@
-check_formula <- function(formula, measure_control = TRUE) {
+check_formula <- function(formula, measure_control = TRUE,
+                          allow_exposure = FALSE) {
   if (missing(formula) || !inherits(formula, "formula")) {
     stop("`formula` must be a valid R formula object.")
   }
 
-  # TMP: Assume the brain measure is always the OUTCOME
-  measure <- gsub("vw_", "", all.vars(formula)[1])
+  # Voxel-wise pipeline: the outcome is always the first variable and it is not
+  # a `vw_` surface metric
+  if (!measure_control) return(gsub("vw_", "", all.vars(formula)[1]))
 
-  if (measure_control) check_measure(measure)
+  brain <- vw_brain_role(formula)
+
+  if (brain$role == "exposure" && !allow_exposure) {
+    vw_error(c(
+      "x" = "The brain measure {.val {brain$var}} is on the right-hand side of
+             `formula`.",
+      "i" = "Brain measures as exposure are only supported by {.fn run_vw_lm}.",
+      ">" = "Here, the brain measure must be the outcome, e.g.
+             {.code vw_thickness ~ age + sex}."))
+  }
+
+  measure <- gsub("^vw_", "", brain$var)
+
+  check_measure(measure)
 
   return(measure)
+}
+
+
+#' @title Locate the brain measure in a model formula
+#'
+#' @description
+#' The brain (surface) measure is the variable whose name starts with `vw_`. It
+#' can be either the **outcome** (left-hand side, e.g.
+#' `vw_thickness ~ age + sex`) or, in [run_vw_lm()] only, the **exposure**
+#' (right-hand side, e.g. `bmi ~ vw_thickness + age + sex`). In the latter case
+#' it may also enter interactions (`bmi ~ vw_thickness * sex`).
+#'
+#' @param formula A model formula.
+#'
+#' @returns A `list` with elements `role` (`"outcome"` or `"exposure"`), `var`
+#'   (the name of the brain variable) and `outcome` (the name of the outcome
+#'   variable, identical to `var` when the brain is the outcome).
+#'
+#' @author Serena Defina, 2026.
+#'
+#' @keywords internal
+#'
+vw_brain_role <- function(formula) {
+
+  has_lhs <- length(formula) == 3L
+
+  lhs <- if (has_lhs) all.vars(formula[[2L]]) else character(0)
+  rhs <- all.vars(formula[[length(formula)]])
+
+  brain_lhs <- grep("^vw_", lhs, value = TRUE)
+  brain_rhs <- unique(grep("^vw_", rhs, value = TRUE))
+
+  if (length(brain_rhs) == 0L) {
+    # Brain as outcome (the default). NOTE: when no `vw_` variable is found at
+    # all, the first variable is returned, so that `check_measure()` can tell
+    # the user it is not a valid brain metric.
+    var <- all.vars(formula)[1]
+    return(list(role = "outcome", var = var, outcome = var))
+  }
+
+  if (length(brain_lhs) > 0L) {
+    vw_error(c("x" = "Brain measures found on both sides of `formula`:
+                      {.val {c(brain_lhs, brain_rhs)}}.",
+               "i" = "Only one brain measure per model is supported, either as
+                      the outcome or as the exposure."))
+  }
+
+  if (length(brain_rhs) > 1L) {
+    vw_error(c("x" = "More than one brain measure on the right-hand side of
+                      `formula`: {.val {brain_rhs}}.",
+               "i" = "Only one brain measure per model is supported."))
+  }
+
+  if (length(lhs) != 1L) {
+    vw_error(c("x" = "When the brain measure is the exposure, `formula` needs a
+                      single (phenotype) outcome variable on its left-hand side.",
+               "i" = "For example: {.code bmi ~ {brain_rhs} + age + sex}."))
+  }
+
+  list(role = "exposure", var = brain_rhs, outcome = lhs)
 }
 
 check_measure <- function(measure, 
@@ -96,7 +171,9 @@ check_data_frame <- function(data, folder_id, formula) {
     stop(sprintf("Folder IDs must be unique.'%s' contains duplicates.", folder_id))
   }
 
-  terms <- all.vars(formula)[-1] # first is the vw_measure that is not in the pheno
+  # Everything except the brain measure (outcome or exposure), which is not in
+  # the phenotype data
+  terms <- setdiff(all.vars(formula), vw_brain_role(formula)$var)
   missing_vars <- !(terms %in% names(data))
 
   if (any(missing_vars)) {

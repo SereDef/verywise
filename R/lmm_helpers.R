@@ -26,7 +26,13 @@ unpack_formula <- function(formula, df, return_X = FALSE) {
   # 2. Drop response (lhs)
   rhs <- stats::delete.response(stats::terms(formula))
 
-  # 3. Build design matrix 
+  # A brain measure on the right-hand side (brain as exposure, see
+  # `run_vw_lm()`) is not in the phenotype data: a numeric placeholder is
+  # enough to get the design matrix column names
+  brain_rhs <- setdiff(grep("^vw_", all.vars(rhs), value = TRUE), names(df))
+  for (v in brain_rhs) df[[v]] <- rep(1, nrow(df))
+
+  # 3. Build design matrix
   X <- stats::model.matrix(rhs, data = df)
 
   if (return_X) return(X) else {

@@ -34,9 +34,10 @@ run_vw_lm(
 }
 \arguments{
 \item{formula}{A model formula object specifying a (single-level) linear
-model, i.e. \code{stats::lm} syntax. The outcome variable should be one of the
-supported brain surface metrics (see Details). Example:
-\code{vw_thickness ~ age * sex + site}.
+model, i.e. \code{stats::lm} syntax. It must include exactly one of the
+supported brain surface metrics (see Details), either as the \strong{outcome},
+e.g. \code{vw_thickness ~ age * sex + site}, or as the \strong{exposure}, e.g.
+\code{bmi ~ vw_thickness + age + sex} (see "Brain as exposure" below).
 Random-effect (\code{lme4}-style) terms are not allowed here.}
 
 \item{pheno}{Either a \code{data.frame}/\code{tibble} containing the
@@ -198,7 +199,9 @@ Default: \code{TRUE}.}
 \value{
 A list of file-backed matrices (\link[bigstatsr:FBM-class]{bigstatsr::FBM} objects)
 containing pooled coefficients, SEs, p-values, model fit statistics
-(\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals.
+(\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals (of the
+brain measure: with the brain as exposure, these are the brain data
+residualised on the covariates, see Details).
 Each cluster-wise correction requested in \code{mtc} adds one further element of
 cluster numbers: \code{mcz_clust} for \code{"mcz"} and \code{rft_clust} for \code{"rft"}.
 Results are also automatically saved to disk in .mgh format.
@@ -256,6 +259,36 @@ magnitude faster than \code{\link[=run_vw_lmm]{run_vw_lmm()}}.
 Note that, unlike \code{\link[=run_vw_lmm]{run_vw_lmm()}}, no vertex-wise model can fail to converge
 here: the solution is exact. Vertices whose brain data contain non-finite
 values are skipped and logged to the \code{.issues.log} file.
+
+\strong{Brain as exposure:}
+The brain measure can also be a predictor, e.g.
+\code{bmi ~ vw_thickness + age + sex}. The outcome is then a phenotype (the same
+at every vertex) and the brain enters the design matrix, either as a main
+effect or in interactions (\code{bmi ~ vw_thickness * sex + age}). It must enter
+linearly: transformations such as \code{log(vw_thickness)} or
+\code{poly(vw_thickness, 2)} are rejected.
+
+This is still solved in closed form. The covariates \eqn{Z} (all the terms
+that do not involve the brain) are the same at every vertex, so they are
+projected out \strong{once}; by the Frisch-Waugh-Lovell theorem each vertex then
+only needs the brain columns residualised on \eqn{Z} (see \code{\link[=chunk_lm_bx]{chunk_lm_bx()}}).
+The results are identical to fitting \code{stats::lm()} at every vertex.
+Vertices where the brain measure is constant, or collinear with the
+covariates, cannot be estimated: they are skipped and logged to the
+\code{.issues.log} file.
+
+A few things differ from the brain-as-outcome models:
+\itemize{
+\item observations with a missing \emph{outcome} are dropped (the brain data
+cannot be imputed, but the outcome and covariates can);
+\item the smoothness of the statistic maps, which the cluster-wise
+corrections need, is driven by the brain data rather than by the
+outcome. It is therefore estimated from the brain measure residualised
+on the covariates, which is also what \code{resid} holds (and what
+\code{save_residuals} saves);
+\item \code{mtc = "tfce"} can only correct the brain term, in a model without
+brain interactions.
+}
 
 \strong{Multiple Imputation:}
 The function automatically detects and handles multiple imputed datasets
