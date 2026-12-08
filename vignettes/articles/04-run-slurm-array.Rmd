@@ -237,11 +237,11 @@ Before launching a large batch of high-resolution analyses, test the model on a 
 
 Once the model behaves as expected, rerun the final analysis on the high-resolution`fsaverage` template.
 
-### Use `lmm_control` with `calc.derivs = FALSE`
+### Derivative checks are off by default
 
-You may cut ~20% computation time by disabling derivative calculations through `lmm_control = lmerControl(calc.derivs = FALSE)`, but this is usually better left for later-stage analyses once you are already confident that the model behaves well.
+`run_vw_lmm()`, `run_vw_slowlmm()` and `run_voxw_lmm()` use `lmm_control = lmerControl(calc.derivs = FALSE)` by default. This skips the derivative-based convergence checks and cuts ~20% of computation time.
 
-During model development, diagnostics are often more valuable than a speed-up. See [this article](07-model-fit-comparison.html) for more information on model convergence and fit. 
+During model development, diagnostics are often more valuable than a speed-up: consider turning the checks back on with `lmm_control = lmerControl()` until you are confident that the model behaves well. See [this article](07-model-fit-comparison.html) for more information on model convergence and fit. 
 
 ### Center and scale continuous predictors.
 

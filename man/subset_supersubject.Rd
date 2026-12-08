@@ -8,7 +8,7 @@ subset_supersubject(
   supsubj_dir,
   supsubj_file,
   folder_ids,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   fs_template = "fsaverage",
   new_supsubj_dir,
   n_cores = 1,
@@ -29,9 +29,9 @@ files).}
 \item{folder_ids}{Character vector of folder IDs to retain in the new ss
 matrix. This should also be a column in the phenotype dataset.}
 
-\item{error_cutoff}{Integer indicating the maximum number of missing IDs that
+\item{tolerate_surf_not_found}{Integer indicating the maximum number of missing IDs that
 is allowed before the function throws an error. If the number of missing IDs
-is \code{ <= error_cutoff }, a warning is issued instead.
+is \code{ <= tolerate_surf_not_found }, a warning is issued instead.
 Default: 20.}
 
 \item{fs_template}{: (default = "fsaverage") template on which to register vertex-wise data.
@@ -76,7 +76,7 @@ The function performs the following steps:
 \item Reads row names from the supersubject's \code{.csv} file.
 \item Checks whether all \code{folder_ids} exist in the supersubject.
 \item Logs missing IDs to \code{issues.log} in \code{new_supsubj_dir}.
-\item If the number of missing IDs exceeds \code{error_cutoff}, stops with an error.
+\item If the number of missing IDs exceeds \code{tolerate_surf_not_found}, stops with an error.
 \item Creates a new FBM with only the matching rows, writing it blockwise to
 avoid excessive RAM usage.
 \item Writes the filtered row names to \code{ss.rownames.csv} in \code{new_supsubj_dir}.
@@ -89,7 +89,7 @@ subset_supersubject(
   supsubj_dir = "path/to/original/ss/",
   supsubj_file = "<hemi>.<measure>.<fsaverage>.supersubject.rds",
   folder_ids = pheno_data[, "folder_id"],
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   new_supsubj_dir = "path/to/subsetted/ss/",
   save_rds = TRUE
 }

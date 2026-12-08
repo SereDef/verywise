@@ -107,7 +107,9 @@
 #'   corresponding \code{<site>.tar.gz} archive in \code{inpt_dir}.
 #' @param formula A two-sided \code{\link[stats]{formula}} specifying the fixed
 #'   effects. The LHS names the surface measure (e.g. \code{thickness ~ age + sex}).
-#' @param inpt_dir Character. Directory containing the site payload archives.
+#' @param inpt_dir Character. Directory containing the site payload archives
+#'   (written by [compress_local()]). These are not FreeSurfer subject
+#'   directories, hence not `subj_dir` as in the other pipelines.
 #' @param outp_dir Character or \code{NULL}. Directory for output FBM backing
 #'   files. Defaults to \code{inpt_dir} if \code{NULL}.
 #' @param hemi Character. Hemisphere: \code{"lh"} (default) or \code{"rh"}.
@@ -123,7 +125,8 @@
 #'   likelihood (REML); otherwise use ML.
 #' @param mtc Character vector: multiple testing correction strategy.
 #'   \code{"fdr"} (the default) always works. \code{"mcz"} and \code{"rft"}
-#'   additionally require \code{fwhm}, see Details. \code{"tfce"} is never
+#'   additionally require \code{fwhm}, see Details: this is why the default
+#'   differs from the \code{"mcz"} of the single-site pipelines. \code{"tfce"} is never
 #'   available here.
 #' @param fwhm Numeric or \code{NULL}. Smoothness of the model residuals, in
 #'   mm, in \[1, 30\]. The aggregator cannot estimate this itself (see

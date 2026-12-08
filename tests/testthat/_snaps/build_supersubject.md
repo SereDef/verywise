@@ -1,9 +1,10 @@
-# build_supersubject errors if missing folders exceed error_cutoff
+# build_supersubject errors if missing folders exceed tolerate_surf_not_found
 
     Code
       build_supersubject(subj_dir = subj_dir, folder_ids = too_many_missing_folders,
         supsubj_dir = supsubj_dir, measure = measure, hemi = hemi, fs_template = fs_template,
-        n_cores = n_cores, error_cutoff = error_cutoff, save_rds = FALSE, verbose = FALSE)
+        n_cores = n_cores, tolerate_surf_not_found = tolerate_surf_not_found,
+        save_rds = FALSE, verbose = FALSE)
     Message
       \ Build (lh, area) super-subject matrix
     Condition

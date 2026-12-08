@@ -96,7 +96,8 @@ Default: \code{NULL} (no weights).}
 \code{\link[lme4:lmerControl]{lme4::lmerControl()}} containing control parameters to be passed to
 \code{\link[lme4:lmer]{lme4::lmer()}} (e.g. optimizer choice, convergence criteria,
 see the \code{?lmerControl} documentation for details.
-Default: (uses default settings).}
+Default: \code{lme4::lmerControl(calc.derivs = FALSE)}, which skips the
+(slow) derivative-based convergence checks.}
 
 \item{REML}{Logical specifying whether to optimize the REML criterion (as opposed to
 the log-likelihood). Default: TRUE. Use \code{REML = FALSE} if you intend to do model

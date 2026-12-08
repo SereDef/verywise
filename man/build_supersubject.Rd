@@ -15,7 +15,7 @@ build_supersubject(
   fwhmc = "fwhm10",
   fs_template = "fsaverage",
   backing,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   save_rds = FALSE,
   verbose = TRUE
 )
@@ -52,9 +52,11 @@ to avoid (small) imprecisions in vertex registration and smoothing.
 
 \item{backing}{: (default = \code{supsubj_dir}) location to save the matrix \code{backingfile}.}
 
-\item{error_cutoff}{: (default = 20) how many missing directories or brain surface files
-for the function to stop with an error. If < \code{error_cutoff} directories/files are not
-found a warning is thrown and missing files are registered in the \code{issues.log} file.}
+\item{tolerate_surf_not_found}{: (default = 20) how many missing directories
+or brain surface files are tolerated. If more are missing, the function stops
+with an error; otherwise it warns. Missing files are listed in the
+\code{issues.log} file. Same argument as in the \verb{run_*} functions (it was called
+\code{error_cutoff} before verywise 1.4.0).}
 
 \item{save_rds}{: (default = FALSE) save the supersubject file metadata for re-use
 in other sessions.}

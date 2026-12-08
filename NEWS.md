@@ -1,4 +1,8 @@
-# verywise 1.3.10
+# verywise 1.4.0
+
+This release renames several functions and arguments to follow one naming
+convention (verb_object, `vw_` only for exported vertex-wise tools), so some
+code written for 1.3.x needs updating: see "Breaking changes".
 
 **Brain as exposure in `run_vw_lm()`:**
 
@@ -7,6 +11,71 @@
 * The brain must enter the formula linearly: `log()`, `poly()`, `I(x^2)`, `scale()` and other transformations are rejected with an informative error. Vertices where the brain is constant or collinear with the covariates are skipped and logged.
 * For the cluster-wise corrections, the smoothness is estimated from the brain data residualised on the covariates (which is what drives the smoothness of the statistic maps), and that is what `resid` / `save_residuals` hold in this mode. `mtc = "tfce"` is supported for the brain term in models without brain interactions.
 * The other pipelines still require the brain to be the outcome, and say so.
+
+**Breaking changes:**
+
+* Exported functions renamed (the old names are removed):
+  `load.mgh()` -> `load_mgh()`,
+  `significant_cluster_stats()` -> `extract_cluster_stats()`,
+  `vw_lambda_search()` -> `lambda_search_control()`,
+  `vw_mesh_edges()` -> `get_mesh_edges()`,
+  `vw_summarize_outp_dir()` -> `summarize_results()`,
+  `vw_tfce_control()` -> `tfce_control()`.
+* No longer exported, as they are internal building blocks of the pipelines:
+  `chunk_lm()`, `convert_to_mgh()`, `fbm2mgh()`, `load_and_mask_coef()`,
+  `load_pheno_file()`, `outcome_name()`, `precompile_lm()`, `refit_lmm()`,
+  `single_lmm()`, `vw_message()`, `vw_pool()`, `vw_pool_fast()`,
+  `vw_tfce_dh()`.
+* `as_mgh()` and `write_mgh()` are now exported, to go with `load_mgh()`.
+* `build_supersubject()` and `subset_supersubject()`: `error_cutoff` is
+  renamed `tolerate_surf_not_found`, as in the `run_*` functions.
+* `run_voxw_lmm()`: `lmm_control` now defaults to
+  `lme4::lmerControl(calc.derivs = FALSE)` and comes before `REML`, as in
+  `run_vw_lmm()` and `run_vw_slowlmm()`.
+* `run_vw_slowlmm()`: `save_residuals = TRUE` now keeps the residual matrix
+  (file-backed, with its `.rds` file) instead of the `residuals.mgh` map, as in
+  `run_vw_lmm()`.
+
+**Bug fixes:**
+
+* TFCE cluster maps (`*.tfce.sig.ocn.mgh`) were written as all zeros, and so
+  were any integer vectors passed to `write_mgh()`.
+* TFCE permutations depended on the random number state left by earlier
+  parallel steps, so results changed with `n_cores`. They are now drawn from a
+  fixed seed per term.
+* `run_vw_fastlmm(mtc = "tfce", n_cores > 1)` failed, because the backing files
+  of the result matrices were removed too early.
+* Numbers in messages now respect the requested number of digits, and the
+  25/50/75% progress milestones are logged again.
+* `build_supersubject()`: the entries written to `issues.log` during one build
+  no longer overwrite each other. Error messages now name the actual log file.
+* `extract_cluster_stats()` finds the cluster map of any `mtc` strategy and the
+  super-subject at any template resolution (it assumed `"mcz"` and
+  `fsaverage`).
+* `imp2list()`: lists of matrices failed the column-name check.
+* `compress_local()` only archives the files of the requested site.
+* `run_voxw_lmm()` ignored `apply_mask` and `save_residuals`, and did not
+  restore the session options on exit.
+* `run_vw_fed_aggr()`: `outp_dir = NULL` now resolves to `inpt_dir` as
+  documented; vertices that could not be fitted are `NA` rather than 0; and
+  p-values are computed as in `run_vw_fastlmm()`, so they are never exactly 0
+  in the output maps.
+* `run_vw_fed_local()` ignored `apply_cortical_mask`.
+* `run_vw_meta()` wrote its progress file outside `outp_dir`.
+* FreeSurfer calls work when `/bin/sh` is `dash` (Debian/Ubuntu and many HPC
+  nodes) and with paths that contain spaces; a missing `FREESURFER_HOME` gives
+  an informative error.
+* The `bigstatsr` fork setting is applied in non-interactive sessions too (e.g.
+  SLURM batch jobs).
+
+**Other updates:**
+
+* Error and warning messages are clearer and say how to fix the problem (e.g.
+  listing the valid brain surface measures).
+* The documentation of `lmm_control` and the performance-tips article now
+  state the actual default (`calc.derivs = FALSE`).
+
+# verywise 1.3.10
 
 **New multiple testing correction:**
 

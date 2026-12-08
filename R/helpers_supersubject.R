@@ -91,7 +91,7 @@ get_supersubject <- function(
       n_cores = n_cores,
       fwhmc = paste0("fwhm", fwhm),
       save_rds = save_ss,
-      error_cutoff = tolerate_surf_not_found,
+      tolerate_surf_not_found = tolerate_surf_not_found,
       verbose = verbose
     )
   } else {
@@ -103,7 +103,7 @@ get_supersubject <- function(
       fs_template = fs_template,
       n_cores = n_cores,
       save_rds = save_ss,
-      error_cutoff = tolerate_surf_not_found,
+      tolerate_surf_not_found = tolerate_surf_not_found,
       verbose = verbose
     )
   }

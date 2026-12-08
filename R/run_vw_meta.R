@@ -18,13 +18,19 @@
 #' @param hemi Character string specifying which hemisphere to analyze.
 #'   Options: `"lh"` (left hemisphere: default), `"rh"` (right hemisphere).
 #' @param measure Character. Surface measure, e.g. `'area'`, `'thickness'`, `'volume'`. Defaults to `'area'`.
-#' @param study_names Character vector of study names (must match the length of \code{res_dirs}).
+#' @param study_names Character vector of study names (must match the length of
+#'   \code{res_dirs}). Meta-analysis combines the results of separate studies,
+#'   whereas the federated pipelines ([run_vw_fed_local()],
+#'   [run_vw_fed_aggr()]) fit one model across sites: hence `study_names` here
+#'   and `site_name(s)` there.
 #' @param study_weights Numeric vector of study weights (e.g. sample size)
 #' @param meta_method Character. Controls meta-analysis method (see `metafor` method documentation).
 #'    Default: "REML" (random-effect meta-analysis), common alternatives are "FE" (fixed effect meta-analysis)
 #' @param meta_pvalue Character. Controls p-value estimation. Default: "knha" for Knapp-Hartung or
 #'    Hartung-Knapp-Sidik-Jonkman method (that accounts for low number of studies).
-#' @param res_dirs Character vector. Path to the directories containing vertex-wise result files (`*.mgh`) of each study.
+#' @param res_dirs Character vector. Path to the directories containing
+#'   vertex-wise result files (`*.mgh`) of each study (one per study: hence not
+#'   `subj_dir`, which points to FreeSurfer subject directories).
 #' @param outp_dir Character string specifying the output directory for results.
 #'   If \code{NULL} (default), creates a "verywise_results" sub-directory in the
 #'   current working directory (not recommended).

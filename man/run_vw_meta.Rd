@@ -34,7 +34,11 @@ Options: \code{"lh"} (left hemisphere: default), \code{"rh"} (right hemisphere).
 
 \item{measure}{Character. Surface measure, e.g. \code{'area'}, \code{'thickness'}, \code{'volume'}. Defaults to \code{'area'}.}
 
-\item{study_names}{Character vector of study names (must match the length of \code{res_dirs}).}
+\item{study_names}{Character vector of study names (must match the length of
+\code{res_dirs}). Meta-analysis combines the results of separate studies,
+whereas the federated pipelines (\code{\link[=run_vw_fed_local]{run_vw_fed_local()}},
+\code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}}) fit one model across sites: hence \code{study_names} here
+and \code{site_name(s)} there.}
 
 \item{study_weights}{Numeric vector of study weights (e.g. sample size)}
 
@@ -44,7 +48,9 @@ Default: "REML" (random-effect meta-analysis), common alternatives are "FE" (fix
 \item{meta_pvalue}{Character. Controls p-value estimation. Default: "knha" for Knapp-Hartung or
 Hartung-Knapp-Sidik-Jonkman method (that accounts for low number of studies).}
 
-\item{res_dirs}{Character vector. Path to the directories containing vertex-wise result files (\verb{*.mgh}) of each study.}
+\item{res_dirs}{Character vector. Path to the directories containing
+vertex-wise result files (\verb{*.mgh}) of each study (one per study: hence not
+\code{subj_dir}, which points to FreeSurfer subject directories).}
 
 \item{outp_dir}{Character string specifying the output directory for results.
 If \code{NULL} (default), creates a "verywise_results" sub-directory in the

@@ -11,7 +11,7 @@ report_missing_inputs(
   warn_message,
   error_message = warn_message,
   error_hint = NULL,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   mangle_spaces = FALSE
 )
 }
@@ -31,7 +31,7 @@ if it is empty.}
 \item{error_hint}{Extra line appended to the error, hinting at the likely
 cause.}
 
-\item{error_cutoff}{Number of missing items tolerated before stopping.}
+\item{tolerate_surf_not_found}{Number of missing items tolerated before stopping.}
 
 \item{mangle_spaces}{Logical, whether to replace spaces with \code{"^"} in the
 logged items (to keep paths copy-pasteable).}
@@ -42,7 +42,7 @@ Invisibly, the number of missing items.
 \description{
 Shared error handling of \code{\link[=build_supersubject]{build_supersubject()}} and
 \code{\link[=subset_supersubject]{subset_supersubject()}}: writes the missing items to the \code{issues.log} file
-and then either stops (when more than \code{error_cutoff} items are missing,
+and then either stops (when more than \code{tolerate_surf_not_found} items are missing,
 which usually means something is misspecified) or warns and carries on.
 }
 \author{

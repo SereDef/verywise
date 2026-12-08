@@ -12,7 +12,7 @@ test_that("build_supersubject returns FBM with correct dimensions for valid inpu
   n_cores <- 1
   fwhmc <- "fwhm10"
   fs_template <- "fsaverage3"
-  error_cutoff <- 2
+  tolerate_surf_not_found <- 2
 
   ss <- build_supersubject(
     subj_dir = subj_dir,
@@ -23,7 +23,7 @@ test_that("build_supersubject returns FBM with correct dimensions for valid inpu
     n_cores = n_cores,
     fwhmc = fwhmc,
     fs_template = fs_template,
-    error_cutoff = error_cutoff,
+    tolerate_surf_not_found = tolerate_surf_not_found,
     save_rds = FALSE,
     verbose = FALSE
   )
@@ -32,7 +32,7 @@ test_that("build_supersubject returns FBM with correct dimensions for valid inpu
   expect_equal(dim(ss), c(length(folder_ids), 642))
 })
 
-test_that("build_supersubject errors if missing folders exceed error_cutoff", {
+test_that("build_supersubject errors if missing folders exceed tolerate_surf_not_found", {
   subj_dir <- test_path("fixtures", "fs3")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
   folder_ids <- pheno$folder_id
@@ -41,7 +41,7 @@ test_that("build_supersubject errors if missing folders exceed error_cutoff", {
   hemi <- "lh"
   n_cores <- 1
   fs_template <- "fsaverage3"
-  error_cutoff <- 2
+  tolerate_surf_not_found <- 2
 
   too_many_missing_folders <- folder_ids
   too_many_missing_folders[1:3] <- c(
@@ -61,7 +61,7 @@ test_that("build_supersubject errors if missing folders exceed error_cutoff", {
       hemi = hemi,
       fs_template = fs_template,
       n_cores = n_cores,
-      error_cutoff = error_cutoff,
+      tolerate_surf_not_found = tolerate_surf_not_found,
       save_rds = FALSE,
       verbose = FALSE
     )
@@ -77,7 +77,7 @@ test_that("build_supersubject warns and continues if missing folders under cutof
   hemi <- "lh"
   n_cores <- 1
   fs_template <- "fsaverage3"
-  error_cutoff <- 2
+  tolerate_surf_not_found <- 2
 
   some_missing_folders <- folder_ids
   some_missing_folders[1] <- "site1/missing_sub1"
@@ -91,7 +91,7 @@ test_that("build_supersubject warns and continues if missing folders under cutof
       hemi = hemi,
       fs_template = fs_template,
       n_cores = n_cores,
-      error_cutoff = error_cutoff,
+      tolerate_surf_not_found = tolerate_surf_not_found,
       save_rds = FALSE,
       verbose = FALSE
     ),
@@ -107,7 +107,7 @@ test_that("build_supersubject keeps every issue of a build in its log, and reset
   hemi <- "lh"
   n_cores <- 1
   fs_template <- "fsaverage3"
-  error_cutoff <- 2
+  tolerate_surf_not_found <- 2
 
   out_dir <- withr::local_tempdir()
   log_file <- file.path(out_dir, "lh.area.issues.log")
@@ -136,7 +136,7 @@ test_that("build_supersubject keeps every issue of a build in its log, and reset
       hemi = hemi,
       fs_template = fs_template,
       n_cores = n_cores,
-      error_cutoff = error_cutoff,
+      tolerate_surf_not_found = tolerate_surf_not_found,
       save_rds = FALSE,
       verbose = FALSE
     ))
@@ -161,7 +161,7 @@ test_that("build_supersubject works with parallel processing", {
   hemi <- "lh"
   fwhmc <- "fwhm10"
   fs_template <- "fsaverage3"
-  error_cutoff <- 2
+  tolerate_surf_not_found <- 2
 
   more_cores <- min(2, parallel::detectCores(logical = FALSE))
   if (more_cores < 2) {
@@ -185,7 +185,7 @@ test_that("build_supersubject works with parallel processing", {
     n_cores = more_cores,
     fwhmc = fwhmc,
     fs_template = fs_template,
-    error_cutoff = error_cutoff,
+    tolerate_surf_not_found = tolerate_surf_not_found,
     save_rds = FALSE,
     verbose = FALSE
   )
@@ -203,7 +203,7 @@ test_that("build_supersubject creates output files when save_rds = TRUE", {
   n_cores <- 1
   fwhmc <- "fwhm10"
   fs_template <- "fsaverage3"
-  error_cutoff <- 2
+  tolerate_surf_not_found <- 2
 
   ss <- build_supersubject(
     subj_dir = subj_dir,
@@ -214,7 +214,7 @@ test_that("build_supersubject creates output files when save_rds = TRUE", {
     n_cores = n_cores,
     fwhmc = fwhmc,
     fs_template = fs_template,
-    error_cutoff = error_cutoff,
+    tolerate_surf_not_found = tolerate_surf_not_found,
     save_rds = TRUE,
     verbose = FALSE
   )

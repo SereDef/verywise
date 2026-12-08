@@ -35,7 +35,7 @@ Any other warnings emitted by `lme4` during a vertex-wise run are logged in the 
 
 > Note: do not dismiss failed convergence warnings, parameter estimates are unreliable when the models do not converge. 
 
-In the [performance tips article](04-run-slurm-array.html) we noted that setting `lmm_control = lmerControl(calc.derivs = FALSE)` skips the finite-difference gradient and Hessian calculations that are performed post-optimization to verify convergence. This speeds up fitting but also silences some convergence diagnostics, so it is better suited to final runs with a model you are already confident in.
+As noted in the [performance tips article](04-run-slurm-array.html), the default `lmm_control = lmerControl(calc.derivs = FALSE)` skips the finite-difference gradient and Hessian calculations that are performed post-optimization to verify convergence. This speeds up fitting but also silences some convergence diagnostics: while tuning your model, use `lmm_control = lmerControl()` to get them back.
 
 ### Model comparison
 Vertex-wise AIC values (average in case of multiple imputations) are stored in the `<hemi>.<measure>.aic.mgh` output file.

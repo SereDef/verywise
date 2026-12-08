@@ -33,9 +33,11 @@
 #' model tuning. The final analyses should be run using `fs_template = "fsaverage"`
 #' to avoid (small) imprecisions in vertex registration and smoothing.
 #' @param backing : (default = `supsubj_dir`) location to save the matrix `backingfile`.
-#' @param error_cutoff : (default = 20) how many missing directories or brain surface files
-#' for the function to stop with an error. If < `error_cutoff` directories/files are not
-#' found a warning is thrown and missing files are registered in the `issues.log` file.
+#' @param tolerate_surf_not_found : (default = 20) how many missing directories
+#' or brain surface files are tolerated. If more are missing, the function stops
+#' with an error; otherwise it warns. Missing files are listed in the
+#' `issues.log` file. Same argument as in the `run_*` functions (it was called
+#' `error_cutoff` before verywise 1.4.0).
 #' @param save_rds : (default = FALSE) save the supersubject file metadata for re-use
 #' in other sessions.
 #' @param verbose : (default = TRUE)
@@ -58,7 +60,7 @@ build_supersubject <- function(
   fwhmc = "fwhm10",
   fs_template = "fsaverage",
   backing,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   save_rds = FALSE,
   verbose = TRUE
 ) {
@@ -93,7 +95,7 @@ build_supersubject <- function(
     header = "observations specified in phenotype were not found:",
     warn_message = "observations specified in phenotype were not found in `subj_dir`.",
     error_hint = "Is your `folder_id` correctly specified?",
-    error_cutoff = error_cutoff,
+    tolerate_surf_not_found = tolerate_surf_not_found,
     mangle_spaces = TRUE
   )
 
@@ -136,7 +138,7 @@ build_supersubject <- function(
     warn_message = "brain surface files were corrupt or missing.",
     error_message = "specified brain surface files were not found in `subj_dir`.",
     error_hint = "Are you sure the FreeSurfer pre-processing ran successfully?",
-    error_cutoff = error_cutoff
+    tolerate_surf_not_found = tolerate_surf_not_found
   )
 
   vw_message(
@@ -280,9 +282,9 @@ build_supersubject <- function(
 #'   \code{"<hemi>.<measure>.<fs_template>.supersubject.rds"}.
 #' @param folder_ids Character vector of folder IDs to retain in the new ss
 #'   matrix. This should also be a column in the phenotype dataset.
-#' @param error_cutoff Integer indicating the maximum number of missing IDs that
+#' @param tolerate_surf_not_found Integer indicating the maximum number of missing IDs that
 #'   is allowed before the function throws an error. If the number of missing IDs
-#'   is \code{ <= error_cutoff }, a warning is issued instead.
+#'   is \code{ <= tolerate_surf_not_found }, a warning is issued instead.
 #'   Default: 20.
 #' @param fs_template : (default = "fsaverage") template on which to register vertex-wise data.
 #' The following values are accepted:
@@ -311,7 +313,7 @@ build_supersubject <- function(
 #' 1. Reads row names from the supersubject's `.csv` file.
 #' 2. Checks whether all `folder_ids` exist in the supersubject.
 #' 3. Logs missing IDs to `issues.log` in `new_supsubj_dir`.
-#' 4. If the number of missing IDs exceeds `error_cutoff`, stops with an error.
+#' 4. If the number of missing IDs exceeds `tolerate_surf_not_found`, stops with an error.
 #' 5. Creates a new FBM with only the matching rows, writing it blockwise to
 #'    avoid excessive RAM usage.
 #' 6. Writes the filtered row names to `ss.rownames.csv` in `new_supsubj_dir`.
@@ -323,7 +325,7 @@ build_supersubject <- function(
 #'   supsubj_dir = "path/to/original/ss/",
 #'   supsubj_file = "<hemi>.<measure>.<fsaverage>.supersubject.rds",
 #'   folder_ids = pheno_data[, "folder_id"],
-#'   error_cutoff = 20,
+#'   tolerate_surf_not_found = 20,
 #'   new_supsubj_dir = "path/to/subsetted/ss/",
 #'   save_rds = TRUE
 #' }
@@ -336,7 +338,7 @@ subset_supersubject <- function(
   supsubj_dir,
   supsubj_file,
   folder_ids,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   fs_template = 'fsaverage',
   new_supsubj_dir,
   n_cores = 1,
@@ -383,7 +385,7 @@ subset_supersubject <- function(
     header = "observations specified in phenotype were not found:",
     warn_message = "observations specified in phenotype were not found in `subj_dir`.",
     error_hint = "Is your `folder_id` correctly specified?",
-    error_cutoff = error_cutoff
+    tolerate_surf_not_found = tolerate_surf_not_found
   )
 
   # -- 3. Define output FBM --------------------------------------------------
@@ -498,7 +500,7 @@ subset_supersubject <- function(
 #' @description
 #' Shared error handling of [build_supersubject()] and
 #' [subset_supersubject()]: writes the missing items to the `issues.log` file
-#' and then either stops (when more than `error_cutoff` items are missing,
+#' and then either stops (when more than `tolerate_surf_not_found` items are missing,
 #' which usually means something is misspecified) or warns and carries on.
 #'
 #' @param missing_items Character vector of missing paths / IDs. Nothing happens
@@ -510,7 +512,7 @@ subset_supersubject <- function(
 #'   `warn_message` (defaults to `warn_message`).
 #' @param error_hint Extra line appended to the error, hinting at the likely
 #'   cause.
-#' @param error_cutoff Number of missing items tolerated before stopping.
+#' @param tolerate_surf_not_found Number of missing items tolerated before stopping.
 #' @param mangle_spaces Logical, whether to replace spaces with `"^"` in the
 #'   logged items (to keep paths copy-pasteable).
 #'
@@ -527,7 +529,7 @@ report_missing_inputs <- function(
   warn_message,
   error_message = warn_message,
   error_hint = NULL,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   mangle_spaces = FALSE
 ) {
   n_missing <- length(missing_items)
@@ -547,7 +549,7 @@ report_missing_inputs <- function(
     append = TRUE
   )
 
-  if (n_missing > error_cutoff) {
+  if (n_missing > tolerate_surf_not_found) {
     vw_error(
       c(
         "x" = "{n_missing} {error_message}",

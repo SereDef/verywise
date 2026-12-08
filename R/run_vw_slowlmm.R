@@ -69,10 +69,11 @@
 #'   data. Note that these are not normalized or standardized in any way.
 #'   Default: \code{NULL} (no weights).
 #' @param lmm_control Optional list (of correct class, resulting from
-#'   \code{lmerControl()} containing control parameters to be passed to
-#'   \code{lme4::lmer()} (e.g. optimizer choice, convergence criteria,
-#'   see the \code{?lmerControl} documentation for details.
-#'   Default: (uses default settings).
+#'   [lme4::lmerControl()] containing control parameters to be passed to
+#'   [lme4::lmer()] (e.g. optimizer choice, convergence criteria,
+#'   see the `?lmerControl` documentation for details.
+#'   Default: `lme4::lmerControl(calc.derivs = FALSE)`, which skips the
+#'   (slow) derivative-based convergence checks.
 #' @param REML Logical specifying whether to optimize the REML criterion (as opposed to
 #'   the log-likelihood). Default: TRUE. Use `REML = FALSE` if you intend to do model
 #'   comparison (using AIC output).

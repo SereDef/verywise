@@ -41,24 +41,29 @@
 #' @param outp_dir Character string specifying the output directory for results.
 #'   If \code{NULL} (default), creates a "results" sub-directory in the
 #'   current working directory (not recommended).
-#' @param brain_template Character string specifying the brain template for
-#'   voxel registration. TMP: number of voxels. Options: --TODO--
+#' @param brain_template Integer (required): the number of voxels, i.e. the
+#'   number of columns of `ss_file` to analyse. Volumetric data have no
+#'   FreeSurfer surface template, hence this is not called `fs_template` as in
+#'   the vertex-wise pipelines.
 #' @param apply_mask Optional logical vector with one element per voxel
 #'   (i.e. of length `brain_template`): only voxels marked `TRUE` are analysed.
-#'   Default: `NULL` (analyse all voxels).
+#'   Default: `NULL` (analyse all voxels). Unlike `apply_cortical_mask` in the
+#'   vertex-wise pipelines (a switch for the FreeSurfer cortex mask), this is the
+#'   mask itself.
 #' @param weights Optional string or numeric vector of weights for the linear mixed model.
 #'   You can use this argument to specify inverse-probability weights. If this
 #'   is a string, the function look for a column with that name in the phenotype
 #'   data. Note that these are not normalized or standardized in any way.
 #'   Default: \code{NULL} (no weights).
+#' @param lmm_control Optional list (of correct class, resulting from
+#'   [lme4::lmerControl()] containing control parameters to be passed to
+#'   [lme4::lmer()] (e.g. optimizer choice, convergence criteria,
+#'   see the `?lmerControl` documentation for details.
+#'   Default: `lme4::lmerControl(calc.derivs = FALSE)`, which skips the
+#'   (slow) derivative-based convergence checks.
 #' @param REML Logical specifying whether to optimize the REML criterion (as opposed to
 #'   the log-likelihood). Default: TRUE. Use `REML = FALSE` if you intend to do model
 #'   comparison (using AIC output).
-#' @param lmm_control Optional list (of correct class, resulting from
-#'   \code{lmerControl()} containing control parameters to be passed to
-#'   \code{lme4::lmer()} (e.g. optimizer choice, convergence criteria,
-#'   see the \code{?lmerControl} documentation for details.
-#'   Default: (uses default settings).
 #' @param seed Integer specifying the random seed for reproducibility
 #'   Default: 3108.
 #' @param n_cores Integer specifying the number of CPU cores for parallel
@@ -148,8 +153,8 @@ run_voxw_lmm <- function(
   apply_mask = NULL,
   # Modeling settings
   weights = NULL,
+  lmm_control = lme4::lmerControl(calc.derivs = FALSE),
   REML = TRUE,
-  lmm_control = lme4::lmerControl(),
   # Reproducibility and parallel processing
   seed = 3108,
   n_cores = 1,

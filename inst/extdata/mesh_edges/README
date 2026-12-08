@@ -7,7 +7,7 @@ Only 'fsaverage3' (642 vertices) is shipped:
 The full 'fsaverage' edge list would add roughly 4 MB per hemisphere, so larger
 templates are derived on first use instead and cached per machine under
   tools::R_user_dir("verywise", "cache")
-See `?vw_mesh_edges`.
+See `?get_mesh_edges`.
 
 The rds files contain integer matrices with two columns and one row per
 undirected edge (1-based vertex indices, each row ordered low -> high, rows

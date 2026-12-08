@@ -34,7 +34,9 @@ corresponding \code{<site>.tar.gz} archive in \code{inpt_dir}.}
 \item{formula}{A two-sided \code{\link[stats]{formula}} specifying the fixed
 effects. The LHS names the surface measure (e.g. \code{thickness ~ age + sex}).}
 
-\item{inpt_dir}{Character. Directory containing the site payload archives.}
+\item{inpt_dir}{Character. Directory containing the site payload archives
+(written by \code{\link[=compress_local]{compress_local()}}). These are not FreeSurfer subject
+directories, hence not \code{subj_dir} as in the other pipelines.}
 
 \item{outp_dir}{Character or \code{NULL}. Directory for output FBM backing
 files. Defaults to \code{inpt_dir} if \code{NULL}.}
@@ -58,7 +60,8 @@ likelihood (REML); otherwise use ML.}
 
 \item{mtc}{Character vector: multiple testing correction strategy.
 \code{"fdr"} (the default) always works. \code{"mcz"} and \code{"rft"}
-additionally require \code{fwhm}, see Details. \code{"tfce"} is never
+additionally require \code{fwhm}, see Details: this is why the default
+differs from the \code{"mcz"} of the single-site pipelines. \code{"tfce"} is never
 available here.}
 
 \item{fwhm}{Numeric or \code{NULL}. Smoothness of the model residuals, in

@@ -132,7 +132,7 @@ These are more advanced arguments that you typically won't need, but you may wan
 
 - **`tolerate_surf_not_found`**: Maximum number of missing or corrupted surface files tolerated before execution stops. Default: `20`.
 
-- **`lmm_control`**: A list of control parameters passed to `lme4::lmer()` (e.g. optimizer choice, convergence criteria). Must result from `lmerControl()`. Default: uses `lme4` defaults.
+- **`lmm_control`**: A list of control parameters passed to `lme4::lmer()` (e.g. optimizer choice, convergence criteria). Must result from `lmerControl()`. Default: `lmerControl(calc.derivs = FALSE)`, which skips the (slow) derivative-based convergence checks.
 
 - **`REML`**: Whether to use Restricted Maximum Likelihood for fitting the linear mixed model. Default: `TRUE`.
 
@@ -235,8 +235,8 @@ the third one trades flexibility for speed.
 
 These two run the same optimizer and are both maximally flexible in terms of model 
 specification. The difference is that `run_vw_lmm` saves time by compiling the model 
-once and updating it at each vertex (via `refit_lmm()`), whereas `run_vw_slowlmm` 
-rebuilds the model every time (via `fit_lmm()`).
+once and updating it at each vertex (with `stats::update()`), whereas
+`run_vw_slowlmm` builds a new `lme4::lmer()` model at every vertex.
 
 If you suspect the random-effect structure to be genuinely different across vertices
 use `run_vw_slowlmm`, to avoid the template reuse masking that variability. Otherwise
