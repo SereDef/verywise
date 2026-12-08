@@ -53,7 +53,7 @@ the bracket by that factor.
 }
 
 Precision is therefore multiplicative in the rounds —
-\eqn{(\texttt{n\_refine}+1)^{\texttt{n\_refine\_rounds}}} — while the cost
+\eqn{(\texttt{n\_refine}+1)^{\texttt{n\_refine\_rounds}}} - while the cost
 grows only additively. That is the whole reason both are exposed: buying
 resolution in several narrow rounds is much cheaper than buying it all in
 one wide one. Measured on a 40-group, 200-vertex problem, counting the
@@ -76,8 +76,8 @@ the variance components. Use it to reproduce an older run, or when you
 genuinely only need \eqn{\hat\beta} (the fixed effects are far less
 sensitive to \eqn{\lambda} than \eqn{\hat\tau^2} is).
 \item There is little point raising them. \eqn{\hat\lambda} has a sampling
-standard error of order \eqn{\sqrt{2/K}} with \eqn{K} groups — tens of
-percent for a typical study — and the default 81-fold narrowing is already
+standard error of order \eqn{\sqrt{2/K}} with \eqn{K} groups - tens of
+percent for a typical study - and the default 81-fold narrowing is already
 orders of magnitude inside that. Refining further resolves noise.
 \item \code{grid} is worth widening if \verb{run_vw_*} reports \eqn{\hat\lambda} piling up
 at its first or last value, which means the optimum lies outside the grid

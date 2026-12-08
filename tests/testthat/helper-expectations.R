@@ -4,8 +4,10 @@ expect_file_exists <- function(...) {
   missing <- paths[!file.exists(paths)]
   expect(
     length(missing) == 0,
-    sprintf("Expected file(s) to exist, but missing:\n%s",
-            paste0("* ", missing, collapse = "\n"))
+    sprintf(
+      "Expected file(s) to exist, but missing:\n%s",
+      paste0("* ", missing, collapse = "\n")
+    )
   )
   invisible(paths)
 }
@@ -23,8 +25,10 @@ expect_no_file <- function(...) {
   present <- paths[file.exists(paths)]
   expect(
     length(present) == 0,
-    sprintf("Expected file(s) not to exist, but found:\n%s",
-            paste0("* ", present, collapse = "\n"))
+    sprintf(
+      "Expected file(s) not to exist, but found:\n%s",
+      paste0("* ", present, collapse = "\n")
+    )
   )
   invisible(paths)
 }
@@ -32,7 +36,9 @@ expect_no_file <- function(...) {
 # Snapshot transform: hide temporary paths and timings, which change per run
 scrub_snapshot <- function(x) {
   tmp <- unique(c(tempdir(), normalizePath(tempdir(), mustWork = FALSE)))
-  for (t in tmp) x <- gsub(t, "<tmp>", x, fixed = TRUE)
+  for (t in tmp) {
+    x <- gsub(t, "<tmp>", x, fixed = TRUE)
+  }
   x <- gsub("<tmp>/+[A-Za-z]+[0-9a-f]{6,}", "<tmp>/<dir>", x)
   # paths that cli truncated before the temp dir name
   x <- gsub("(/private)?/var/folders/[^' ]*|/tmp/Rtmp[^' ]*", "<tmp>...", x)

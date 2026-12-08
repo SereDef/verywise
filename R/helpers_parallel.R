@@ -26,7 +26,6 @@
 #' @keywords internal
 #'
 prepare_session <- function(seed) {
-
   # Avoid bigstatsr warning about lost precision (float vs. double)
   old_opts <- options(bigstatsr.downcast.warning = FALSE)
 
@@ -51,23 +50,22 @@ prepare_session <- function(seed) {
 #' @param iv Integer vector of vertex indices to use.
 #' @param chunk_size Integer; target size of each chunk (default = 1000).
 #'
-#' @return A list of integer vectors, each containing vertex indices and 
+#' @return A list of integer vectors, each containing vertex indices and
 #' progress marks attributes.
-#' 
+#'
 #' @author Serena Defina, 2024.
-#' 
+#'
 make_chunk_sequence <- function(iv, chunk_size = 1000) {
-
   chunk_seq <- split(iv, ceiling(seq_along(iv) / chunk_size))
 
   # Add chunk index as attribute (so it can be accessed for progress updates)
   progress_marks <- ceiling(chunk_size * c(0.25, 0.50, 0.75))
 
   for (i in seq_along(chunk_seq)) {
-
     attr(chunk_seq[[i]], "chunk_idx") <- i
 
-    if (length(chunk_seq[[i]]) != chunk_size) { # e.g. last chunk
+    if (length(chunk_seq[[i]]) != chunk_size) {
+      # e.g. last chunk
       this_chunk_size <- length(chunk_seq[[i]])
       progress_marks <- ceiling(this_chunk_size * c(0.25, 0.50, 0.75))
     }
@@ -75,7 +73,6 @@ make_chunk_sequence <- function(iv, chunk_size = 1000) {
     attr(chunk_seq[[i]], "chunk_25%") <- chunk_seq[[i]][progress_marks[1]]
     attr(chunk_seq[[i]], "chunk_50%") <- chunk_seq[[i]][progress_marks[2]]
     attr(chunk_seq[[i]], "chunk_75%") <- chunk_seq[[i]][progress_marks[3]]
-
   }
 
   return(chunk_seq)
@@ -95,7 +92,7 @@ make_chunk_sequence <- function(iv, chunk_size = 1000) {
 #' @param n_cores Integer number of CPU cores to use. Values greater than
 #'   1 enable parallel execution via a fork cluster; 1 forces sequential
 #'   execution via \code{registerDoSEQ()}.
-#' @param expr An expression to be evaluated in parallel or in sequence. 
+#' @param expr An expression to be evaluated in parallel or in sequence.
 #' @param seed Optional integer seed for reproducible \code{\%dopar\%} loops
 #'   via \code{doRNG::registerDoRNG()}.
 #' @param verbose Logical; if \code{TRUE}, prints basic messages about the
@@ -104,19 +101,16 @@ make_chunk_sequence <- function(iv, chunk_size = 1000) {
 #'
 #' @details
 #' TMP: On Unix-like systems, a fork cluster is used for parallel execution
-#' (type \code{"FORK"}). On non-Unix systems this will fail anyay while 
+#' (type \code{"FORK"}). On non-Unix systems this will fail anyay while
 #' FreeSurfer is required.
 #'
 #' @return
 #' Invisibly returns \code{NULL}. Side effects are produced by \code{expr}.
 #'
 #' @author Serena Defina, 2026.
-#' 
-#' 
-with_parallel <- function(n_cores,
-                          expr,
-                          seed = 3108,
-                          verbose = TRUE) {
+#'
+#'
+with_parallel <- function(n_cores, expr, seed = 3108, verbose = TRUE) {
   # capture the expression and caller env
   expr <- substitute(expr)
   caller_env <- parent.frame()
@@ -124,43 +118,47 @@ with_parallel <- function(n_cores,
   # save old backend info
 
   if (n_cores > 1) {
-
     # Check if a backend is already registered and clean it up
     if (foreach::getDoParRegistered()) {
       current_backend <- foreach::getDoParName()
 
       if (current_backend != "doSEQ") {
-        vw_message("! cleaning up existing parallel backend: {current_backend}",
-                   verbose = verbose)
+        vw_message(
+          "! cleaning up existing parallel backend: {current_backend}",
+          verbose = verbose
+        )
         # Unregister by switching to sequential
         foreach::registerDoSEQ()
         # Small delay to ensure cleanup completes
         Sys.sleep(0.1)
       }
-      
     }
-
 
     # Try to create FORK cluster; on failure, fall back to sequential
     cl <- tryCatch(
-      parallel::makeCluster(n_cores, type = "FORK",
-        outfile = if (interactive()) "" else "/dev/null"),
-        # NOTE: would not work on Windows anyway till freesurfer dependency is needed
-        # type = ifelse(.Platform$OS.type == "unix", "FORK", "PSOCK"))
+      parallel::makeCluster(
+        n_cores,
+        type = "FORK",
+        outfile = if (interactive()) "" else "/dev/null"
+      ),
+      # NOTE: would not work on Windows anyway till freesurfer dependency is needed
+      # type = ifelse(.Platform$OS.type == "unix", "FORK", "PSOCK"))
       error = function(e) {
-        vw_message("! parallel backend failed ({.field {conditionMessage(e)}}); 
-          falling back to sequential processing.", verbose = verbose)
+        vw_message(
+          "! parallel backend failed ({.field {conditionMessage(e)}}); 
+          falling back to sequential processing.",
+          verbose = verbose
+        )
         NULL
       }
     )
 
     if (!is.null(cl)) {
-
       parallel::clusterCall(cl, function() {
         # Block any interactive prompts dead in their tracks
         options(warn = 1) # immediate warnings
         options(menu.graphics = FALSE) # no Tk popups
-      
+
         # # Limit BLAS threads
         # This does not work actually... use env variables before calling R
         # if (requireNamespace("RhpcBLASctl", quietly = TRUE)) {
@@ -176,13 +174,11 @@ with_parallel <- function(n_cores,
       doParallel::registerDoParallel(cl)
       # Perform %dopar% as %dorng% loops, for reproducible random numbers
       doRNG::registerDoRNG(seed)
-      
-      vw_message("Using cluster of {.val {n_cores}} workers", verbose = verbose)
 
+      vw_message("Using cluster of {.val {n_cores}} workers", verbose = verbose)
     } else {
       foreach::registerDoSEQ()
     }
-
   } else {
     # force sequential foreach
     foreach::registerDoSEQ()
@@ -209,7 +205,7 @@ with_parallel <- function(n_cores,
 #'   \code{\link{make_chunk_sequence}}.
 #' @param chunk_seq Full list of chunks (as returned by
 #'   \code{make_chunk_sequence}), used to compute the total number of chunks.
-#' @param progress_file Optional character string specifying a log file path. 
+#' @param progress_file Optional character string specifying a log file path.
 #'   If \code{NULL}, worker output is discarded.
 #' @param verbose Logical; if \code{TRUE}, prints progress messages.
 #'
@@ -224,20 +220,26 @@ with_parallel <- function(n_cores,
 #' If \code{verbose = FALSE}, returns \code{NULL} invisibly.
 #'
 #' @author Serena Defina, 2026.
-#' 
-init_progress_tracker <- function(chunk, chunk_seq, 
-  progress_file = "", verbose = TRUE) {
-
+#'
+init_progress_tracker <- function(
+  chunk,
+  chunk_seq,
+  progress_file = "",
+  verbose = TRUE
+) {
   if (verbose) {
     chunk_idx <- as.integer(attr(chunk, 'chunk_idx'))
     worker_id <- Sys.getpid() # useful for debugging
 
     chunk_idx_str <- sprintf("%d/%d", chunk_idx, length(chunk_seq))
 
-    cat(sprintf("- Processing chunk %s (worker: %s)\n", chunk_idx_str, worker_id), 
-        file = progress_file, append = TRUE)
+    cat(
+      sprintf("- Processing chunk %s (worker: %s)\n", chunk_idx_str, worker_id),
+      file = progress_file,
+      append = TRUE
+    )
     # utils::flush.console()
-  
+
     update_freqs <- c("25%", "50%", "75%")
 
     milestone_markers <- vapply(
@@ -246,10 +248,12 @@ init_progress_tracker <- function(chunk, chunk_seq,
       integer(1)
     )
 
-    return(list(chunk_idx_str = chunk_idx_str,
-                milestone_markers = milestone_markers))
+    return(list(
+      chunk_idx_str = chunk_idx_str,
+      milestone_markers = milestone_markers
+    ))
   }
-  
+
   invisible(NULL)
 }
 
@@ -266,7 +270,7 @@ init_progress_tracker <- function(chunk, chunk_seq,
 #' @param progress_tracker List returned by
 #'   \code{\link{init_progress_tracker}}, containing \code{chunk_idx_str}
 #'   and \code{milestone_markers}.
-#' @param progress_file Optional character string specifying a log file path. 
+#' @param progress_file Optional character string specifying a log file path.
 #'   If \code{NULL}, worker output is discarded.
 #' @param verbose Logical; if \code{TRUE}, prints progress messages.
 #'
@@ -274,18 +278,28 @@ init_progress_tracker <- function(chunk, chunk_seq,
 #' Invisibly returns \code{NULL}. Used for its side effects (messages).
 #'
 #' @author Serena Defina, 2026.
-#' 
-update_progress_tracker <- function(v, progress_tracker, 
-  progress_file = "", verbose = TRUE) {
-
+#'
+update_progress_tracker <- function(
+  v,
+  progress_tracker,
+  progress_file = "",
+  verbose = TRUE
+) {
   if (verbose) {
     milestone <- names(which(progress_tracker$milestone_markers == v))
     if (length(milestone) == 1) {
-      cat(sprintf("--- chunk %s is %s done.\n", progress_tracker$chunk_idx_str, milestone), 
-          file = progress_file, append = TRUE)
+      cat(
+        sprintf(
+          "--- chunk %s is %s done.\n",
+          progress_tracker$chunk_idx_str,
+          milestone
+        ),
+        file = progress_file,
+        append = TRUE
+      )
       # utils::flush.console()
     }
   }
-  
+
   invisible(NULL)
 }

@@ -6,8 +6,7 @@
 # ==============================================================================
 
 test_that("vw_clusters labels connected components", {
-  tiny_edges <- cbind(c(1L, 2L, 1L, 5L),
-                      c(2L, 3L, 3L, 6L))
+  tiny_edges <- cbind(c(1L, 2L, 1L, 5L), c(2L, 3L, 3L, 6L))
 
   skip_if_not_installed("igraph")
 
@@ -18,8 +17,7 @@ test_that("vw_clusters labels connected components", {
 })
 
 test_that("vw_clusters labels vertices above the highest edge index", {
-  tiny_edges <- cbind(c(1L, 2L, 1L, 5L),
-                      c(2L, 3L, 3L, 6L))
+  tiny_edges <- cbind(c(1L, 2L, 1L, 5L), c(2L, 3L, 3L, 6L))
 
   skip_if_not_installed("igraph")
 
@@ -34,8 +32,7 @@ test_that("vw_clusters labels vertices above the highest edge index", {
 })
 
 test_that("vw_clusters handles empty and full masks", {
-  tiny_edges <- cbind(c(1L, 2L, 1L, 5L),
-                      c(2L, 3L, 3L, 6L))
+  tiny_edges <- cbind(c(1L, 2L, 1L, 5L), c(2L, 3L, 3L, 6L))
 
   skip_if_not_installed("igraph")
 
@@ -50,8 +47,7 @@ test_that("vw_clusters handles empty and full masks", {
 })
 
 test_that("vw_clusters treats NA and 0 as outside the mask", {
-  tiny_edges <- cbind(c(1L, 2L, 1L, 5L),
-                      c(2L, 3L, 3L, 6L))
+  tiny_edges <- cbind(c(1L, 2L, 1L, 5L), c(2L, 3L, 3L, 6L))
 
   skip_if_not_installed("igraph")
 
@@ -61,8 +57,7 @@ test_that("vw_clusters treats NA and 0 as outside the mask", {
 })
 
 test_that("vw_clusters returns the surviving edges for re-use", {
-  tiny_edges <- cbind(c(1L, 2L, 1L, 5L),
-                      c(2L, 3L, 3L, 6L))
+  tiny_edges <- cbind(c(1L, 2L, 1L, 5L), c(2L, 3L, 3L, 6L))
 
   skip_if_not_installed("igraph")
 
@@ -80,8 +75,7 @@ test_that("vw_clusters returns the surviving edges for re-use", {
 })
 
 test_that("vw_clusters never mixes in-mask and out-of-mask vertices", {
-  tiny_edges <- cbind(c(1L, 2L, 1L, 5L),
-                      c(2L, 3L, 3L, 6L))
+  tiny_edges <- cbind(c(1L, 2L, 1L, 5L), c(2L, 3L, 3L, 6L))
 
   skip_if_not_installed("igraph")
 
@@ -112,8 +106,16 @@ test_that("compute_tfce_dh errors on a degenerate map", {
   # NOTE: match a fragment with no space in it. `cli` hard-wraps messages at
   # the console width, so "nothing to integrate" matches at some widths and
   # not others -- which passes locally and fails on CI's 80-column terminal.
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, compute_tfce_dh(rep(0, 10)))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, compute_tfce_dh(rep(NA_real_, 10)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    compute_tfce_dh(rep(0, 10))
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    compute_tfce_dh(rep(NA_real_, 10))
+  )
 })
 
 # ==============================================================================
@@ -142,7 +144,15 @@ test_that("vw_tfce handles isolated vertices as clusters of size one", {
   no_edges <- cbind(integer(0), integer(0))
   storage.mode(no_edges) <- "integer"
 
-  tfce <- vw_tfce(c(2, 2), no_edges, n_verts = 2, E = 1, H = 2, dh = 1, tail = 1)
+  tfce <- vw_tfce(
+    c(2, 2),
+    no_edges,
+    n_verts = 2,
+    E = 1,
+    H = 2,
+    dh = 1,
+    tail = 1
+  )
 
   expect_equal(tfce, c(5, 5))
 })
@@ -154,8 +164,8 @@ test_that("vw_tfce keeps the sign of the input and respects `tail`", {
   stat <- c(3, 3, -3)
 
   both <- vw_tfce(stat, tri, n_verts = 3, dh = 1, tail = 2)
-  pos  <- vw_tfce(stat, tri, n_verts = 3, dh = 1, tail = 1)
-  neg  <- vw_tfce(stat, tri, n_verts = 3, dh = 1, tail = -1)
+  pos <- vw_tfce(stat, tri, n_verts = 3, dh = 1, tail = 1)
+  neg <- vw_tfce(stat, tri, n_verts = 3, dh = 1, tail = -1)
 
   # Enhanced values take the sign of the statistic
   expect_all_true(both[1:2] > 0)
@@ -188,8 +198,12 @@ test_that("vw_tfce scales as c^(H+1) when the map is rescaled", {
   # here as a single vertex differing by one step's contribution.
   for (cc in c(0.5, 2, 3, 7, 100)) {
     b <- vw_tfce(cc * stat, edges, dh = compute_tfce_dh(cc * stat), H = 2)
-    expect_equal(b, a * cc^3, tolerance = 1e-10,
-                 info = paste("scale factor", cc))
+    expect_equal(
+      b,
+      a * cc^3,
+      tolerance = 1e-10,
+      info = paste("scale factor", cc)
+    )
   }
 })
 
@@ -203,9 +217,10 @@ test_that("vw_tfce takes a deterministic number of integration steps", {
   dh <- 3 / 100
   expected <- 3 * dh^3 * sum((1:100)^2)
 
-  expect_equal(vw_tfce(c(3, 3, 3), tri, n_verts = 3, E = 1, H = 2, dh = dh,
-                       tail = 1),
-               rep(expected, 3))
+  expect_equal(
+    vw_tfce(c(3, 3, 3), tri, n_verts = 3, E = 1, H = 2, dh = dh, tail = 1),
+    rep(expected, 3)
+  )
 })
 
 test_that("vw_tfce treats non-finite statistics as outside the mask", {
@@ -225,15 +240,31 @@ test_that("vw_tfce requires an explicit, positive dh", {
 
   tri <- cbind(c(1L, 2L, 1L), c(2L, 3L, 3L))
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, vw_tfce(c(1, 1, 1), tri, n_verts = 3))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, vw_tfce(c(1, 1, 1), tri, n_verts = 3, dh = 0))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, vw_tfce(c(1, 1, 1), tri, n_verts = 3, dh = -1))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    vw_tfce(c(1, 1, 1), tri, n_verts = 3)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    vw_tfce(c(1, 1, 1), tri, n_verts = 3, dh = 0)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    vw_tfce(c(1, 1, 1), tri, n_verts = 3, dh = -1)
+  )
 })
 
 test_that("vw_tfce rejects an invalid tail", {
   skip_if_not_installed("igraph")
   tri <- cbind(c(1L, 2L, 1L), c(2L, 3L, 3L))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, vw_tfce(c(1, 1, 1), tri, n_verts = 3, dh = 1, tail = 0))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    vw_tfce(c(1, 1, 1), tri, n_verts = 3, dh = 1, tail = 0)
+  )
 })
 
 # ==============================================================================
@@ -246,9 +277,11 @@ test_that("compute_perm_pvalue matches a brute-force count", {
   observed <- rnorm(500, 0, 2)
 
   fast <- compute_perm_pvalue(observed, null_max)
-  slow <- vapply(abs(observed),
-                 function(o) (1 + sum(null_max >= o)) / (1 + length(null_max)),
-                 numeric(1))
+  slow <- vapply(
+    abs(observed),
+    function(o) (1 + sum(null_max >= o)) / (1 + length(null_max)),
+    numeric(1)
+  )
 
   expect_equal(fast, slow)
 })
@@ -269,7 +302,10 @@ test_that("compute_perm_pvalue never returns zero and counts ties as extreme", {
 })
 
 test_that("compute_perm_pvalue uses the absolute value (two-sided)", {
-  expect_equal(compute_perm_pvalue(-7, c(5, 1)), compute_perm_pvalue(7, c(5, 1)))
+  expect_equal(
+    compute_perm_pvalue(-7, c(5, 1)),
+    compute_perm_pvalue(7, c(5, 1))
+  )
 })
 
 
@@ -287,15 +323,47 @@ test_that("tfce_control carries sensible defaults", {
 })
 
 test_that("tfce_control validates its arguments", {
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = 1))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = character(0)))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = NA_character_))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = 1)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = character(0))
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = NA_character_)
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", nperm = 0))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", nperm = 10.5))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", tail = 3))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", n_steps = 1))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", p = 1.5))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = "a", nperm = 0)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = "a", nperm = 10.5)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = "a", tail = 3)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = "a", n_steps = 1)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    tfce_control(terms = "a", p = 1.5)
+  )
 
   # Duplicated terms are collapsed
   expect_equal(tfce_control(terms = c("a", "a", "b"))$terms, c("a", "b"))
@@ -304,8 +372,10 @@ test_that("tfce_control validates its arguments", {
 test_that("tfce_control warns when nperm cannot resolve p", {
   # 20 permutations cannot produce a p-value below 1/21 = 0.048, so a
   # threshold of 0.01 is unreachable
-  expect_message(tfce_control(terms = "a", nperm = 20, p = 0.01),
-                 regexp = "cannot resolve")
+  expect_message(
+    tfce_control(terms = "a", nperm = 20, p = 0.01),
+    regexp = "cannot resolve"
+  )
 
   # ... but the default pairing is fine
   expect_silent(tfce_control(terms = "a", nperm = 1000, p = 0.05))

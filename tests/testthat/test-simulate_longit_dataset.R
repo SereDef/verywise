@@ -3,8 +3,8 @@
 # ===========================================================================
 test_that("build_minimal_pheno returns correct dimensions", {
   ds_multi <- list(
-    cohort1  = list(sessions = c("01", "02", "03"), n_subjects = 30),
-    cohort2  = list(sessions = c("01", "02"),       n_subjects = 25)
+    cohort1 = list(sessions = c("01", "02", "03"), n_subjects = 30),
+    cohort2 = list(sessions = c("01", "02"), n_subjects = 25)
   )
 
   out <- build_minimal_pheno(ds_multi)
@@ -24,17 +24,33 @@ test_that("build_minimal_pheno produces correct folder_id format", {
 
 test_that("build_minimal_pheno errors on duplicated sessions", {
   bad <- list(X = list(sessions = c("01", "01"), n_subjects = 5))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, build_minimal_pheno(bad))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    build_minimal_pheno(bad)
+  )
 })
 
 test_that("build_minimal_pheno errors on n_subjects <= 0", {
   bad <- list(X = list(sessions = "01", n_subjects = 0))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, build_minimal_pheno(bad))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    build_minimal_pheno(bad)
+  )
 })
 
 test_that("build_minimal_pheno errors on missing spec keys", {
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, build_minimal_pheno(list(X = list(sessions = "01"))))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, build_minimal_pheno(list(X = list(n_subjects = 5))))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    build_minimal_pheno(list(X = list(sessions = "01")))
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    build_minimal_pheno(list(X = list(n_subjects = 5)))
+  )
 })
 
 # ===========================================================================
@@ -42,16 +58,16 @@ test_that("build_minimal_pheno errors on missing spec keys", {
 # ===========================================================================
 test_that("simulate_long_pheno_data returns correct row count", {
   ds_multi <- list(
-    cohort1  = list(sessions = c("01", "02", "03"), n_subjects = 30),
-    cohort2  = list(sessions = c("01", "02"),       n_subjects = 25)
+    cohort1 = list(sessions = c("01", "02", "03"), n_subjects = 30),
+    cohort2 = list(sessions = c("01", "02"), n_subjects = 25)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -64,12 +80,12 @@ test_that("simulate_long_pheno_data always contains mandatory columns", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -82,12 +98,12 @@ test_that("simulate_long_pheno_data produces baseline covariate columns", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -100,18 +116,20 @@ test_that("sex is a factor constant within subject across sessions", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
   pheno <- simulate_long_pheno_data(ds_single, bl, ch, verbose = FALSE)
   expect_s3_class(pheno$sex, "factor")
-  sex_per_subj <- tapply(as.character(pheno$sex), pheno$id, function(x) length(unique(x)))
+  sex_per_subj <- tapply(as.character(pheno$sex), pheno$id, function(x) {
+    length(unique(x))
+  })
   expect_all_true(as.vector(sex_per_subj == 1))
 })
 
@@ -120,12 +138,12 @@ test_that("age increases on average across sessions", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -139,12 +157,12 @@ test_that("simulate_long_pheno_data is reproducible with same seed", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -158,12 +176,12 @@ test_that("different seeds produce different data", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -174,12 +192,12 @@ test_that("different seeds produce different data", {
 
 test_that("single-session data has no follow-up rows", {
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -194,12 +212,12 @@ test_that("folder_id contains site, subject id, and session", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -209,16 +227,16 @@ test_that("folder_id contains site, subject id, and session", {
 
 test_that("folder_id values are unique per observation", {
   ds_multi <- list(
-    cohort1  = list(sessions = c("01", "02", "03"), n_subjects = 30),
-    cohort2  = list(sessions = c("01", "02"),       n_subjects = 25)
+    cohort1 = list(sessions = c("01", "02", "03"), n_subjects = 30),
+    cohort2 = list(sessions = c("01", "02"), n_subjects = 25)
   )
   bl <- list(
-    age    = c(mean = 10, sd = 1),
-    sex    = c(levels = c("Male", "Female")),
+    age = c(mean = 10, sd = 1),
+    sex = c(levels = c("Male", "Female")),
     wisdom = c(mean = 0, sd = 1)
   )
   ch <- list(
-    age    = c(mean = 4, sd = 0.5),
+    age = c(mean = 4, sd = 0.5),
     wisdom = c(mean = 1, sd = 0.5)
   )
 
@@ -245,7 +263,11 @@ test_that("check_sim_pheno errors when pheno=NULL but associations exist", {
   )
 
   assoc <- list(temporalpole = c(age = 0.3))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, check_sim_pheno(NULL, ds_single, assoc))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    check_sim_pheno(NULL, ds_single, assoc)
+  )
 })
 
 test_that("check_sim_pheno errors when required column is missing", {
@@ -253,9 +275,13 @@ test_that("check_sim_pheno errors when required column is missing", {
     cohort1 = list(sessions = c("01", "02"), n_subjects = 20)
   )
 
-  pheno <- data.frame(folder_id = "a/sub-1_ses-01")   # no 'age' column
+  pheno <- data.frame(folder_id = "a/sub-1_ses-01") # no 'age' column
   assoc <- list(temporalpole = c(age = 0.3))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, check_sim_pheno(pheno, ds_single, assoc))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    check_sim_pheno(pheno, ds_single, assoc)
+  )
 })
 
 test_that("check_sim_pheno passes a valid pheno through unchanged", {
@@ -279,15 +305,22 @@ test_that("check_sim_pheno dummy-codes binary categorical predictors", {
   # coercion warning), which silently simulated an all-NaN ROI.
   pheno <- data.frame(
     folder_id = paste0("a/sub-", 1:4, "_ses-01"),
-    sex = factor(c("Male", "Female", "Male", "Female"),
-                 levels = c("Male", "Female")),
-    stringsAsFactors = FALSE)
+    sex = factor(
+      c("Male", "Female", "Male", "Female"),
+      levels = c("Male", "Female")
+    ),
+    stringsAsFactors = FALSE
+  )
 
-  out <- expect_silent(check_sim_pheno(pheno, ds_single, list(temporalpole = c(sex = 0.5))))
+  out <- expect_silent(check_sim_pheno(
+    pheno,
+    ds_single,
+    list(temporalpole = c(sex = 0.5))
+  ))
 
   expect_type(out$sex, "double")
-  expect_equal(out$sex, c(0, 1, 0, 1))          # first level is the reference
-  expect_identical(out$folder_id, pheno$folder_id)  # not a predictor: untouched
+  expect_equal(out$sex, c(0, 1, 0, 1)) # first level is the reference
+  expect_identical(out$folder_id, pheno$folder_id) # not a predictor: untouched
 })
 
 test_that("check_sim_pheno handles the other predictor types", {
@@ -296,17 +329,25 @@ test_that("check_sim_pheno handles the other predictor types", {
   )
 
   assoc <- list(temporalpole = c(x = 1))
-  v <- function(x) check_sim_pheno(
-    data.frame(folder_id = paste0("a/sub-", seq_along(x), "_ses-01"), x = x),
-    ds_single, assoc)$x
+  v <- function(x) {
+    check_sim_pheno(
+      data.frame(folder_id = paste0("a/sub-", seq_along(x), "_ses-01"), x = x),
+      ds_single,
+      assoc
+    )$x
+  }
 
-  expect_equal(v(c(1.5, 2.5)), c(1.5, 2.5))                 # numeric
-  expect_equal(v(c(TRUE, FALSE)), c(1, 0))                   # logical
-  expect_equal(v(c("a", "b")), c(0, 1))                      # character, binary
-  expect_equal(v(factor(c("2", "7"))), c(2, 7))              # numeric labels
+  expect_equal(v(c(1.5, 2.5)), c(1.5, 2.5)) # numeric
+  expect_equal(v(c(TRUE, FALSE)), c(1, 0)) # logical
+  expect_equal(v(c("a", "b")), c(0, 1)) # character, binary
+  expect_equal(v(factor(c("2", "7"))), c(2, 7)) # numeric labels
 
   # more than two categories: a single coefficient is ambiguous
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, v(factor(c("a", "b", "c"))))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    v(factor(c("a", "b", "c")))
+  )
 })
 
 test_that("simulate_freesurfer_data simulates a real binary-predictor effect", {
@@ -320,17 +361,37 @@ test_that("simulate_freesurfer_data simulates a real binary-predictor effect", {
     simulate_longit_dataset(
       path = path,
       data_structure = list(c1 = list(sessions = "01", n_subjects = 50)),
-      hemi = "lh", measure = "thickness", fs_template = "fsaverage5",
-      vw_sd = 0.2, subj_sd = 0.01, site_sd = 0,
-      seed = 1, verbose = FALSE)
+      hemi = "lh",
+      measure = "thickness",
+      fs_template = "fsaverage5",
+      vw_sd = 0.2,
+      subj_sd = 0.01,
+      site_sd = 0,
+      seed = 1,
+      verbose = FALSE
+    )
   )
 
   pheno <- utils::read.csv(file.path(path, "phenotype.csv"))
-  roi <- locate_roi("temporalpole", n_verts = 10242, hemi = "lh", verbose = FALSE)
+  roi <- locate_roi(
+    "temporalpole",
+    n_verts = 10242,
+    hemi = "lh",
+    verbose = FALSE
+  )
 
-  Y <- vapply(pheno$folder_id, function(f) {
-    load_mgh(file.path(path, f, "surf", "lh.thickness.fwhm10.fsaverage5.mgh"))[roi]
-  }, numeric(sum(roi)))
+  Y <- vapply(
+    pheno$folder_id,
+    function(f) {
+      load_mgh(file.path(
+        path,
+        f,
+        "surf",
+        "lh.thickness.fwhm10.fsaverage5.mgh"
+      ))[roi]
+    },
+    numeric(sum(roi))
+  )
 
   # The ROI must contain usable data, not NaN
   expect_all_true(as.vector(is.finite(Y)))
@@ -346,21 +407,36 @@ test_that("simulate_freesurfer_data simulates a real binary-predictor effect", {
 # check_roi_associations
 # ===========================================================================
 test_that("check_roi_associations allows empty list when simulate_other_rois=TRUE", {
-  expect_equal(check_roi_associations(list(), simulate_other_rois = TRUE), list())
+  expect_equal(
+    check_roi_associations(list(), simulate_other_rois = TRUE),
+    list()
+  )
 })
 
 test_that("check_roi_associations errors on empty list when simulate_other_rois=FALSE", {
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, check_roi_associations(list(), simulate_other_rois = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    check_roi_associations(list(), simulate_other_rois = FALSE)
+  )
 })
 
 test_that("check_roi_associations errors on duplicated ROI names", {
   assoc <- list(temporalpole = c(age = 0.3), temporalpole = c(age = 0.5))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, check_roi_associations(assoc, simulate_other_rois = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    check_roi_associations(assoc, simulate_other_rois = FALSE)
+  )
 })
 
 test_that("check_roi_associations errors on non-numeric association vector", {
   assoc <- list(temporalpole = c(age = "high"))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, check_roi_associations(assoc, simulate_other_rois = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    check_roi_associations(assoc, simulate_other_rois = FALSE)
+  )
 })
 
 # ===========================================================================
@@ -370,19 +446,24 @@ test_that("check_roi_associations errors on non-numeric association vector", {
 # Helper pheno shared across FS tests
 test_that("simulate_freesurfer_data writes one .mgh file per observation", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
   simulate_freesurfer_data(
-    path             = tmp,
-    pheno            = pheno_fs,
+    path = tmp,
+    pheno = pheno_fs,
     roi_associations = list(temporalpole = c(age = 0.3)),
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   mgh_files <- list.files(tmp, pattern = "\\.mgh$", recursive = TRUE)
   expect_equal(length(mgh_files), nrow(pheno_fs))
@@ -390,19 +471,24 @@ test_that("simulate_freesurfer_data writes one .mgh file per observation", {
 
 test_that("simulate_freesurfer_data writes files in the correct path layout", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
   simulate_freesurfer_data(
-    path             = tmp,
-    pheno            = pheno_fs,
+    path = tmp,
+    pheno = pheno_fs,
     roi_associations = list(temporalpole = c(age = 0.3)),
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   # Every folder_id should have a surf/ subdirectory with an .mgh file
   expected_dirs <- file.path(tmp, pheno_fs$folder_id, "surf")
@@ -411,62 +497,80 @@ test_that("simulate_freesurfer_data writes files in the correct path layout", {
 
 test_that("simulate_freesurfer_data .mgh filename matches hemi/measure/fwhmc/template", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
   simulate_freesurfer_data(
-    path             = tmp,
-    pheno            = pheno_fs,
+    path = tmp,
+    pheno = pheno_fs,
     roi_associations = list(temporalpole = c(age = 0.3)),
-    hemi             = "lh",
-    measure          = "thickness",
-    fwhmc            = "fwhm10",
-    fs_template      = "fsaverage",
-    verbose          = FALSE
+    hemi = "lh",
+    measure = "thickness",
+    fwhmc = "fwhm10",
+    fs_template = "fsaverage",
+    verbose = FALSE
   )
   mgh_files <- list.files(tmp, pattern = "\\.mgh$", recursive = TRUE)
-  expect_all_true(grepl("lh\\.thickness\\.fwhm10\\.fsaverage\\.mgh$", mgh_files))
+  expect_all_true(grepl(
+    "lh\\.thickness\\.fwhm10\\.fsaverage\\.mgh$",
+    mgh_files
+  ))
 })
 
 test_that("simulate_freesurfer_data returns NULL invisibly", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
   out <- simulate_freesurfer_data(
-    path             = tmp,
-    pheno            = pheno_fs,
+    path = tmp,
+    pheno = pheno_fs,
     roi_associations = list(temporalpole = c(age = 0.3)),
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   expect_null(out)
 })
 
 test_that("simulate_freesurfer_data is reproducible with same seed", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp1 <- withr::local_tempdir()
   tmp2 <- withr::local_tempdir()
   args <- list(
-    pheno            = pheno_fs,
+    pheno = pheno_fs,
     roi_associations = list(temporalpole = c(age = 0.3)),
-    hemi             = "lh",
-    seed             = 42,
-    verbose          = FALSE
+    hemi = "lh",
+    seed = 42,
+    verbose = FALSE
   )
   do.call(simulate_freesurfer_data, c(list(path = tmp1), args))
   do.call(simulate_freesurfer_data, c(list(path = tmp2), args))
@@ -481,63 +585,91 @@ test_that("simulate_freesurfer_data is reproducible with same seed", {
 
 test_that("simulate_freesurfer_data errors when simulate_other_rois=FALSE and roi_associations empty", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, simulate_freesurfer_data(
-      path                = tmp,
-      pheno               = pheno_fs,
-      roi_associations    = list(),
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    simulate_freesurfer_data(
+      path = tmp,
+      pheno = pheno_fs,
+      roi_associations = list(),
       simulate_other_rois = FALSE,
-      hemi                = "lh",
-      verbose             = FALSE
-    ))
+      hemi = "lh",
+      verbose = FALSE
+    )
+  )
 })
 
 test_that("simulate_freesurfer_data errors on negative vw_sd", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, simulate_freesurfer_data(
-      path             = tmp,
-      pheno            = pheno_fs,
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    simulate_freesurfer_data(
+      path = tmp,
+      pheno = pheno_fs,
       roi_associations = list(temporalpole = c(age = 0.3)),
-      hemi             = "lh",
-      vw_sd            = -0.1,
-      verbose          = FALSE
-    ))
+      hemi = "lh",
+      vw_sd = -0.1,
+      verbose = FALSE
+    )
+  )
 })
 
 test_that("simulate_freesurfer_data vertex values are positive (pmax floor applied)", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
   simulate_freesurfer_data(
-    path             = tmp,
-    pheno            = pheno_fs,
+    path = tmp,
+    pheno = pheno_fs,
     roi_associations = list(temporalpole = c(age = 0.3)),
     simulate_other_rois = TRUE,
-    hemi             = "lh",
+    hemi = "lh",
     fs_template = "fsaverage3",
-    vw_mean          = 2.5,
-    verbose          = FALSE
+    vw_mean = 2.5,
+    verbose = FALSE
   )
   # Read back one file and check all active vertices are > 0
-  first_file <- list.files(tmp, pattern = "\\.mgh$", recursive = TRUE, full.names = TRUE)[[1]]
+  first_file <- list.files(
+    tmp,
+    pattern = "\\.mgh$",
+    recursive = TRUE,
+    full.names = TRUE
+  )[[1]]
   vals <- load_mgh(first_file)
   active_vals <- vals[vals != 0]
   expect_all_true(active_vals >= 0.001)
@@ -545,19 +677,24 @@ test_that("simulate_freesurfer_data vertex values are positive (pmax floor appli
 
 test_that("simulate_freesurfer_data writes rh files when hemi='rh'", {
   pheno_fs <- simulate_long_pheno_data(
-    data_structure = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
-    baseline = list(age = c(mean = 10, sd = 1), sex = c(levels = c("Male", "Female"))),
-    change   = list(age = c(mean = 4, sd = 0.5)),
-    verbose  = FALSE
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
+    baseline = list(
+      age = c(mean = 10, sd = 1),
+      sex = c(levels = c("Male", "Female"))
+    ),
+    change = list(age = c(mean = 4, sd = 0.5)),
+    verbose = FALSE
   )
 
   tmp <- withr::local_tempdir()
   simulate_freesurfer_data(
-    path             = tmp,
-    pheno            = pheno_fs,
+    path = tmp,
+    pheno = pheno_fs,
     roi_associations = list(temporalpole = c(age = 0.3)),
-    hemi             = "rh",
-    verbose          = FALSE
+    hemi = "rh",
+    verbose = FALSE
   )
   mgh_files <- list.files(tmp, pattern = "\\.mgh$", recursive = TRUE)
   expect_all_true(grepl("^rh\\.", basename(mgh_files)))
@@ -567,13 +704,13 @@ test_that("simulate_freesurfer_data accepts pheno=NULL with empty roi_associatio
   tmp <- withr::local_tempdir()
   expect_no_error(
     simulate_freesurfer_data(
-      path                = tmp,
-      pheno               = NULL,
-      data_structure      = list(GENR = list(sessions = "01", n_subjects = 5)),
-      roi_associations    = list(),
+      path = tmp,
+      pheno = NULL,
+      data_structure = list(GENR = list(sessions = "01", n_subjects = 5)),
+      roi_associations = list(),
       simulate_other_rois = TRUE,
-      hemi                = "lh",
-      verbose             = FALSE
+      hemi = "lh",
+      verbose = FALSE
     )
   )
 })
@@ -585,11 +722,13 @@ test_that("simulate_freesurfer_data accepts pheno=NULL with empty roi_associatio
 test_that("simulate_longit_dataset returns NULL invisibly", {
   tmp <- withr::local_tempdir()
   out <- simulate_longit_dataset(
-    path             = tmp,
-    data_structure   = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
+    path = tmp,
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
     roi_associations = list(temporalpole = c(age = 1.3)),
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   expect_null(out)
 })
@@ -597,41 +736,45 @@ test_that("simulate_longit_dataset returns NULL invisibly", {
 test_that("simulate_longit_dataset writes phenotype.csv", {
   tmp <- withr::local_tempdir()
   simulate_longit_dataset(
-    path             = tmp,
-    data_structure   = list(GENR = list(sessions = c("01", "02"), n_subjects = 10)),
+    path = tmp,
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 10)
+    ),
     roi_associations = list(temporalpole = c(age = 1.3)),
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   expect_file_exists(file.path(tmp, "phenotype.csv"))
 })
 
 test_that("phenotype.csv has correct number of rows", {
   tmp <- withr::local_tempdir()
-  ds  <- list(GENR = list(sessions = c("01", "02"), n_subjects = 10))
+  ds <- list(GENR = list(sessions = c("01", "02"), n_subjects = 10))
   simulate_longit_dataset(
-    path             = tmp,
-    data_structure   = ds,
+    path = tmp,
+    data_structure = ds,
     roi_associations = list(temporalpole = c(age = 1.3)),
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   pheno_out <- utils::read.csv(file.path(tmp, "phenotype.csv"))
-  expect_equal(nrow(pheno_out), 10 * 2)   # 10 subjects × 2 sessions
+  expect_equal(nrow(pheno_out), 10 * 2) # 10 subjects × 2 sessions
 })
 
 test_that("simulate_longit_dataset writes .mgh files for both hemispheres", {
   tmp <- withr::local_tempdir()
   simulate_longit_dataset(
-    path             = tmp,
-    data_structure   = list(GENR = list(sessions = c("01", "02"), n_subjects = 5)),
+    path = tmp,
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 5)
+    ),
     roi_associations = list(temporalpole = c(age = 1.3)),
-    hemi             = "both",
-    verbose          = FALSE
+    hemi = "both",
+    verbose = FALSE
   )
   mgh_files <- list.files(tmp, pattern = "\\.mgh$", recursive = TRUE)
-  lh_files  <- grep("^lh\\.", basename(mgh_files), value = TRUE)
-  rh_files  <- grep("^rh\\.", basename(mgh_files), value = TRUE)
+  lh_files <- grep("^lh\\.", basename(mgh_files), value = TRUE)
+  rh_files <- grep("^rh\\.", basename(mgh_files), value = TRUE)
   expect_gt(length(lh_files), 0)
   expect_gt(length(rh_files), 0)
   expect_equal(length(lh_files), length(rh_files))
@@ -640,11 +783,13 @@ test_that("simulate_longit_dataset writes .mgh files for both hemispheres", {
 test_that("simulate_longit_dataset single hemi='lh' writes only lh files", {
   tmp <- withr::local_tempdir()
   simulate_longit_dataset(
-    path             = tmp,
-    data_structure   = list(GENR = list(sessions = c("01", "02"), n_subjects = 5)),
+    path = tmp,
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 5)
+    ),
     roi_associations = list(temporalpole = c(age = 1.3)),
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   mgh_files <- list.files(tmp, pattern = "\\.mgh$", recursive = TRUE)
   expect_all_true(grepl("^lh\\.", basename(mgh_files)))
@@ -654,11 +799,13 @@ test_that("simulate_longit_dataset is reproducible with same seed", {
   tmp1 <- withr::local_tempdir()
   tmp2 <- withr::local_tempdir()
   args <- list(
-    data_structure   = list(GENR = list(sessions = c("01", "02"), n_subjects = 5)),
+    data_structure = list(
+      GENR = list(sessions = c("01", "02"), n_subjects = 5)
+    ),
     roi_associations = list(temporalpole = c(age = 1.3)),
-    hemi             = "lh",
-    seed             = 99,
-    verbose          = FALSE
+    hemi = "lh",
+    seed = 99,
+    verbose = FALSE
   )
   do.call(simulate_longit_dataset, c(list(path = tmp1), args))
   do.call(simulate_longit_dataset, c(list(path = tmp2), args))
@@ -669,17 +816,16 @@ test_that("simulate_longit_dataset is reproducible with same seed", {
 })
 
 test_that("simulate_longit_dataset creates path if it does not exist", {
-  tmp  <- withr::local_tempdir()
+  tmp <- withr::local_tempdir()
   new_path <- file.path(tmp, "nested", "sim_out")
   expect_no_file(new_path)
   simulate_longit_dataset(
-    path             = new_path,
-    data_structure   = list(GENR = list(sessions = "01", n_subjects = 3)),
+    path = new_path,
+    data_structure = list(GENR = list(sessions = "01", n_subjects = 3)),
     roi_associations = list(),
     simulate_other_rois = TRUE,
-    hemi             = "lh",
-    verbose          = FALSE
+    hemi = "lh",
+    verbose = FALSE
   )
   expect_dir_exists(new_path)
 })
-

@@ -21,29 +21,61 @@ test_that("unpack_fastlmm_formula keeps interactions in the fixed part", {
 })
 
 test_that("unpack_fastlmm_formula rejects a model with no random effect", {
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age + sex))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age + sex)
+  )
   # ... and points at the single-level pipeline
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age)
+  )
 })
 
 test_that("unpack_fastlmm_formula rejects random slopes", {
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age + (age | id)))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age + (1 + age | id)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age + (age | id))
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age + (1 + age | id))
+  )
   # and sends the user to the general pipeline
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age + (age | id)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age + (age | id))
+  )
 })
 
 test_that("unpack_fastlmm_formula rejects crossed and nested groupings", {
   # Crossed: two separate bars
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age + (1 | id) + (1 | site)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age + (1 | id) + (1 | site))
+  )
 
   # Nested. NOTE: lme4::findbars() expands `(1 | site/id)` into two bars,
   # `1 | id:site` and `1 | site`, so this is caught as a crossed model rather
   # than as a bad grouping expression. Either way it is refused.
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age + (1 | site / id)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age + (1 | site / id))
+  )
 
   # An interaction grouping stays a single bar, with a non-symbol right side
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, unpack_fastlmm_formula(vw_area ~ age + (1 | site:id)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    unpack_fastlmm_formula(vw_area ~ age + (1 | site:id))
+  )
 })
 
 # Brain as exposure (e.g. `bmi ~ vw_thickness + age`) in the single-level
@@ -59,16 +91,29 @@ test_that("the brain can be found on either side of the formula", {
   expect_equal(b$var, "vw_area")
   expect_equal(b$outcome, "bmi")
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, get_brain_role(vw_area ~ vw_thickness + age))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, get_brain_role(bmi ~ vw_area + vw_thickness))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, get_brain_role(bmi + age ~ vw_area))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    get_brain_role(vw_area ~ vw_thickness + age)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    get_brain_role(bmi ~ vw_area + vw_thickness)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    get_brain_role(bmi + age ~ vw_area)
+  )
 })
 
 test_that("unpack_formula includes the brain terms", {
   d <- make_bx_data()$pheno
   expect_identical(
     unpack_formula(bmi ~ age + vw_thickness * sex, d),
-    c("(Intercept)", "age", "vw_thickness", "sexM", "vw_thickness:sexM"))
+    c("(Intercept)", "age", "vw_thickness", "sexM", "vw_thickness:sexM")
+  )
 })
 
 # ── unpack_formula ────────────────────────────────────────────────────────────
@@ -76,7 +121,7 @@ test_that("unpack_formula includes the brain terms", {
 test_that("unpack_formula returns fixed-effect term names for LME formula", {
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
-  test_formula  <- vw_area ~ sex + age + wisdom + (1 | id)
+  test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
 
   terms_out <- unpack_formula(test_formula, pheno)
 
@@ -90,7 +135,7 @@ test_that("unpack_formula returns design matrix when return_X = TRUE", {
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
   n_obs <- nrow(pheno)
-  test_formula  <- vw_area ~ sex + age + wisdom + (1 | id)
+  test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
 
   X <- unpack_formula(test_formula, pheno, return_X = TRUE)
 
@@ -110,4 +155,3 @@ test_that("unpack_formula works for plain lm formula without random terms", {
   expect_type(terms_out, "character")
   expect_in("(Intercept)", terms_out)
 })
-

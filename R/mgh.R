@@ -37,8 +37,16 @@ load_mgh <- function(file_path, as_vector = TRUE) {
   if (as_vector) {
     x
   } else {
-    list(x = x, v = hdr[1], ndim1 = hdr[2], ndim2 = hdr[3], ndim3 = hdr[4],
-         nframes = hdr[5], type = hdr[6], dof = hdr[7])
+    list(
+      x = x,
+      v = hdr[1],
+      ndim1 = hdr[2],
+      ndim2 = hdr[3],
+      ndim3 = hdr[4],
+      nframes = hdr[5],
+      type = hdr[6],
+      dof = hdr[7]
+    )
   }
 }
 
@@ -62,9 +70,13 @@ open_mgh <- function(file_name, width, nframes = 1L) {
   fid <- file(file_name, open = "wb", blocking = TRUE)
   # version, ndim1 (width), ndim2 (height), ndim3 (depth), nframes,
   # type (3 = MRI_FLOAT), dof
-  writeBin(as.integer(c(1L, width, 1L, 1L, nframes, 3L, 1L)), fid,
-           size = 4, endian = "big")
-  writeBin(0L, fid, size = 2, endian = "big")   # ras_good_flag = 0
+  writeBin(
+    as.integer(c(1L, width, 1L, 1L, nframes, 3L, 1L)),
+    fid,
+    size = 4,
+    endian = "big"
+  )
+  writeBin(0L, fid, size = 2, endian = "big") # ras_good_flag = 0
   writeBin(raw(MGH_HEADER_BYTES - 7L * 4L - 2L), fid)
   fid
 }
@@ -103,20 +115,33 @@ write_mgh <- function(vol, file_name) {
 #' @author Sander Lamballais, 2018.
 #' @return A mgh object with data and various header elements
 #' @export
-as_mgh <- function(x, version = 1L,
-                   ndim1 = as.integer(length(x)),
-                   ndim2 = 1L,
-                   ndim3 = 1L, nframes = 1L, type = 3L, dof = 0L) {
+as_mgh <- function(
+  x,
+  version = 1L,
+  ndim1 = as.integer(length(x)),
+  ndim2 = 1L,
+  ndim3 = 1L,
+  nframes = 1L,
+  type = 3L,
+  dof = 0L
+) {
   if (!is.vector(x)) {
     vw_error("{.arg x} must be a vector, not {.cls {class(x)}}.")
   }
-  list(x = x, v = version, ndim1 = ndim1, ndim2 = ndim2, ndim3 = ndim3,
-       nframes = nframes, type = type, dof = dof)
+  list(
+    x = x,
+    v = version,
+    ndim1 = ndim1,
+    ndim2 = ndim2,
+    ndim3 = ndim3,
+    nframes = nframes,
+    type = type,
+    dof = dof
+  )
 }
 
 
 write_mask_mgh <- function(vertex_idx, fs_template = 'fsaverage', file_name) {
-
   n_verts <- count_vertices(fs_template)
 
   mask_vec <- rep(0, n_verts)
@@ -139,12 +164,13 @@ write_mask_mgh <- function(vertex_idx, fs_template = 'fsaverage', file_name) {
 #' @param mode "1row.1file" or "allrows.1file"
 #' @noRd
 fbm2mgh <- function(fbm, fnames, mode = '1row.1file') {
-
   one_file <- mode == '1row.1file'
 
   if (one_file && fbm$nrow != length(fnames)) {
-    vw_error("{.arg fnames} must have one name per row of {.arg fbm}
-              ({.val {fbm$nrow}}), not {.val {length(fnames)}}.")
+    vw_error(
+      "{.arg fnames} must have one name per row of {.arg fbm}
+              ({.val {fbm$nrow}}), not {.val {length(fnames)}}."
+    )
   }
 
   nframes <- if (one_file) 1L else fbm$nrow
@@ -167,7 +193,9 @@ fbm2mgh <- function(fbm, fnames, mode = '1row.1file') {
     }
   }
 
-  for (f in seq_along(fnames)) write_one(f)
+  for (f in seq_along(fnames)) {
+    write_one(f)
+  }
 
   invisible(NULL)
 }
@@ -195,9 +223,9 @@ fbm2mgh <- function(fbm, fnames, mode = '1row.1file') {
 #'   `c("singular", "aic", "r2c", "r2m", "icc1", ... )`.
 #' @param stat_names Character vector of statistic names to process.
 #'   Default: `c("coef", "se","p", "-log10p","resid")`.
-#'   The special names: `"-log10p"` and `"fdr"` trigger the on-the-fly p-value 
+#'   The special names: `"-log10p"` and `"fdr"` trigger the on-the-fly p-value
 #'   transformations.
-#' @param save_resid Logical. Keep the backing around to then save residuals as fbm. 
+#' @param save_resid Logical. Keep the backing around to then save residuals as fbm.
 #'   Default: `FALSE`.
 #' @param verbose Logical. Default:`TRUE`
 #'
@@ -213,27 +241,30 @@ fbm2mgh <- function(fbm, fnames, mode = '1row.1file') {
 #' @details
 #' For residuals, all rows are written into a single `.mgh` file. For other
 #' stats, data is written to one file per row (i.e. term).
-#' Note, by default, the p vector is cast down to float (single precision, 32‑bit), 
-#' meaning about 7 significant decimal digits are stored (accurately). This is done 
+#' Note, by default, the p vector is cast down to float (single precision, 32‑bit),
+#' meaning about 7 significant decimal digits are stored (accurately). This is done
 #' to cut disk space needed for the results in half.
 #'
 #' When computing \eqn{-\log_{10}(p)} values, the transformation is applied
 #' **in chunks of columns** to avoid loading the full FBM into memory.
 #' @noRd
-convert_to_mgh <- function(vw_results,
-                           result_path,
-                           fixed_terms = NULL,
-                           random_terms = NULL,
-                           mfit_names = NULL,
-                           stat_names = c("coef", "se", "p", "-log10p", "resid"),
-                           save_resid = FALSE,
-                           verbose = TRUE){
-  
-  if (verbose) cli::cli_progress_step(
-    "Convert coefficients, SEs, and p-values to .mgh format")
+convert_to_mgh <- function(
+  vw_results,
+  result_path,
+  fixed_terms = NULL,
+  random_terms = NULL,
+  mfit_names = NULL,
+  stat_names = c("coef", "se", "p", "-log10p", "resid"),
+  save_resid = FALSE,
+  verbose = TRUE
+) {
+  if (verbose) {
+    cli::cli_progress_step(
+      "Convert coefficients, SEs, and p-values to .mgh format"
+    )
+  }
 
   to_remove <- lapply(stat_names, function(stat_name) {
-
     mode <- "1row.1file"
     rm_backing <- TRUE
     scratch <- FALSE
@@ -242,29 +273,37 @@ convert_to_mgh <- function(vw_results,
       stat_mgh_paths <- paste(result_path, "residuals.mgh", sep = ".")
       mode <- "allrows.1file"
       rm_backing <- !save_resid
-      
     } else if (stat_name == 'mfit') {
-      mfit_labels <- mfit_names %||% c('singular', 'aic', 'r2c', 'r2m',
-        paste0('icc', seq_along(random_terms)))
+      mfit_labels <- mfit_names %||%
+        c(
+          'singular',
+          'aic',
+          'r2c',
+          'r2m',
+          paste0('icc', seq_along(random_terms))
+        )
       stat_mgh_paths <- paste(result_path, mfit_labels, "mgh", sep = ".")
-
     } else if (stat_name == "cov" | is.null(fixed_terms)) {
       stat_mgh_paths <- paste(result_path, stat_name, "mgh", sep = ".")
-
     } else {
-      stat_mgh_paths <- paste(result_path, 
-        paste0("stack", seq_along(fixed_terms)), stat_name, "mgh", sep = ".")
+      stat_mgh_paths <- paste(
+        result_path,
+        paste0("stack", seq_along(fixed_terms)),
+        stat_name,
+        "mgh",
+        sep = "."
+      )
     }
 
     # Apply -log10 transformation
     if (stat_name == "-log10p") {
-
       vw_p <- vw_results[["p"]]
-      fbm <- bigstatsr::FBM(nrow = vw_p$nrow,
-                            ncol = vw_p$ncol,
-                            type = vw_p$type_chr,
-                            backingfile = sub("\\.p\\.bk$", ".-log10p",
-                                              vw_p$backingfile))
+      fbm <- bigstatsr::FBM(
+        nrow = vw_p$nrow,
+        ncol = vw_p$ncol,
+        type = vw_p$type_chr,
+        backingfile = sub("\\.p\\.bk$", ".-log10p", vw_p$backingfile)
+      )
       scratch <- TRUE
 
       # Memory safe transformation
@@ -277,17 +316,18 @@ convert_to_mgh <- function(vw_results,
         ind = seq_len(vw_p$ncol),
         block.size = 1000
       )
-
     } else if (stat_name == "fdr") {
-
-     if (verbose) cli::cli_progress_step("FDR correction", spinner=TRUE)
+      if (verbose) {
+        cli::cli_progress_step("FDR correction", spinner = TRUE)
+      }
 
       vw_p <- vw_results[["p"]]
-      fbm <- bigstatsr::FBM(nrow = vw_p$nrow,
-                            ncol = vw_p$ncol,
-                            type = vw_p$type_chr,
-                            backingfile = sub("\\.p\\.bk$", ".fdr",
-                                              vw_p$backingfile))
+      fbm <- bigstatsr::FBM(
+        nrow = vw_p$nrow,
+        ncol = vw_p$ncol,
+        type = vw_p$type_chr,
+        backingfile = sub("\\.p\\.bk$", ".fdr", vw_p$backingfile)
+      )
       scratch <- TRUE
 
       # BH correction per term / stack
@@ -296,7 +336,6 @@ convert_to_mgh <- function(vw_results,
       }
 
       if (verbose) cli::cli_progress_done()
-
     } else {
       fbm <- vw_results[[stat_name]]
     }

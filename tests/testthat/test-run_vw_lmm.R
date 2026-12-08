@@ -2,9 +2,17 @@ test_that("the other pipelines reject the brain as exposure", {
   fs3_dir <- test_path("fixtures", "fs3")
   fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lmm(formula = wisdom ~ vw_area + age + (1 | id), pheno = fs3_pheno,
-               subj_dir = fs3_dir, outp_dir = withr::local_tempdir(),
-               verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lmm(
+      formula = wisdom ~ vw_area + age + (1 | id),
+      pheno = fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = withr::local_tempdir(),
+      verbose = FALSE
+    )
+  )
 })
 
 # Example data
@@ -13,7 +21,9 @@ test_that("run_vw_lmm runs end-to-end with simulated data", {
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
-  quick_run <- lme4::lmerControl(calc.derivs = FALSE, use.last.params = TRUE,
+  quick_run <- lme4::lmerControl(
+    calc.derivs = FALSE,
+    use.last.params = TRUE,
     check.rankX = "ignore",
     check.nobs.vs.rankZ = "ignore",
     check.nobs.vs.nlev = "ignore",
@@ -24,7 +34,8 @@ test_that("run_vw_lmm runs end-to-end with simulated data", {
     check.scaleX = "ignore",
     check.conv.grad = "ignore",
     check.conv.singular = "ignore",
-    check.conv.hess = "ignore")
+    check.conv.hess = "ignore"
+  )
 
   # skip_on_os("windows") # FreeSurfer not supported
   # skip_on_os("linux") # System settings implicit parallelism
@@ -76,15 +87,21 @@ test_that("run_vw_lmm runs end-to-end with simulated data", {
 
   expect_file_exists(file.path(outp_dir, 'lh.area.stack1.coef.mgh'))
   expect_file_exists(file.path(outp_dir, 'lh.area.stack2.p.mgh'))
-  expect_file_exists(file.path(outp_dir, 'lh.area.stack3.cache.th30.abs.sig.ocn.mgh'))
+  expect_file_exists(file.path(
+    outp_dir,
+    'lh.area.stack3.cache.th30.abs.sig.ocn.mgh'
+  ))
 
   # Residuals should NOT be persisted to disk when save_residuals = FALSE
   expect_no_file(result$resid$rds)
 
-  mgh_resid_files <- list.files(outp_dir, pattern = "residuals\\.mgh$",
-                                 recursive = TRUE, full.names = TRUE)
+  mgh_resid_files <- list.files(
+    outp_dir,
+    pattern = "residuals\\.mgh$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   expect_length(mgh_resid_files, 0)
-
 })
 
 # ── save_cov: term covariance extraction through run_vw_lmm() ────────────────
@@ -98,7 +115,10 @@ test_that("run_vw_lmm rejects save_cov with non-existent or wrong number of term
 
   outp_dir <- withr::local_tempdir()
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lmm(
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lmm(
       formula = test_formula,
       pheno = pheno,
       subj_dir = subj_dir,
@@ -106,9 +126,13 @@ test_that("run_vw_lmm rejects save_cov with non-existent or wrong number of term
       hemi = "lh",
       save_cov = "age", # only one term, should error before any modeling starts
       verbose = FALSE
-    ))
+    )
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lmm(
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lmm(
       formula = test_formula,
       pheno = pheno,
       subj_dir = subj_dir,
@@ -116,14 +140,17 @@ test_that("run_vw_lmm rejects save_cov with non-existent or wrong number of term
       hemi = "lh",
       save_cov = c("age", "not_a_real_term"),
       verbose = FALSE
-    ))
+    )
+  )
 })
 
 test_that("run_vw_lmm returns and saves extracted term covariance when save_cov is set", {
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
-  quick_run <- lme4::lmerControl(calc.derivs = FALSE, use.last.params = TRUE,
+  quick_run <- lme4::lmerControl(
+    calc.derivs = FALSE,
+    use.last.params = TRUE,
     check.rankX = "ignore",
     check.nobs.vs.rankZ = "ignore",
     check.nobs.vs.nlev = "ignore",
@@ -134,7 +161,8 @@ test_that("run_vw_lmm returns and saves extracted term covariance when save_cov 
     check.scaleX = "ignore",
     check.conv.grad = "ignore",
     check.conv.singular = "ignore",
-    check.conv.hess = "ignore")
+    check.conv.hess = "ignore"
+  )
 
   fs_home <- skip_if_no_freesurfer()
 
@@ -167,8 +195,12 @@ test_that("run_vw_lmm returns and saves extracted term covariance when save_cov 
     expect_s4_class(result$cov, "FBM")
   }
 
-  cov_mgh_files <- list.files(outp_dir, pattern = "\\.cov\\.mgh$",
-                               recursive = TRUE, full.names = TRUE)
+  cov_mgh_files <- list.files(
+    outp_dir,
+    pattern = "\\.cov\\.mgh$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   expect_gte(length(cov_mgh_files), 1)
 })
 
@@ -178,7 +210,9 @@ test_that("run_vw_lmm persists residuals matrix to disk when save_residuals = TR
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
-  quick_run <- lme4::lmerControl(calc.derivs = FALSE, use.last.params = TRUE,
+  quick_run <- lme4::lmerControl(
+    calc.derivs = FALSE,
+    use.last.params = TRUE,
     check.rankX = "ignore",
     check.nobs.vs.rankZ = "ignore",
     check.nobs.vs.nlev = "ignore",
@@ -189,7 +223,8 @@ test_that("run_vw_lmm persists residuals matrix to disk when save_residuals = TR
     check.scaleX = "ignore",
     check.conv.grad = "ignore",
     check.conv.singular = "ignore",
-    check.conv.hess = "ignore")
+    check.conv.hess = "ignore"
+  )
 
   fs_home <- skip_if_no_freesurfer()
 
@@ -221,12 +256,15 @@ test_that("run_vw_lmm persists residuals matrix to disk when save_residuals = TR
   expect_file_exists(result$resid$backingfile)
 
   # residuals.mgh should still not be written
-  mgh_resid_files <- list.files(outp_dir, pattern = "residuals\\.mgh$",
-                                 recursive = TRUE, full.names = TRUE)
+  mgh_resid_files <- list.files(
+    outp_dir,
+    pattern = "residuals\\.mgh$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   expect_length(mgh_resid_files, 0)
 
   # The saved FBM should be re-loadable and match the in-memory matrix
   reloaded <- bigstatsr::big_attach(result$resid$rds)
   expect_equal(reloaded[], result$resid[])
 })
-

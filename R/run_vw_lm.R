@@ -337,8 +337,8 @@ run_vw_lm <- function(
   save_ss = FALSE,
   save_residuals = FALSE,
   save_cov = NULL,
-  verbose = TRUE) {
-
+  verbose = TRUE
+) {
   vw_init_message('Linear model', verbose = verbose)
 
   hemi <- match.arg(hemi)
@@ -353,35 +353,60 @@ run_vw_lm <- function(
   model_desc <- if (brain_is_exposure) {
     paste(deparse(formula, width.cutoff = 500L), collapse = ' ')
   } else {
-    paste(as.character(formula)[c(1,3)], collapse = ' ') # Only rhs
+    paste(as.character(formula)[c(1, 3)], collapse = ' ') # Only rhs
   }
 
   if (!is.null(reformulas::findbars(formula))) {
-    vw_error(c("x" = "`formula` contains random-effect terms: {.val2 {model_desc}}",
-               ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."))
+    vw_error(c(
+      "x" = "`formula` contains random-effect terms: {.val2 {model_desc}}",
+      ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."
+    ))
   }
 
   if (brain_is_exposure) {
-    vw_message('* Exposure: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+    vw_message(
+      '* Exposure: {.val2 {get_outcome_name(hemi, measure)}}',
+      verbose = verbose
+    )
     vw_message('* Outcome:  {.val2 {role$outcome}}', verbose = verbose)
   } else {
-    vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+    vw_message(
+      '* Outcome: {.val2 {get_outcome_name(hemi, measure)}}',
+      verbose = verbose
+    )
   }
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
-  run <- start_pipeline("run_vw_lm", subj_dir = subj_dir, outp_dir = outp_dir,
-    hemi = hemi, measure = measure, fs_template = fs_template, mtc = mtc,
-    tfce_control = tfce_control, seed = seed, chunk_size = chunk_size,
-    n_cores = n_cores, fwhm = fwhm, mcz_thr = mcz_thr, cwp_thr = cwp_thr,
-    FS_HOME = FS_HOME, verbose = verbose)
+  run <- start_pipeline(
+    "run_vw_lm",
+    subj_dir = subj_dir,
+    outp_dir = outp_dir,
+    hemi = hemi,
+    measure = measure,
+    fs_template = fs_template,
+    mtc = mtc,
+    tfce_control = tfce_control,
+    seed = seed,
+    chunk_size = chunk_size,
+    n_cores = n_cores,
+    fwhm = fwhm,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    FS_HOME = FS_HOME,
+    verbose = verbose
+  )
   outp_dir <- run$outp_dir
   mtc <- run$mtc
   tfce_control <- run$tfce_control
   n_cores <- run$n_cores
 
   # Read phenotype data (if not already loaded) ================================
-  data_list <- load_pheno(pheno, formula = formula, folder_id = folder_id,
-                          verbose = verbose)
+  data_list <- load_pheno(
+    pheno,
+    formula = formula,
+    folder_id = folder_id,
+    verbose = verbose
+  )
   rm(pheno)
 
   data1 <- data_list[[1]]
@@ -400,13 +425,23 @@ run_vw_lm <- function(
   cov_terms <- check_cov_spec(save_cov, fixed_terms)
 
   # Brain data =================================================================
-  brain <- load_brain_data(data_list, folder_ids = folder_ids,
-    subj_dir = run$subj_dir, ss_file = run$ss_file, outp_dir = outp_dir,
-    save_ss = save_ss, measure = measure, hemi = hemi,
-    fs_template = fs_template, n_cores = n_cores, fwhm = fwhm,
+  brain <- load_brain_data(
+    data_list,
+    folder_ids = folder_ids,
+    subj_dir = run$subj_dir,
+    ss_file = run$ss_file,
+    outp_dir = outp_dir,
+    save_ss = save_ss,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
     tolerate_surf_not_found = tolerate_surf_not_found,
-    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
-    verbose = verbose)
+    apply_cortical_mask = apply_cortical_mask,
+    chunk_size = chunk_size,
+    verbose = verbose
+  )
   ss <- brain$ss
   good_verts <- brain$good_verts
   chunk_seq <- brain$chunk_seq
@@ -417,13 +452,18 @@ run_vw_lm <- function(
   n_obs <- nrow(data_list[[1]])
   m <- length(data_list)
 
-  vw_message("Statistical model fitting", type='step', verbose = verbose)
+  vw_message("Statistical model fitting", type = 'step', verbose = verbose)
 
   # Pre-compute the design matrix and its projections: for a single-level model
   # these are identical at every vertex, so the whole (weighted) least squares
   # solution reduces to a matrix product per chunk of vertices
-  model_template <- precompile_lm(formula = formula, data_list = data_list,
-    weights = weights, brain_role = role, verbose = verbose)
+  model_template <- precompile_lm(
+    formula = formula,
+    data_list = data_list,
+    weights = weights,
+    brain_role = role,
+    verbose = verbose
+  )
 
   # Rows of the phenotype / super-subject matrix actually used in the model
   keep_rows <- model_template$keep
@@ -431,9 +471,13 @@ run_vw_lm <- function(
 
   check_template_terms(model_template$terms, fixed_terms)
 
-  vw_message(c("i" = "model includes {.val2 {fe_n}} parameters and
-                      {.val2 {model_template$df}} residual degrees of freedom"),
-    verbose = verbose)
+  vw_message(
+    c(
+      "i" = "model includes {.val2 {fe_n}} parameters and
+                      {.val2 {model_template$df}} residual degrees of freedom"
+    ),
+    verbose = verbose
+  )
 
   # With the brain as exposure, the permutation null is only exact for the
   # brain term itself (see `make_perm_fun.vw_lm_predictor()`): check this now,
@@ -446,15 +490,18 @@ run_vw_lm <- function(
                brain term, in a model without brain interactions.",
         "i" = "Requested: {.val {tfce_control$terms}}; brain term{?s}:
                {.val {brain_terms}}.",
-        ">" = "Use {.val fdr}, {.val mcz} or {.val rft} for the other terms."))
+        ">" = "Use {.val fdr}, {.val mcz} or {.val rft} for the other terms."
+      ))
     }
   }
 
   weights_desc <- describe_weights(weights, model_template$w[[1]])
 
   if (!is.null(weights)) {
-    vw_message(c("i" = "weighted least squares, weights: {.val2 {weights_desc}}"),
-      verbose = verbose)
+    vw_message(
+      c("i" = "weighted least squares, weights: {.val2 {weights_desc}}"),
+      verbose = verbose
+    )
   }
 
   report_dropped_obs(n_obs, n_obs_effective, verbose = verbose)
@@ -464,38 +511,66 @@ run_vw_lm <- function(
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
   # Fit statistics: r2, r2_adjusted, residual SD, aic
-  out <- build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
-    n_resid = n_obs_effective, n_fit_stats = length(LM_FIT_STATS),
-    with_cov = !is.null(cov_terms), verbose = verbose)
+  out <- build_output_fbms(
+    result_path,
+    n_terms = fe_n,
+    n_verts = vw_n,
+    n_resid = n_obs_effective,
+    n_fit_stats = length(LM_FIT_STATS),
+    with_cov = !is.null(cov_terms),
+    verbose = verbose
+  )
 
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
   # Parallel analyses ==========================================================
   progress_file <- paste0(result_path, ".progress.log")
 
-  run_chunks(chunk_seq, label = "linear models", progress_file = progress_file,
-    n_cores = n_cores, seed = seed, verbose = verbose,
+  run_chunks(
+    chunk_seq,
+    label = "linear models",
+    progress_file = progress_file,
+    n_cores = n_cores,
+    seed = seed,
+    verbose = verbose,
     chunk_fun = function(chunk) {
       # Solve all models in a chunk at once & pool over imputed datasets
-      fit_chunk_closed_form(chunk, chunk_seq = chunk_seq, ss = ss,
-        keep_rows = keep_rows, out = out, log_file = log_file,
-        progress_file = progress_file, verbose = verbose,
-        fit_fun = function(Y) fit_chunk_lm(Y = Y, template = model_template,
-          cov_eff = cov_terms, pvalue_method = pvalue_method))
-    })
+      fit_chunk_closed_form(
+        chunk,
+        chunk_seq = chunk_seq,
+        ss = ss,
+        keep_rows = keep_rows,
+        out = out,
+        log_file = log_file,
+        progress_file = progress_file,
+        verbose = verbose,
+        fit_fun = function(Y) {
+          fit_chunk_lm(
+            Y = Y,
+            template = model_template,
+            cov_eff = cov_terms,
+            pvalue_method = pvalue_method
+          )
+        }
+      )
+    }
+  )
 
   # Post-processing ============================================================
-  vw_message("Post-processing", type='step', verbose = verbose)
+  vw_message("Post-processing", type = 'step', verbose = verbose)
 
   pval_trans <- get_pval_transforms(mtc)
 
   # Save model statistics into separate .mgh files
-  result_bk <- convert_to_mgh(out, result_path,
-                 fixed_terms = fixed_terms,
-                 mfit_names = LM_FIT_STATS,
-                 stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
-                 save_resid = save_residuals,
-                 verbose = verbose)
+  result_bk <- convert_to_mgh(
+    out,
+    result_path,
+    fixed_terms = fixed_terms,
+    mfit_names = LM_FIT_STATS,
+    stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
+    save_resid = save_residuals,
+    verbose = verbose
+  )
   on.exit(remove_files(result_bk), add = TRUE)
 
   # Print the model fit summary before the (possibly slow) correction step, so
@@ -506,7 +581,8 @@ run_vw_lm <- function(
   # `mtc` may request several methods; each gets its own cluster container.
   # Note: this has to run before the residuals.mgh file is removed below, since
   # the smoothness estimation reads it.
-  corrected <- correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(
+    out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -519,7 +595,8 @@ run_vw_lm <- function(
     mcz_thr = mcz_thr,
     cwp_thr = cwp_thr,
     save_optional_cluster_info = save_optional_cluster_info,
-    verbose = verbose)
+    verbose = verbose
+  )
 
   out <- corrected$out
 
@@ -529,7 +606,8 @@ run_vw_lm <- function(
   # Unlike the cluster-wise methods, this needs the brain data again (to build
   # a permutation null), so it runs here rather than inside
   # `correct_and_summarize()`.
-  tfce <- run_tfce(out = out,
+  tfce <- run_tfce(
+    out = out,
     mtc = mtc,
     control = tfce_control,
     ss = ss,
@@ -544,12 +622,14 @@ run_vw_lm <- function(
     n_verts = vw_n,
     n_cores = n_cores,
     seed = seed,
-    verbose = verbose)
+    verbose = verbose
+  )
   out <- tfce$out
 
   finish_residuals(out, result_path, save_residuals, verbose = verbose)
 
-  write_model_summary(paste0(result_path, ".model.summary.yml"),
+  write_model_summary(
+    paste0(result_path, ".model.summary.yml"),
     fields = list(
       model = model_desc,
       model_type = 'linear model',
@@ -571,10 +651,13 @@ run_vw_lm <- function(
       cluster_correction = corrected$cluster_correction,
       tfce_correction = tfce$info,
       tfce_results = tfce$results,
-      covariance_between_terms = paste(cov_terms, collapse = 'and')),
-    seed = seed, start_time = run$start_time)
+      covariance_between_terms = paste(cov_terms, collapse = 'and')
+    ),
+    seed = seed,
+    start_time = run$start_time
+  )
 
-  vw_message("Done! :)", type='step', verbose = verbose)
+  vw_message("Done! :)", type = 'step', verbose = verbose)
 
   return(out)
 }

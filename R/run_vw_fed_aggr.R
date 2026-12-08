@@ -7,7 +7,7 @@
 # =============================================================================
 
 #' @title Run federated aggregation for vertex-wise distributed LMM
-#' 
+#'
 #' @description
 #' Performs the aggregation step of a privacy-preserving federated linear mixed
 #' model (LMM) on vertex-wise neuroimaging data. This function never sees raw
@@ -116,7 +116,7 @@
 #' @param seed Integer. Random seed passed to the parallel backend for
 #'   reproducibility. Default: \code{3108}.
 #' @param n_cores Integer. Number of parallel workers. \code{1} (default) runs
-#'   sequentially; values \code{> 1} use \pkg{doParallel}. 
+#'   sequentially; values \code{> 1} use \pkg{doParallel}.
 #' @param chunk_size Integer. Number of vertices processed per parallel job.
 #'   Larger values are faster but use more memory. Default: \code{1000}.
 #' @param REML Logical. If \code{TRUE} (default), use restricted maximum
@@ -168,18 +168,18 @@
 #'
 #' @seealso \code{\link{fit_chunk_fed}}, \code{\link{decompress_site_payloads}},
 #'   \code{\link{compute_loglik}}
-#' 
+#'
 #' @author Serena Defina, 2026.
-#' 
+#'
 #' @export
-#' 
+#'
 run_vw_fed_aggr <- function(
-  site_names,  
+  site_names,
   formula,
   inpt_dir,
   outp_dir = NULL,
   # Brain data processing
-  hemi = c("lh", "rh"), 
+  hemi = c("lh", "rh"),
   fs_template = "fsaverage",
   # Reproducibility and parallel processing
   seed = 3108,
@@ -197,24 +197,32 @@ run_vw_fed_aggr <- function(
   lambda_search = NULL,
   chol_tol = 1e-12,
   ridge = 0,
-  verbose = TRUE) {
-  
-  vw_init_message('Distributed linear mixed model (step 2: aggregate)', verbose = verbose)
-  
+  verbose = TRUE
+) {
+  vw_init_message(
+    'Distributed linear mixed model (step 2: aggregate)',
+    verbose = verbose
+  )
+
   # Check user input ===========================================================
 
   hemi <- match.arg(hemi)
   measure <- check_formula(formula)
-  model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
+  model_desc <- paste(as.character(formula)[c(1, 3)], collapse = ' ') # Only lhs
 
-  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message(
+    '* Outcome: {.val2 {get_outcome_name(hemi, measure)}}',
+    verbose = verbose
+  )
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
   outp_dir <- outp_dir %||% inpt_dir
   ensure_dir(outp_dir, create_if_not = TRUE)
 
   vw_message(' ', verbose = verbose)
-  if (verbose) cli::cli_progress_step('Load site payloads', spinner=TRUE)
+  if (verbose) {
+    cli::cli_progress_step('Load site payloads', spinner = TRUE)
+  }
 
   start.time <- Sys.time()
 
@@ -226,19 +234,32 @@ run_vw_fed_aggr <- function(
 
   df <- if (REML) (N - p) else N
 
-  if (verbose) cli::cli_progress_done()
-  
+  if (verbose) {
+    cli::cli_progress_done()
+  }
+
   # Display some info:
   payloads_summary <- as.data.frame(site_payloads[
-    c('n_obs', 'fs_template', 'n_good_vx', 'verywise_version', 'date_created')])
-  
-  cli::cli_verbatim(paste(utils::capture.output(print(payloads_summary)), collapse = "\n"))
+    c('n_obs', 'fs_template', 'n_good_vx', 'verywise_version', 'date_created')
+  ])
 
-  vw_message(c("i" = "Combined N = {.val {N}} (across {.val2 {K}} sites)."), 
-    verbose = verbose)
-  
-   # Numeric input
-  if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
+  cli::cli_verbatim(paste(
+    utils::capture.output(print(payloads_summary)),
+    collapse = "\n"
+  ))
+
+  vw_message(
+    c("i" = "Combined N = {.val {N}} (across {.val2 {K}} sites)."),
+    verbose = verbose
+  )
+
+  # Numeric input
+  if (verbose) {
+    cli::cli_progress_step(
+      'Check settings and prepare environment',
+      spinner = TRUE
+    )
+  }
 
   # Rejects `"tfce"` with the reason registered for this pipeline in
   # `MTC_TFCE_SUPPORT` ("nodata": nothing to permute, not "too slow")
@@ -257,23 +278,42 @@ run_vw_fed_aggr <- function(
              the aggregator only receives per-vertex summary statistics.",
       ">" = "Pass {.arg fwhm} directly (the smoothness is a single scalar, so
              it discloses essentially nothing), or use
-             {.code mtc = \"fdr\"}."))
+             {.code mtc = \"fdr\"}."
+    ))
   }
 
-  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
-    n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
-    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
+  n_cores <- check_common_args(
+    seed = seed,
+    chunk_size = chunk_size,
+    n_cores = n_cores,
+    mtc = mtc,
+    fwhm = fwhm,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    FS_HOME = FS_HOME,
+    verbose = verbose
+  )
 
   old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   # ==== Let's get started ======================================================
-  vw_message("Local summary stats aggregation", type='step', verbose = verbose)
+  vw_message(
+    "Local summary stats aggregation",
+    type = 'step',
+    verbose = verbose
+  )
 
-  if (verbose) cli::cli_progress_step(
-    'Aggregate "static" (i.e. not vertex-dependent) site stats', spinner=TRUE)
+  if (verbose) {
+    cli::cli_progress_step(
+      'Aggregate "static" (i.e. not vertex-dependent) site stats',
+      spinner = TRUE
+    )
+  }
 
   # Auto grid: wide but not absurd; assumes lambda mostly in [1e-6, 1e2]
   lambda_search <- check_lambda_search(lambda_search)
@@ -289,24 +329,43 @@ run_vw_fed_aggr <- function(
   #
   #   sum_k (X_k'X_k - w_k (X_k'1)(1'X_k))  =  X'X - G diag(w) G'
   #
-  G_sites <- do.call(cbind, site_payloads$X1)          # p x K
-  XtX_all <- Reduce("+", site_payloads$XtX)            # p x p
+  G_sites <- do.call(cbind, site_payloads$X1) # p x K
+  XtX_all <- Reduce("+", site_payloads$XtX) # p x p
 
-  lambda_prof <- compute_lambda_profiles(lambda_grid, XtX = XtX_all,
-                                         G = G_sites,
-                                         n_per_group = site_payloads$n_obs,
-                                         ridge = ridge, chol_tol = chol_tol)
+  lambda_prof <- compute_lambda_profiles(
+    lambda_grid,
+    XtX = XtX_all,
+    G = G_sites,
+    n_per_group = site_payloads$n_obs,
+    ridge = ridge,
+    chol_tol = chol_tol
+  )
 
-  # TODO: if all grid points fail (e.g., due to highly collinear predictors or insufficient data), 
+  # TODO: if all grid points fail (e.g., due to highly collinear predictors or insufficient data),
   # return an edge-case result?
-  if (length(lambda_prof) == 0) vw_error('Aggregate design matrix is not positive-definite under any lambda assumption.')
-  
-  if (verbose) cli::cli_progress_done()
-  
+  if (length(lambda_prof) == 0) {
+    vw_error(
+      'Aggregate design matrix is not positive-definite under any lambda assumption.'
+    )
+  }
+
+  if (verbose) {
+    cli::cli_progress_done()
+  }
+
   # Cortical vertices, without those that are 0 at every site
-  verts <- select_vertices(NULL, hemi = hemi, fs_template = fs_template,
-    chunk_size = chunk_size, step = NULL, verbose = verbose,
-    problem_verts = Reduce("&", lapply(site_payloads$psumsY, flag_cols_with_zero)))
+  verts <- select_vertices(
+    NULL,
+    hemi = hemi,
+    fs_template = fs_template,
+    chunk_size = chunk_size,
+    step = NULL,
+    verbose = verbose,
+    problem_verts = Reduce(
+      "&",
+      lapply(site_payloads$psumsY, flag_cols_with_zero)
+    )
+  )
 
   good_verts <- verts$good_verts
   chunk_seq <- verts$chunk_seq
@@ -317,78 +376,96 @@ run_vw_fed_aggr <- function(
 
   # Coefficients, SEs, p-values and variance components (no residuals: the
   # aggregator never sees individual-level data)
-  out <- build_output_fbms(result_path, n_terms = p, n_verts = vw_n,
-    n_resid = NULL, n_fit_stats = length(FASTLMM_FIT_STATS), verbose = verbose)
-
+  out <- build_output_fbms(
+    result_path,
+    n_terms = p,
+    n_verts = vw_n,
+    n_resid = NULL,
+    n_fit_stats = length(FASTLMM_FIT_STATS),
+    verbose = verbose
+  )
 
   # Parallel analyses ==========================================================
   if (verbose) {
-    cli::cli_progress_step('Aggregate vertex-dependent site stats... this may take some time', 
-    spinner=TRUE)
+    cli::cli_progress_step(
+      'Aggregate vertex-dependent site stats... this may take some time',
+      spinner = TRUE
+    )
   }
 
-  with_parallel(n_cores = n_cores, 
-    seed = seed,
-    verbose = verbose, 
-    expr = {
-      foreach::foreach(chunk = chunk_seq, 
-        .packages = c("bigstatsr"), 
-        .export = c("fit_chunk_fed")
-    ) %dopar% { # Only parallel if n_cores > 1
+  with_parallel(n_cores = n_cores, seed = seed, verbose = verbose, expr = {
+    foreach::foreach(
+      chunk = chunk_seq,
+      .packages = c("bigstatsr"),
+      .export = c("fit_chunk_fed")
+    ) %dopar%
+      {
+        # Only parallel if n_cores > 1
 
-      # Progress updates
-      # progress_tracker <- init_progress_tracker(chunk, chunk_seq, verbose=TRUE)
+        # Progress updates
+        # progress_tracker <- init_progress_tracker(chunk, chunk_seq, verbose=TRUE)
 
-      actual_chunk_size <- length(chunk)
+        actual_chunk_size <- length(chunk)
 
-      XtY_chunk <- lapply(site_payloads$XtY, function(mat) mat[, chunk]) # K: p x chunk
-      sumY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[1, chunk]) # 1tY
-      YtY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[2, chunk]) # sum sq Y
+        XtY_chunk <- lapply(site_payloads$XtY, function(mat) mat[, chunk]) # K: p x chunk
+        sumY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[1, chunk]) # 1tY
+        YtY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[2, chunk]) # sum sq Y
 
-      chunk_stats <- fit_chunk_fed(lambda_prof = lambda_prof,
-                              X1 = site_payloads$X1,
-                              XtY = XtY_chunk,
-                              sumY = sumY_chunk,
-                              YtY = YtY_chunk,
-                              n_terms = p,
-                              chunk_size = actual_chunk_size,
-                              n_sites = K,
-                              REML = REML, df = df,
-                              # Let the solver refine the variance ratio off
-                              # the grid, rather than being limited to it
-                              XtX = XtX_all,
-                              n_per_group = site_payloads$n_obs,
-                              n_refine = lambda_search$n_refine,
-                              n_refine_rounds = lambda_search$n_refine_rounds,
-                              ridge = ridge, chol_tol = chol_tol)
-      
-      write_chunk_results(out, chunk, chunk_stats)
+        chunk_stats <- fit_chunk_fed(
+          lambda_prof = lambda_prof,
+          X1 = site_payloads$X1,
+          XtY = XtY_chunk,
+          sumY = sumY_chunk,
+          YtY = YtY_chunk,
+          n_terms = p,
+          chunk_size = actual_chunk_size,
+          n_sites = K,
+          REML = REML,
+          df = df,
+          # Let the solver refine the variance ratio off
+          # the grid, rather than being limited to it
+          XtX = XtX_all,
+          n_per_group = site_payloads$n_obs,
+          n_refine = lambda_search$n_refine,
+          n_refine_rounds = lambda_search$n_refine_rounds,
+          ridge = ridge,
+          chol_tol = chol_tol
+        )
 
-    } 
+        write_chunk_results(out, chunk, chunk_stats)
+      }
   })
-  
-  if (verbose) cli::cli_progress_done()
+
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   # Post-processing ============================================================
   vw_message("Post-processing", type = 'step', verbose = verbose)
 
   # Save model statistics as .mgh, plus whatever extra map `mtc` asks for
-  result_bk <- convert_to_mgh(out, result_path,
-                 fixed_terms = site_payloads$terms,
-                 mfit_names = FASTLMM_FIT_STATS,
-                 stat_names = c(names(out), get_pval_transforms(mtc)),
-                 verbose = verbose)
+  result_bk <- convert_to_mgh(
+    out,
+    result_path,
+    fixed_terms = site_payloads$terms,
+    mfit_names = FASTLMM_FIT_STATS,
+    stat_names = c(names(out), get_pval_transforms(mtc)),
+    verbose = verbose
+  )
   on.exit(remove_files(result_bk), add = TRUE)
 
-  model_fit_summary <- summarize_fastlmm_fit(fitstats = out$mfit,
-                                                verbose = verbose)
+  model_fit_summary <- summarize_fastlmm_fit(
+    fitstats = out$mfit,
+    verbose = verbose
+  )
 
   # Cluster-wise correction ====================================================
   # As in `run_vw_meta()`, there are no residuals to estimate the smoothness
   # from, so `fwhm` is supplied by the caller rather than estimated here (see
   # Details). `good_verts` is therefore not needed, and `mask` is left `NULL`
   # so that `mri_surfcluster` falls back to `--cortex`.
-  corrected <- correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(
+    out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -402,7 +479,8 @@ run_vw_fed_aggr <- function(
     cwp_thr = cwp_thr,
     save_optional_cluster_info = save_optional_cluster_info,
     mask = NULL,
-    verbose = verbose)
+    verbose = verbose
+  )
 
   out <- corrected$out
   mtc <- corrected$mtc
@@ -414,33 +492,45 @@ run_vw_fed_aggr <- function(
   # A record of the run, as every other pipeline writes. It matters more here
   # than elsewhere: the aggregator is the only place where who contributed what
   # is known, and the per-site payloads are usually discarded afterwards.
-  write_model_summary(paste0(result_path, ".model.summary.yml"),
+  write_model_summary(
+    paste0(result_path, ".model.summary.yml"),
     fields = list(
       model = model_desc,
       model_type = 'distributed linear mixed model',
       random_intercept = 'site',
       n_sites = K,
-      sites = as.list(stats::setNames(as.integer(site_payloads$n_obs),
-                                      site_names)),
+      sites = as.list(stats::setNames(
+        as.integer(site_payloads$n_obs),
+        site_names
+      )),
       n_observations = as.integer(N),
       residual_df = as.integer(df),
       REML = REML,
-      lambda_search = c(summarize_lambda_search(lambda_search),
-                        list(n_grid_usable = length(lambda_prof))),
+      lambda_search = c(
+        summarize_lambda_search(lambda_search),
+        list(n_grid_usable = length(lambda_prof))
+      ),
       n_vertices = as.integer(count_vertices(fs_template)),
       n_vertices_effective = length(good_verts),
       multiple_testing_correction = mtc,
       cluster_correction = corrected$cluster_correction,
       # The smoothness was supplied, not estimated here, so record it as such:
       # a reader cannot tell from the payloads where it came from
-      fwhm_source = if (is.null(fwhm)) 'not applicable' else 'supplied by caller',
+      fwhm_source = if (is.null(fwhm)) {
+        'not applicable'
+      } else {
+        'supplied by caller'
+      },
       model_fit = model_fit_summary,
       results = model_res_summary,
       # Each site reports the version it ran, so a mismatch stays visible after
       # the payloads are gone
       site_verywise_version = as.list(site_payloads$verywise_version),
-      site_date_created = as.list(site_payloads$date_created)),
-    seed = seed, start_time = start.time)
+      site_date_created = as.list(site_payloads$date_created)
+    ),
+    seed = seed,
+    start_time = start.time
+  )
 
   vw_message("Done! :)", type = 'step', verbose = verbose)
 

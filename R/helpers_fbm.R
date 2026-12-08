@@ -32,18 +32,29 @@
 #'
 #' @return A (large) logical vector for where cols contained any 0s.
 #'
-flag_cols_with_zero <- function(X, n_cores = 1,
-                          row.ind = bigstatsr::rows_along(X),
-                          col.ind = bigstatsr::cols_along(X),
-                          row.mask = NULL, col.mask = NULL,
-                          verbose = FALSE) {
-
-  flag_fbm_cols(X,
+flag_cols_with_zero <- function(
+  X,
+  n_cores = 1,
+  row.ind = bigstatsr::rows_along(X),
+  col.ind = bigstatsr::cols_along(X),
+  row.mask = NULL,
+  col.mask = NULL,
+  verbose = FALSE
+) {
+  flag_fbm_cols(
+    X,
     flag_fun = function(q) any(q == 0e-5, na.rm = TRUE),
-    reason = c("that contained 0 values.",
-               "These may be located at the edge of the cortical map and are potentially  problematic."),
-    n_cores = n_cores, row.ind = row.ind, col.ind = col.ind,
-    row.mask = row.mask, col.mask = col.mask, verbose = verbose)
+    reason = c(
+      "that contained 0 values.",
+      "These may be located at the edge of the cortical map and are potentially  problematic."
+    ),
+    n_cores = n_cores,
+    row.ind = row.ind,
+    col.ind = col.ind,
+    row.mask = row.mask,
+    col.mask = col.mask,
+    verbose = verbose
+  )
 }
 
 
@@ -71,35 +82,58 @@ flag_cols_with_zero <- function(X, n_cores = 1,
 #'
 #' @keywords internal
 #'
-flag_fbm_cols <- function(X, flag_fun, reason,
-                          n_cores = 1,
-                          row.ind = bigstatsr::rows_along(X),
-                          col.ind = bigstatsr::cols_along(X),
-                          row.mask = NULL, col.mask = NULL,
-                          verbose = FALSE) {
+flag_fbm_cols <- function(
+  X,
+  flag_fun,
+  reason,
+  n_cores = 1,
+  row.ind = bigstatsr::rows_along(X),
+  col.ind = bigstatsr::cols_along(X),
+  row.mask = NULL,
+  col.mask = NULL,
+  verbose = FALSE
+) {
   # Any sub-selection?
-  if (is.numeric(row.mask)) row.mask <- as.logical(row.mask)
-  if (is.numeric(col.mask)) col.mask <- as.logical(col.mask)
-  if (!is.null(row.mask)) row.ind <- row.ind[row.mask]
-  if (!is.null(col.mask)) col.ind <- col.ind[col.mask]
+  if (is.numeric(row.mask)) {
+    row.mask <- as.logical(row.mask)
+  }
+  if (is.numeric(col.mask)) {
+    col.mask <- as.logical(col.mask)
+  }
+  if (!is.null(row.mask)) {
+    row.ind <- row.ind[row.mask]
+  }
+  if (!is.null(col.mask)) {
+    col.ind <- col.ind[col.mask]
+  }
 
-  problem_verts <- bigstatsr::big_apply(X,
-                                        a.FUN = function(X, ind, row.ind) {
-                                          apply(X[row.ind, ind, drop = FALSE], 2,
-                                                flag_fun)
-                                        },
-                                        a.combine = "c",
-                                        ncores = n_cores,
-                                        ind = col.ind,
-                                        row.ind = row.ind)
+  problem_verts <- bigstatsr::big_apply(
+    X,
+    a.FUN = function(X, ind, row.ind) {
+      apply(X[row.ind, ind, drop = FALSE], 2, flag_fun)
+    },
+    a.combine = "c",
+    ncores = n_cores,
+    ind = col.ind,
+    row.ind = row.ind
+  )
 
   problem_count <- sum(problem_verts, na.rm = TRUE)
 
   if (problem_count > 0) {
-    pretty_problem_count <- format(problem_count, big.mark = ",", scientific = FALSE)
+    pretty_problem_count <- format(
+      problem_count,
+      big.mark = ",",
+      scientific = FALSE
+    )
     problem_percent <- round(problem_count / X$ncol * 100)
-    msg <- c("!" = paste("Ignoring {.warn {pretty_problem_count}} vertices",
-                         "({problem_percent}%)", reason[1]))
+    msg <- c(
+      "!" = paste(
+        "Ignoring {.warn {pretty_problem_count}} vertices",
+        "({problem_percent}%)",
+        reason[1]
+      )
+    )
     if (length(reason) > 1) {
       msg <- c(msg, stats::setNames(reason[-1], rep(" ", length(reason) - 1)))
     }
@@ -114,7 +148,7 @@ flag_fbm_cols <- function(X, flag_fun, reason,
 #'
 #' @description
 #' Check if any row elements in a FBM are NA. This is used to clean up the
-#' effect sizes vectors before running a meta-analysis. 
+#' effect sizes vectors before running a meta-analysis.
 #'
 #' @param X : the file-backed matrix (FBM) object
 #' @param n_cores : (default = 1) number of cores for parellalization
@@ -132,18 +166,29 @@ flag_fbm_cols <- function(X, flag_fun, reason,
 #'
 #' @return A (large) logical vector for where a column contained at least 2 observed values.
 #'
-flag_cols_with_na <- function(X, n_cores = 1,
-                          row.ind = bigstatsr::rows_along(X),
-                          col.ind = bigstatsr::cols_along(X),
-                          row.mask = NULL, col.mask = NULL,
-                          verbose = FALSE) {
-
-  flag_fbm_cols(X,
+flag_cols_with_na <- function(
+  X,
+  n_cores = 1,
+  row.ind = bigstatsr::rows_along(X),
+  col.ind = bigstatsr::cols_along(X),
+  row.mask = NULL,
+  col.mask = NULL,
+  verbose = FALSE
+) {
+  flag_fbm_cols(
+    X,
     flag_fun = function(q) sum(!is.na(q)) < 2,
-    reason = c("with <2 study estimates.",
-               "For these, no meaningful meta-analytical estimate can be computed."),
-    n_cores = n_cores, row.ind = row.ind, col.ind = col.ind,
-    row.mask = row.mask, col.mask = col.mask, verbose = verbose)
+    reason = c(
+      "with <2 study estimates.",
+      "For these, no meaningful meta-analytical estimate can be computed."
+    ),
+    n_cores = n_cores,
+    row.ind = row.ind,
+    col.ind = col.ind,
+    row.mask = row.mask,
+    col.mask = col.mask,
+    verbose = verbose
+  )
 }
 
 
@@ -153,38 +198,58 @@ flag_cols_with_na <- function(X, n_cores = 1,
 #'   code) unless `init` is given.
 #' @param init Optional initial value of every element.
 #' @noRd
-build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
-                             init = NULL, verbose = FALSE) {
+build_output_fbm <- function(
+  result_path,
+  type,
+  nrow,
+  ncol,
+  precision = 'float',
+  init = NULL,
+  verbose = FALSE
+) {
+  if (verbose) {
+    cli::cli_progress_step(
+      'Generate file-backed output containers',
+      spinner = TRUE
+    )
+  }
 
-  if (verbose) cli::cli_progress_step('Generate file-backed output containers', spinner=TRUE)
-  
   # Containers holding p-values start at 1 (= not significant), while cluster
   # numbers and residuals start at 0 (0 = "not in any cluster"). Anything else
   # starts missing, so that vertices which were never fitted stay
   # distinguishable from fitted ones.
-  pval_types <- c("p", "meta.p",
-                  "tfce_p", "maxt_p")              # permutation FWE maps
-  zero_types <- c("resid",
-                  unname(MTC_CLUST_NAMES),         # "mcz_clust", "rft_clust"
-                  "tfce_clust")
+  pval_types <- c("p", "meta.p", "tfce_p", "maxt_p") # permutation FWE maps
+  zero_types <- c(
+    "resid",
+    unname(MTC_CLUST_NAMES), # "mcz_clust", "rft_clust"
+    "tfce_clust"
+  )
 
-  init <- init %||% if (type %in% pval_types) {
-    1
-  } else if (type %in% zero_types) {
-    0
-  } else {
-    NA_real_
-  }
+  init <- init %||%
+    if (type %in% pval_types) {
+      1
+    } else if (type %in% zero_types) {
+      0
+    } else {
+      NA_real_
+    }
 
   res_bk_path <- paste(result_path, type, sep = ".")
 
   # Always remove backing files if they already exist
   res_bk_file <- paste0(res_bk_path, ".bk")
 
-  if (file.exists(res_bk_file)) file.remove(res_bk_file)
-  
-  bigstatsr::FBM(nrow = nrow, ncol = ncol, init = init, type = precision, backingfile = res_bk_path)
-  
+  if (file.exists(res_bk_file)) {
+    file.remove(res_bk_file)
+  }
+
+  bigstatsr::FBM(
+    nrow = nrow,
+    ncol = ncol,
+    init = init,
+    type = precision,
+    backingfile = res_bk_path
+  )
 }
 
 
@@ -212,24 +277,44 @@ build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
 #'
 #' @keywords internal
 #'
-build_output_fbms <- function(result_path, n_terms, n_verts, n_resid,
-                                 n_fit_stats, with_cov = FALSE, verbose = FALSE) {
-
+build_output_fbms <- function(
+  result_path,
+  n_terms,
+  n_verts,
+  n_resid,
+  n_fit_stats,
+  with_cov = FALSE,
+  verbose = FALSE
+) {
   # Note: default single precision (32 bits)
   fbms <- list(
     # Coefficients, SE and P-values
-    coef = build_output_fbm(result_path, "coef", nrow = n_terms, ncol = n_verts,
-                            verbose = verbose),
-    se   = build_output_fbm(result_path, "se",   nrow = n_terms, ncol = n_verts),
-    p    = build_output_fbm(result_path, "p",    nrow = n_terms, ncol = n_verts),
+    coef = build_output_fbm(
+      result_path,
+      "coef",
+      nrow = n_terms,
+      ncol = n_verts,
+      verbose = verbose
+    ),
+    se = build_output_fbm(result_path, "se", nrow = n_terms, ncol = n_verts),
+    p = build_output_fbm(result_path, "p", nrow = n_terms, ncol = n_verts),
     # Fit statistics
-    mfit = build_output_fbm(result_path, "mfit", nrow = n_fit_stats, ncol = n_verts)
+    mfit = build_output_fbm(
+      result_path,
+      "mfit",
+      nrow = n_fit_stats,
+      ncol = n_verts
+    )
   )
 
   # Residuals
   if (!is.null(n_resid)) {
-    fbms$resid <- build_output_fbm(result_path, "resid", nrow = n_resid,
-                                   ncol = n_verts)
+    fbms$resid <- build_output_fbm(
+      result_path,
+      "resid",
+      nrow = n_resid,
+      ncol = n_verts
+    )
   }
 
   # Covariance between two terms

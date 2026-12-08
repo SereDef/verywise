@@ -22,21 +22,25 @@ test_that("run_vw_fed_aggr writes .mgh output and applies FDR", {
     hemi = "lh",
     fs_template = FED_TEMPLATE,
     mtc = "fdr",
-    verbose = FALSE))
+    verbose = FALSE
+  ))
 
   # Returned containers are named as in every other pipeline
   expect_named(res, c("coef", "se", "p", "mfit"))
-  for (nm in names(res)) expect_s4_class(res[[nm]], "FBM")
+  for (nm in names(res)) {
+    expect_s4_class(res[[nm]], "FBM")
+  }
 
   n_verts <- count_vertices(FED_TEMPLATE)
-  expect_equal(dim(res$coef), c(3L, n_verts))      # intercept, sexMale, age
+  expect_equal(dim(res$coef), c(3L, n_verts)) # intercept, sexMale, age
   expect_equal(dim(res$mfit), c(length(FASTLMM_FIT_STATS), n_verts))
 
   # One set of maps per model term, plus the variance components
   for (k in 1:3) {
     for (stat in c("coef", "se", "p", "fdr")) {
       expect_file_exists(
-        file.path(outp_dir, sprintf("lh.area.stack%d.%s.mgh", k, stat)))
+        file.path(outp_dir, sprintf("lh.area.stack%d.%s.mgh", k, stat))
+      )
     }
   }
   for (stat in FASTLMM_FIT_STATS) {
@@ -53,9 +57,15 @@ test_that("the federated estimates and FDR map are internally consistent", {
   outp_dir <- withr::local_tempdir()
 
   res <- suppressMessages(run_vw_fed_aggr(
-    site_names = fed_sites, formula = fed_formula, inpt_dir = work,
-    outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
-    mtc = "fdr", verbose = FALSE))
+    site_names = fed_sites,
+    formula = fed_formula,
+    inpt_dir = work,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = FED_TEMPLATE,
+    mtc = "fdr",
+    verbose = FALSE
+  ))
 
   # Vertices that were actually fitted: `mfit` starts at NA, so a finite
   # variance marks a real fit (which is the point of initialising it to NA
@@ -68,9 +78,9 @@ test_that("the federated estimates and FDR map are internally consistent", {
   # NOTE: row order is `FASTLMM_FIT_STATS`, i.e. lambda, icc, sigma2, tau2, aic.
   # lambda and tau2 are legitimately 0 when the random effect is absent; only
   # the residual variance has to be strictly positive.
-  expect_all_true(res$mfit[1, fitted] >= 0)       # lambda
-  expect_all_true(res$mfit[3, fitted] > 0)        # sigma2
-  expect_all_true(res$mfit[4, fitted] >= 0)       # tau2
+  expect_all_true(res$mfit[1, fitted] >= 0) # lambda
+  expect_all_true(res$mfit[3, fitted] > 0) # sigma2
+  expect_all_true(res$mfit[4, fitted] >= 0) # tau2
 
   # Estimates and p-values are usable
   expect_all_true(as.vector(is.finite(res$coef[, fitted])))
@@ -98,9 +108,16 @@ test_that("run_vw_fed_aggr refuses the corrections it cannot compute", {
 
   aggr <- function(mtc, ...) {
     suppressMessages(run_vw_fed_aggr(
-      site_names = fed_sites, formula = fed_formula, inpt_dir = work,
-      outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
-      mtc = mtc, ..., verbose = FALSE))
+      site_names = fed_sites,
+      formula = fed_formula,
+      inpt_dir = work,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = FED_TEMPLATE,
+      mtc = mtc,
+      ...,
+      verbose = FALSE
+    ))
   }
 
   # Cluster-wise correction needs the residual smoothness, and nothing here can
@@ -113,13 +130,21 @@ test_that("run_vw_fed_aggr refuses the corrections it cannot compute", {
   expect_snapshot(error = TRUE, transform = scrub_snapshot, aggr("rft"))
 
   # A supplied smoothness is still range-checked, before any fitting starts
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, aggr("rft", fwhm = 99))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    aggr("rft", fwhm = 99)
+  )
 
   # TFCE is refused whatever is supplied, because there is nothing to permute
   # at any price. That is a different refusal from "too expensive", and the
   # message has to say so: this pipeline *is* solved in closed form.
   expect_snapshot(error = TRUE, transform = scrub_snapshot, aggr("tfce"))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, aggr("tfce", fwhm = 8))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    aggr("tfce", fwhm = 8)
+  )
 
   expect_snapshot(error = TRUE, transform = scrub_snapshot, aggr("bogus"))
 })
@@ -137,9 +162,16 @@ test_that("run_vw_fed_aggr corrects clusters from a supplied smoothness", {
   # `rft` rather than `mcz`: it needs no Monte Carlo simulation tables, so this
   # does not depend on which ones the local FreeSurfer install ships
   res <- suppressMessages(run_vw_fed_aggr(
-    site_names = fed_sites, formula = fed_formula, inpt_dir = work,
-    outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
-    mtc = c("fdr", "rft"), fwhm = 8, verbose = FALSE))
+    site_names = fed_sites,
+    formula = fed_formula,
+    inpt_dir = work,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = FED_TEMPLATE,
+    mtc = c("fdr", "rft"),
+    fwhm = 8,
+    verbose = FALSE
+  ))
 
   # The cluster container is added to the returned results ...
   expect_in(MTC_CLUST_NAMES[["rft"]], names(res))
@@ -161,12 +193,18 @@ test_that("the refinement setting reaches the federated solver", {
   lam <- function(rounds) {
     outp_dir <- withr::local_tempdir()
     res <- suppressMessages(run_vw_fed_aggr(
-      site_names = fed_sites, formula = fed_formula, inpt_dir = work,
-      outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
-      mtc = "fdr", lambda_search = list(n_refine_rounds = rounds),
-      verbose = FALSE))
+      site_names = fed_sites,
+      formula = fed_formula,
+      inpt_dir = work,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = FED_TEMPLATE,
+      mtc = "fdr",
+      lambda_search = list(n_refine_rounds = rounds),
+      verbose = FALSE
+    ))
     fitted <- which(is.finite(res$mfit[1, ]))
-    res$mfit[1, fitted]                              # lambda, reported directly
+    res$mfit[1, fitted] # lambda, reported directly
   }
 
   # Both must run and give a usable variance ratio; refining can only move it
@@ -185,9 +223,15 @@ test_that("the federated aggregator reports the same statistics as run_vw_fastlm
   outp_dir <- withr::local_tempdir()
 
   res <- suppressMessages(run_vw_fed_aggr(
-    site_names = fed_sites, formula = fed_formula, inpt_dir = work,
-    outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
-    mtc = "fdr", verbose = FALSE))
+    site_names = fed_sites,
+    formula = fed_formula,
+    inpt_dir = work,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = FED_TEMPLATE,
+    mtc = "fdr",
+    verbose = FALSE
+  ))
 
   # Same model, same solver, so the same five statistics rather than a
   # separate, driftable list
@@ -205,7 +249,7 @@ test_that("the federated aggregator reports the same statistics as run_vw_fastlm
   expect_equal(icc, lambda / (1 + lambda), tolerance = 1e-6)
   expect_all_true(lambda >= 0)
   expect_all_true(icc >= 0 & icc <= 1)
-  expect_all_true(res$mfit[3, fitted] > 0)        # sigma2
+  expect_all_true(res$mfit[3, fitted] > 0) # sigma2
   expect_all_true(is.finite(res$mfit[5, fitted])) # aic
 })
 
@@ -218,9 +262,15 @@ test_that("run_vw_fed_aggr writes a model summary", {
   outp_dir <- withr::local_tempdir()
 
   suppressMessages(run_vw_fed_aggr(
-    site_names = fed_sites, formula = fed_formula, inpt_dir = work,
-    outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
-    mtc = "fdr", verbose = FALSE))
+    site_names = fed_sites,
+    formula = fed_formula,
+    inpt_dir = work,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = FED_TEMPLATE,
+    mtc = "fdr",
+    verbose = FALSE
+  ))
 
   smry_file <- file.path(outp_dir, "lh.area.model.summary.yml")
   expect_file_exists(smry_file)
@@ -242,8 +292,11 @@ test_that("run_vw_fed_aggr writes a model summary", {
   # The fit statistics are recorded even though the run was silent -- the
   # summarisers must compute regardless of `verbose`
   expect_named(smry$model_fit, c(FASTLMM_FIT_STATS, "n_zero_random_variance"))
-  expect_all_true(vapply(smry$model_fit[FASTLMM_FIT_STATS],
-                         function(x) is.finite(x$median), logical(1)))
+  expect_all_true(vapply(
+    smry$model_fit[FASTLMM_FIT_STATS],
+    function(x) is.finite(x$median),
+    logical(1)
+  ))
 })
 
 test_that("the search settings reach the parallel workers", {
@@ -268,7 +321,8 @@ test_that("the search settings reach the parallel workers", {
     mtc = "fdr",
     n_cores = 2,
     lambda_search = list(n_refine_rounds = 2L),
-    verbose = FALSE))
+    verbose = FALSE
+  ))
 
   fitted <- which(is.finite(res$mfit[1, ]))
 
@@ -285,8 +339,14 @@ test_that("run_vw_fed_aggr writes next to the payloads by default and leaves unf
   work <- local_fed_payloads()
 
   res <- suppressMessages(run_vw_fed_aggr(
-    site_names = fed_sites, formula = fed_formula, inpt_dir = work,
-    hemi = "lh", fs_template = FED_TEMPLATE, mtc = "fdr", verbose = FALSE))
+    site_names = fed_sites,
+    formula = fed_formula,
+    inpt_dir = work,
+    hemi = "lh",
+    fs_template = FED_TEMPLATE,
+    mtc = "fdr",
+    verbose = FALSE
+  ))
 
   expect_file_exists(file.path(work, "lh.area.stack1.coef.mgh"))
 
@@ -295,4 +355,3 @@ test_that("run_vw_fed_aggr writes next to the payloads by default and leaves unf
   expect_all_true(is.finite(coef[fitted]))
   expect_all_true(is.na(coef[!fitted]))
 })
-

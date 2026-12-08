@@ -18,18 +18,36 @@ test_that("refinement increases the profile likelihood it maximises", {
   G <- t(rowsum(X, grp))
   Y <- cbind(dat$y)
 
-  prof <- Filter(Negate(is.null), lapply(check_lambda_grid(NULL), function(l) {
-    verywise:::compute_lambda_profile(l, XtX = crossprod(X), G = G,
-                                       n_per_group = n_per_group)
-  }))
+  prof <- Filter(
+    Negate(is.null),
+    lapply(check_lambda_grid(NULL), function(l) {
+      verywise:::compute_lambda_profile(
+        l,
+        XtX = crossprod(X),
+        G = G,
+        n_per_group = n_per_group
+      )
+    })
+  )
 
-  ll <- vapply(0:3, function(r) {
-    verywise:::search_lambda(
-      XtY = crossprod(X, Y), S = rowsum(Y, grp), YtY = colSums(Y * Y),
-      lambda_prof = prof, XtX = crossprod(X), G = G,
-      n_per_group = n_per_group, REML = TRUE, df = nrow(X) - p,
-      n_refine_rounds = r)$logLL[1]
-  }, numeric(1))
+  ll <- vapply(
+    0:3,
+    function(r) {
+      verywise:::search_lambda(
+        XtY = crossprod(X, Y),
+        S = rowsum(Y, grp),
+        YtY = colSums(Y * Y),
+        lambda_prof = prof,
+        XtX = crossprod(X),
+        G = G,
+        n_per_group = n_per_group,
+        REML = TRUE,
+        df = nrow(X) - p,
+        n_refine_rounds = r
+      )$logLL[1]
+    },
+    numeric(1)
+  )
 
   # Never worse than the grid, and strictly better by the time it has had a
   # couple of rounds to narrow the bracket
@@ -39,7 +57,8 @@ test_that("refinement increases the profile likelihood it maximises", {
 
 test_that("the lambda_search summary records the settings compactly", {
   smry <- verywise:::summarize_lambda_search(
-    lambda_search_control(grid = c(0, 1, 2), n_refine_rounds = 0L))
+    lambda_search_control(grid = c(0, 1, 2), n_refine_rounds = 0L)
+  )
 
   expect_equal(smry$n_grid, 3)
   expect_equal(smry$grid_range, c(0, 2))
@@ -69,19 +88,41 @@ test_that("lambda_search_control defaults are the documented grid", {
 test_that("lambda_search_control sorts, de-duplicates and validates the grid", {
   expect_equal(lambda_search_control(grid = c(2, 0, 1, 2))$grid, c(0, 1, 2))
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, lambda_search_control(grid = c(0, -1)))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, lambda_search_control(grid = c(0, NA)))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, lambda_search_control(grid = numeric(0)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    lambda_search_control(grid = c(0, -1))
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    lambda_search_control(grid = c(0, NA))
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    lambda_search_control(grid = numeric(0))
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, lambda_search_control(n_refine = -1))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, lambda_search_control(n_refine_rounds = 2.5))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    lambda_search_control(n_refine = -1)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    lambda_search_control(n_refine_rounds = 2.5)
+  )
 })
 
 test_that("print.lambda_search_control says whether it refines", {
   # `cli` writes to the message stream, not stdout
   expect_message(print(lambda_search_control()), "81")
-  expect_message(print(lambda_search_control(n_refine_rounds = 0)),
-                 "No refinement")
+  expect_message(
+    print(lambda_search_control(n_refine_rounds = 0)),
+    "No refinement"
+  )
 })
 
 # tfce_control

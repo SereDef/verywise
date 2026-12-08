@@ -99,7 +99,7 @@ matplotlib.
 }
 \examples{
 \dontrun{
-# interactive (opens in Viewer / browser) with file 
+# interactive (opens in Viewer / browser) with file
 plot_vw_surf(lh = 'path/to/lh.coef.mgh', fs_template = "fsaverage5")
 
 # static PNG (4 views, 300 dpi...) with vector objects

@@ -66,7 +66,7 @@ are evaluated together, and those sets partition the chunk, so the
 whatever the number of brackets. The \eqn{A(\lambda)} factorizations are
 not: each candidate \eqn{\lambda} needs its own, once per bracket, so a
 round costs \code{n_refine} times the number of distinct \eqn{\lambda} values
-currently in play — and that number grows with every round, since each
+currently in play - and that number grows with every round, since each
 bracket splits. This is why \code{n_refine_rounds} is cheap but not free, and why
 the two knobs are separate (see \code{\link[=lambda_search_control]{lambda_search_control()}}).
 

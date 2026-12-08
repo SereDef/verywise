@@ -17,7 +17,7 @@ test_that("ensure_dir creates or checks path correctly", {
 
   tmp2 <- file.path(withr::local_tempdir(), "should_be_created")
   expect_no_file(tmp2)
-  
+
   # ensure_dir warns and creates the directory when create_if_not = TRUE
   expect_no_error(ensure_dir(tmp2, create_if_not = TRUE))
   expect_dir_exists(tmp2)
@@ -30,10 +30,8 @@ test_that("ensure_dir creates or checks path correctly", {
   result_default <- ensure_dir(outp_dir)
   expect_dir_exists(result_default)
   expect_match(result_default, "verywise_results$")
-  unlink(result_default, recursive = TRUE)  # cleanup
-
+  unlink(result_default, recursive = TRUE) # cleanup
 })
-
 
 
 test_that("describe_weights reports unweighted fits", {
@@ -54,11 +52,15 @@ test_that("describe_weights names the source of the weights", {
 test_that("describe_weights summarizes the effective weights", {
   w <- c(0.5, 1, 2.5)
 
-  expect_equal(describe_weights("ipw", w),
-               "column 'ipw', sum = 4, range = [0.5, 2.5]")
+  expect_equal(
+    describe_weights("ipw", w),
+    "column 'ipw', sum = 4, range = [0.5, 2.5]"
+  )
 
-  expect_equal(describe_weights(w, w),
-               "numeric vector (3 values), sum = 4, range = [0.5, 2.5]")
+  expect_equal(
+    describe_weights(w, w),
+    "numeric vector (3 values), sum = 4, range = [0.5, 2.5]"
+  )
 })
 
 test_that("describe_weights falls back to the source alone", {
@@ -79,9 +81,12 @@ test_that("write_stack_names writes or validates stack_names.txt", {
 
   # Tamper file
   writeLines("corrupted", file.path(tmp, "stack_names.txt"))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, write_stack_names(fixed_terms, tmp))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    write_stack_names(fixed_terms, tmp)
+  )
 })
-
 
 
 test_that("find_stack looks a term up in stack_names.txt", {
@@ -89,18 +94,37 @@ test_that("find_stack looks a term up in stack_names.txt", {
   write_stack_names(c("(Intercept)", "age"), dir)
 
   expect_equal(find_stack(dir, "age"), "stack2")
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, find_stack(dir, "sex"))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot,
-                  find_stack(withr::local_tempdir(), "age"))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    find_stack(dir, "sex")
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    find_stack(withr::local_tempdir(), "age")
+  )
 })
 
 test_that("write_model_summary appends the run information", {
   file <- withr::local_tempfile(fileext = ".yml")
-  write_model_summary(file, list(model = "y ~ x"), seed = 1,
-                      start_time = Sys.time())
+  write_model_summary(
+    file,
+    list(model = "y ~ x"),
+    seed = 1,
+    start_time = Sys.time()
+  )
   res <- yaml::read_yaml(file)
 
-  expect_named(res, c("model", "random_seed", "date", "computation_time_min",
-                      "verywise_version"))
+  expect_named(
+    res,
+    c(
+      "model",
+      "random_seed",
+      "date",
+      "computation_time_min",
+      "verywise_version"
+    )
+  )
   expect_equal(res$random_seed, 1L)
 })

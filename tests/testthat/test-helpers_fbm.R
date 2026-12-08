@@ -5,8 +5,14 @@ test_that("flag_cols_with_zero flags columns containing zeros", {
 
   expect_equal(flag_cols_with_zero(X), c(FALSE, TRUE, FALSE, TRUE))
   # Rows and columns outside the masks are ignored
-  expect_equal(flag_cols_with_zero(X, row.mask = c(1, 1, 0)), c(FALSE, TRUE, FALSE, FALSE))
-  expect_equal(flag_cols_with_zero(X, col.mask = c(TRUE, TRUE, FALSE, FALSE)), c(FALSE, TRUE))
+  expect_equal(
+    flag_cols_with_zero(X, row.mask = c(1, 1, 0)),
+    c(FALSE, TRUE, FALSE, FALSE)
+  )
+  expect_equal(
+    flag_cols_with_zero(X, col.mask = c(TRUE, TRUE, FALSE, FALSE)),
+    c(FALSE, TRUE)
+  )
 })
 
 test_that("flag_cols_with_na flags columns with fewer than two estimates", {
@@ -47,8 +53,13 @@ test_that("build_output_fbm overwrites an existing backing file", {
 test_that("build_output_fbms creates the standard set of containers", {
   path <- file.path(withr::local_tempdir(), "lh.area")
 
-  fbms <- build_output_fbms(path, n_terms = 3, n_verts = 10, n_resid = 5,
-                            n_fit_stats = 4)
+  fbms <- build_output_fbms(
+    path,
+    n_terms = 3,
+    n_verts = 10,
+    n_resid = 5,
+    n_fit_stats = 4
+  )
   expect_named(fbms, c("coef", "se", "p", "mfit", "resid"))
   expect_equal(dim(fbms$coef), c(3, 10))
   expect_equal(dim(fbms$resid), c(5, 10))

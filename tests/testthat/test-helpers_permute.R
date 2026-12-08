@@ -26,10 +26,18 @@ test_that("permutations refuse non-brain terms and brain interactions", {
   pm <- make_perm_matrix(nrow(d), 5)
 
   tpl <- precompile_lm(bmi ~ vw_thickness + age, list(d), verbose = FALSE)
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, make_perm_fun(tpl, k = 3L, perm = pm))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    make_perm_fun(tpl, k = 3L, perm = pm)
+  )
 
   tpl2 <- precompile_lm(bmi ~ vw_thickness * sex, list(d), verbose = FALSE)
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, make_perm_fun(tpl2, k = 2L, perm = pm))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    make_perm_fun(tpl2, k = 2L, perm = pm)
+  )
 })
 
 # ==============================================================================
@@ -53,8 +61,10 @@ test_that("make_perm_matrix draws permutations and their inverses", {
 })
 
 test_that("make_perm_matrix is reproducible under a fixed seed", {
-  set.seed(99); a <- make_perm_matrix(20, 5)
-  set.seed(99); b <- make_perm_matrix(20, 5)
+  set.seed(99)
+  a <- make_perm_matrix(20, 5)
+  set.seed(99)
+  b <- make_perm_matrix(20, 5)
   expect_identical(a, b)
 })
 
@@ -130,8 +140,16 @@ test_that("fit_reduced_lm rejects an out-of-range column", {
   template <- make_perm_template(n = 50, p = 3)
   pm <- make_perm_matrix(50, 3)
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, fit_reduced_lm(template, k = 0, perm_inv = pm$inv))
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, fit_reduced_lm(template, k = 4, perm_inv = pm$inv))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    fit_reduced_lm(template, k = 0, perm_inv = pm$inv)
+  )
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    fit_reduced_lm(template, k = 4, perm_inv = pm$inv)
+  )
 })
 
 test_that("fit_reduced_lm drops exactly the tested column", {
@@ -225,7 +243,10 @@ test_that("'between' swaps whole groups and keeps within-group order", {
     donors <- tapply(block_group[p], block_group, unique)
     expect_all_true(as.vector(lengths(donors) == 1L))
     # ... of the same size
-    expect_equal(as.integer(table(block_group[p])), as.integer(table(block_group)))
+    expect_equal(
+      as.integer(table(block_group[p])),
+      as.integer(table(block_group))
+    )
     # ... and the order inside each group is preserved (indices ascending)
     for (g in unique(block_group)) {
       idx <- p[block_group == g]
@@ -258,7 +279,9 @@ test_that("a group with a unique size stays in place under 'between'", {
   pm <- make_perm_blocks(block_group, nperm = 20, type = "between")
   singleton <- which(block_group == 5L)
 
-  for (i in 1:20) expect_equal(pm$perm[i, singleton], singleton)
+  for (i in 1:20) {
+    expect_equal(pm$perm[i, singleton], singleton)
+  }
 })
 
 test_that("'within_between' both reorders and swaps", {
@@ -269,16 +292,22 @@ test_that("'within_between' both reorders and swaps", {
 
   # Donor groups must still match on size
   for (i in 1:200) {
-    expect_equal(as.integer(table(block_group[pm$perm[i, ]])),
-                 as.integer(table(block_group)))
+    expect_equal(
+      as.integer(table(block_group[pm$perm[i, ]])),
+      as.integer(table(block_group))
+    )
   }
 
   # Over many draws the within-group order should sometimes change, which
   # "between" alone would never do
-  reordered <- vapply(seq_len(200), function(i) {
-    idx <- pm$perm[i, block_group == 1L]
-    !identical(idx, sort(idx))
-  }, logical(1))
+  reordered <- vapply(
+    seq_len(200),
+    function(i) {
+      idx <- pm$perm[i, block_group == 1L]
+      !identical(idx, sort(idx))
+    },
+    logical(1)
+  )
 
   expect_true(any(reordered))
 })
@@ -288,8 +317,10 @@ test_that("make_perm_blocks warns when no two groups share a size", {
   # NOTE: match a short phrase. cli wraps long messages, so a regexp spanning
   # what looks like one sentence can fall across a line break and never match.
   g <- c(1L, 2L, 2L, 3L, 3L, 3L)
-  expect_message(make_perm_blocks(g, nperm = 2, type = "between"),
-                 regexp = "No two groups")
+  expect_message(
+    make_perm_blocks(g, nperm = 2, type = "between"),
+    regexp = "No two groups"
+  )
 })
 
 test_that("'free' ignores the grouping", {
@@ -299,9 +330,13 @@ test_that("'free' ignores the grouping", {
   pm <- make_perm_blocks(block_group, nperm = 50, type = "free")
 
   # With unrestricted permutation the group structure is generally destroyed
-  broken <- vapply(seq_len(50), function(i) {
-    !identical(block_group[pm$perm[i, ]], block_group)
-  }, logical(1))
+  broken <- vapply(
+    seq_len(50),
+    function(i) {
+      !identical(block_group[pm$perm[i, ]], block_group)
+    },
+    logical(1)
+  )
 
   expect_true(any(broken))
 })
@@ -317,13 +352,17 @@ test_that("compute_perm_tmaps_fastlmm equals explicit GLS refits", {
   set.seed(21)
   id <- rep(seq_len(25), each = 3)
   n <- length(id)
-  dat <- data.frame(id = paste0("s", id), age = rnorm(n), sex = rbinom(n, 1, .5))
+  dat <- data.frame(
+    id = paste0("s", id),
+    age = rnorm(n),
+    sex = rbinom(n, 1, .5)
+  )
   dat$y <- rnorm(n)
 
   fml <- y ~ age + sex + (1 | id)
   tmpl <- precompile_fastlmm(fml, list(dat), verbose = FALSE)
 
-  k <- 2L                       # age
+  k <- 2L # age
   V <- 12L
   Y <- matrix(rnorm(n * V), n, V)
   pm <- make_perm_blocks(tmpl$group, nperm = 5, type = "within_between")
@@ -332,8 +371,15 @@ test_that("compute_perm_tmaps_fastlmm equals explicit GLS refits", {
   reduced <- verywise:::drop_fastlmm_column(tmpl, k)
 
   # icc_resolution tiny, so no vertices are merged into shared-variance groups
-  got <- verywise:::compute_perm_tmaps_fastlmm(Y, rep(lam, V), tmpl, reduced, k,
-                                        pm$perm, icc_resolution = 1e-9)
+  got <- verywise:::compute_perm_tmaps_fastlmm(
+    Y,
+    rep(lam, V),
+    tmpl,
+    reduced,
+    k,
+    pm$perm,
+    icc_resolution = 1e-9
+  )
 
   # ---- explicit reference ------------------------------------------------
   grp <- tmpl$group
@@ -372,8 +418,14 @@ test_that("compute_perm_tmaps_fastlmm reproduces the real fit under the identity
   lam <- 0.3
 
   got <- verywise:::compute_perm_tmaps_fastlmm(
-    Y, rep(lam, 6L), tmpl, verywise:::drop_fastlmm_column(tmpl, k), k,
-    matrix(seq_len(n), nrow = 1L), icc_resolution = 1e-9)
+    Y,
+    rep(lam, 6L),
+    tmpl,
+    verywise:::drop_fastlmm_column(tmpl, k),
+    k,
+    matrix(seq_len(n), nrow = 1L),
+    icc_resolution = 1e-9
+  )
 
   grp <- tmpl$group
   Vinv <- solve(diag(n) + lam * outer(grp, grp, "=="))
@@ -406,12 +458,25 @@ test_that("grouping vertices by ICC resolution does not change much", {
   # Variance ratios spread over a narrow range
   lambda <- seq(0.30, 0.34, length.out = V)
 
-  exact <- verywise:::compute_perm_tmaps_fastlmm(Y, lambda, tmpl, red, k, pm$perm,
-                                          icc_resolution = 1e-9)
-  coarse <- verywise:::compute_perm_tmaps_fastlmm(Y, lambda, tmpl, red, k, pm$perm,
-                                           icc_resolution = 0.01)
+  exact <- verywise:::compute_perm_tmaps_fastlmm(
+    Y,
+    lambda,
+    tmpl,
+    red,
+    k,
+    pm$perm,
+    icc_resolution = 1e-9
+  )
+  coarse <- verywise:::compute_perm_tmaps_fastlmm(
+    Y,
+    lambda,
+    tmpl,
+    red,
+    k,
+    pm$perm,
+    icc_resolution = 0.01
+  )
 
   # The t-statistics are barely sensitive to the exact variance ratio
   expect_lt(max(abs(exact - coarse)), 0.01)
 })
-

@@ -11,8 +11,12 @@ ref_bx_lm <- function(formula, pheno, Y, weights = NULL) {
 expect_matches_lm <- function(formula, weights = NULL, cov = NULL) {
   td <- make_bx_data()
 
-  tpl <- precompile_lm(formula, list(td$pheno), weights = weights,
-                       verbose = FALSE)
+  tpl <- precompile_lm(
+    formula,
+    list(td$pheno),
+    weights = weights,
+    verbose = FALSE
+  )
   res <- fit_chunk_lm(td$Y[tpl$keep, ], tpl, cov_eff = cov)
   ref <- ref_bx_lm(formula, td$pheno, td$Y, weights = weights)
 
@@ -28,13 +32,18 @@ expect_matches_lm <- function(formula, weights = NULL, cov = NULL) {
     expect_equal(res$se[, v], unname(s$coefficients[, 2]), tolerance = 1e-8)
     expect_equal(res$p[, v], unname(s$coefficients[, 4]), tolerance = 1e-8)
 
-    expect_equal(res$mfit[, v],
-                 c(s$r.squared, s$adj.r.squared, s$sigma, stats::AIC(fit)),
-                 tolerance = 1e-8)
+    expect_equal(
+      res$mfit[, v],
+      c(s$r.squared, s$adj.r.squared, s$sigma, stats::AIC(fit)),
+      tolerance = 1e-8
+    )
 
     if (!is.null(cov)) {
-      expect_equal(res$cov[1, v], stats::vcov(fit)[cov[1], cov[2]],
-                   tolerance = 1e-8)
+      expect_equal(
+        res$cov[1, v],
+        stats::vcov(fit)[cov[1], cov[2]],
+        tolerance = 1e-8
+      )
     }
   }
 }
@@ -49,8 +58,11 @@ naive_bx_perm <- function(formula, data_list, Y, perm, weights = NULL) {
     d <- data_list[[i]]
     d$.w <- if (is.null(weights)) 1 else d[[weights]]
     # Reduced model: everything but the brain
-    red <- stats::lm(stats::update(formula, . ~ . - vw_thickness), data = d,
-                     weights = .w)
+    red <- stats::lm(
+      stats::update(formula, . ~ . - vw_thickness),
+      data = d,
+      weights = .w
+    )
     f0 <- stats::fitted(red)
     r0 <- stats::residuals(red)
 
@@ -60,8 +72,11 @@ naive_bx_perm <- function(formula, data_list, Y, perm, weights = NULL) {
       d$ystar <- f0 + r0[perm[pp, ]]
       for (v in seq_len(ncol(Y))) {
         d$vw_thickness <- Y[, v]
-        fit <- stats::lm(stats::update(formula, ystar ~ .), data = d,
-                         weights = .w)
+        fit <- stats::lm(
+          stats::update(formula, ystar ~ .),
+          data = d,
+          weights = .w
+        )
         s <- summary(fit)$coefficients
         qhat[[i]][pp, v] <- s[k, 1]
         se[[i]][pp, v] <- s[k, 2]
@@ -76,7 +91,11 @@ ref_lm <- function(Y, pheno, rhs = "age * sex", weights = NULL) {
   lapply(seq_len(ncol(Y)), function(j) {
     d <- pheno
     d$.y <- Y[, j]
-    stats::lm(stats::as.formula(paste(".y ~", rhs)), data = d, weights = weights)
+    stats::lm(
+      stats::as.formula(paste(".y ~", rhs)),
+      data = d,
+      weights = weights
+    )
   })
 }
 
@@ -125,8 +144,13 @@ naive_perm_tmaps <- function(template, k, perm, Y) {
     se[[i]] <- ss
   }
 
-  pool_chunk(qhat = qhat, se = se, m = m, df_com = template$df,
-               pvalue_method = "t")$t
+  pool_chunk(
+    qhat = qhat,
+    se = se,
+    m = m,
+    df_com = template$df,
+    pvalue_method = "t"
+  )$t
 }
 
 expect_matches_naive <- function(n, p, k, m, weighted, V = 40L, nperm = 15L) {
@@ -145,4 +169,3 @@ expect_matches_naive <- function(n, p, k, m, weighted, V = 40L, nperm = 15L) {
   expect_equal(dim(got), c(nperm, V))
   expect_equal(got, ref, tolerance = 1e-8)
 }
-

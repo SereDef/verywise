@@ -1,7 +1,9 @@
 skip_if_no_freesurfer <- function(env = parent.frame()) {
-  fs_home_bk <- "/Applications/freesurfer/7.4.1"  # mac only fallback
+  fs_home_bk <- "/Applications/freesurfer/7.4.1" # mac only fallback
 
-  fs_home <- if (dir.exists(fs_home_bk)) fs_home_bk else {
+  fs_home <- if (dir.exists(fs_home_bk)) {
+    fs_home_bk
+  } else {
     Sys.getenv("FREESURFER_HOME")
   }
 

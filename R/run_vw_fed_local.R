@@ -26,7 +26,7 @@
 #'   "phenotype" data (i.e., already loaded in the global environment), or a
 #'   string specifying the file path to phenotype data. Supported file formats:
 #'   .rds, .csv, .txt, .sav (SPSS).
-#'   The data contain all the variables specified in the left-hand side of the 
+#'   The data contain all the variables specified in the left-hand side of the
 #'   \code{formula} (i.e., after the `~`) plus the \code{folder_id} column.
 #' @param subj_dir Character string specifying the path to FreeSurfer data
 #'   directory. Must follow the verywise directory structure (see package
@@ -83,7 +83,7 @@
 #' @details
 #' The function does not currently support multiple imputed datasets or IPW weights
 #' (this is for future development)
-#' 
+#'
 #' \strong{Supported Brain Surface Metrics:}
 #' The outcome specified in \code{formula} should be a brain surface metric
 #' among:
@@ -150,10 +150,10 @@
 #' @author Serena Defina, 2026.
 #'
 #' @importFrom foreach %dopar%
-#' 
+#'
 #' @export
 #'
-run_vw_fed_local <- function( 
+run_vw_fed_local <- function(
   # Basic settings
   site_name,
   formula,
@@ -172,27 +172,41 @@ run_vw_fed_local <- function(
   n_cores = 1,
   chunk_size = 1000,
   save_ss = FALSE,
-  verbose = TRUE) {
-  
-  vw_init_message('Distributed linear mixed model (step 1: local)', verbose = verbose)
-  
+  verbose = TRUE
+) {
+  vw_init_message(
+    'Distributed linear mixed model (step 1: local)',
+    verbose = verbose
+  )
+
   # Check user input ===========================================================
 
   hemi <- match.arg(hemi)
   measure <- check_formula(formula)
-  model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
+  model_desc <- paste(as.character(formula)[c(1, 3)], collapse = ' ') # Only lhs
 
   # TODO enforce site_name; define term names to ensure harmonisation
-  if (is.null(site_name)) { vw_error('Please specify the name of the local site') }
+  if (is.null(site_name)) {
+    vw_error('Please specify the name of the local site')
+  }
 
-  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message(
+    '* Outcome: {.val2 {get_outcome_name(hemi, measure)}}',
+    verbose = verbose
+  )
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
   vw_message('* Site:    {.val2 {site_name}}', verbose = verbose)
-  
-  vw_message("User input validation and set-up", type='step', verbose = verbose)
+
+  vw_message(
+    "User input validation and set-up",
+    type = 'step',
+    verbose = verbose
+  )
 
   # Path specifications
-  if (verbose) cli::cli_progress_step('Input and output paths', spinner=TRUE)
+  if (verbose) {
+    cli::cli_progress_step('Input and output paths', spinner = TRUE)
+  }
 
   subj_dir <- ensure_dir(subj_dir)
   outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
@@ -200,42 +214,72 @@ run_vw_fed_local <- function(
   ss_file <- check_ss_exists(subj_dir, hemi, measure, fs_template)
 
   # Numeric input
-  if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
-  
+  if (verbose) {
+    cli::cli_progress_step(
+      'Check settings and prepare environment',
+      spinner = TRUE
+    )
+  }
+
   check_numeric_param(fwhm, lower = 1, upper = 30)
 
-  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
-    n_cores = n_cores, verbose = verbose)
+  n_cores <- check_common_args(
+    seed = seed,
+    chunk_size = chunk_size,
+    n_cores = n_cores,
+    verbose = verbose
+  )
 
   old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   # Read phenotype data (if not already loaded) ================================
-  pheno <- load_pheno(pheno, formula = formula, folder_id = folder_id,
-                      allow_imputed = FALSE, verbose = verbose)[[1]]
+  pheno <- load_pheno(
+    pheno,
+    formula = formula,
+    folder_id = folder_id,
+    allow_imputed = FALSE,
+    verbose = verbose
+  )[[1]]
 
   folder_ids <- pheno[, folder_id, drop = TRUE]
 
   # Brain data =================================================================
-  brain <- load_brain_data(pheno, folder_ids = folder_ids,
-    subj_dir = subj_dir, ss_file = ss_file, outp_dir = outp_dir,
-    save_ss = save_ss, measure = measure, hemi = hemi,
-    fs_template = fs_template, n_cores = n_cores, fwhm = fwhm,
+  brain <- load_brain_data(
+    pheno,
+    folder_ids = folder_ids,
+    subj_dir = subj_dir,
+    ss_file = ss_file,
+    outp_dir = outp_dir,
+    save_ss = save_ss,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
     tolerate_surf_not_found = tolerate_surf_not_found,
-    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
-    verbose = verbose)
+    apply_cortical_mask = apply_cortical_mask,
+    chunk_size = chunk_size,
+    verbose = verbose
+  )
   ss <- brain$ss
   good_verts <- brain$good_verts
   chunk_seq <- brain$chunk_seq
   pheno <- brain$data_list
 
   # Unpack model ===============================================================
-  vw_message("Local summary stats extraction", type='step', verbose = verbose)
+  vw_message("Local summary stats extraction", type = 'step', verbose = verbose)
 
-  if (verbose) cli::cli_progress_step(
-    'Collect "static" (i.e. not vertex-dependent) site stats', spinner=TRUE)
+  if (verbose) {
+    cli::cli_progress_step(
+      'Collect "static" (i.e. not vertex-dependent) site stats',
+      spinner = TRUE
+    )
+  }
 
   # Get design matrix (p x p)
   X <- unpack_formula(formula, pheno, return_X = TRUE)
@@ -251,9 +295,9 @@ run_vw_fed_local <- function(
     n_obs = n_obs,
     # Model
     terms = colnames(X), # dim: p
-    XtX = crossprod(X),  # dim: p x p
+    XtX = crossprod(X), # dim: p x p
     # Note, only in models without intercept this is != XtX[,1]
-    X1 = drop(crossprod(X, rep(1, n_obs))), # dim: p 
+    X1 = drop(crossprod(X, rep(1, n_obs))), # dim: p
     fs_template = fs_template,
     # Effective number of vertices that were computed
     n_good_vx = length(good_verts),
@@ -261,59 +305,76 @@ run_vw_fed_local <- function(
     verywise_version = as.character(utils::packageVersion("verywise"))
   )
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   # Prepare FBM output =========================================================
-  
+
   # Number of vertices
   vw_n <- brain$n_verts
 
   result_path <- file.path(outp_dir, paste(site_name, hemi, measure, sep = "."))
 
   # Sums over observations, accumulated per vertex (0 = no data)
-  XtY <- build_output_fbm(result_path, "XtY", nrow = p, ncol = vw_n, init = 0,
-                          verbose = verbose)
-  psumsY <- build_output_fbm(result_path, "psumsY", nrow = 2, ncol = vw_n,
-                             init = 0)  # 1'Y and Y'Y
+  XtY <- build_output_fbm(
+    result_path,
+    "XtY",
+    nrow = p,
+    ncol = vw_n,
+    init = 0,
+    verbose = verbose
+  )
+  psumsY <- build_output_fbm(
+    result_path,
+    "psumsY",
+    nrow = 2,
+    ncol = vw_n,
+    init = 0
+  ) # 1'Y and Y'Y
 
   # Parallel analyses ==========================================================
- 
+
   if (verbose) {
-    cli::cli_progress_step('Collect vertex-dependent site stats... this may take some time', 
-    spinner=TRUE)
+    cli::cli_progress_step(
+      'Collect vertex-dependent site stats... this may take some time',
+      spinner = TRUE
+    )
   }
 
-  with_parallel(n_cores = n_cores, 
-    seed = seed,
-    verbose = verbose, 
-    expr = {
-      foreach::foreach(chunk = chunk_seq, 
-        .packages = c("bigstatsr"), 
-        .export = c("compute_site_moments", "X")
-                   # "init_progress_tracker", "update_progress_tracker")
-    ) %dopar% { # Only parallel if n_cores > 1
+  with_parallel(n_cores = n_cores, seed = seed, verbose = verbose, expr = {
+    foreach::foreach(
+      chunk = chunk_seq,
+      .packages = c("bigstatsr"),
+      .export = c("compute_site_moments", "X")
+      # "init_progress_tracker", "update_progress_tracker")
+    ) %dopar%
+      {
+        # Only parallel if n_cores > 1
 
-      # Progress updates
-      # progress_tracker <- init_progress_tracker(chunk, chunk_seq, verbose=TRUE)
+        # Progress updates
+        # progress_tracker <- init_progress_tracker(chunk, chunk_seq, verbose=TRUE)
 
-      ss_chunk <- ss[, chunk]
+        ss_chunk <- ss[, chunk]
 
-      chunk_out <- compute_site_moments(X, ss_chunk)
-      
-      # Write results to their respective FBM
-      XtY[, chunk] <- chunk_out$XtY
-      psumsY[, chunk] <- chunk_out$psumsY
-    } 
+        chunk_out <- compute_site_moments(X, ss_chunk)
+
+        # Write results to their respective FBM
+        XtY[, chunk] <- chunk_out$XtY
+        psumsY[, chunk] <- chunk_out$psumsY
+      }
   })
 
-  if (verbose) cli::cli_progress_done()
-  
+  if (verbose) {
+    cli::cli_progress_done()
+  }
+
   # Write output to outp_dir
-  saveRDS(site_info, paste0(result_path,'.static.rds'))
+  saveRDS(site_info, paste0(result_path, '.static.rds'))
   XtY$save()
   psumsY$save()
 
-  vw_message("Done! :)", type='step', verbose = verbose)
+  vw_message("Done! :)", type = 'step', verbose = verbose)
 
   return(c(site_info, XtY = XtY, psumsY = psumsY))
 }
@@ -323,14 +384,14 @@ run_vw_fed_local <- function(
 #'
 #' @description
 #' Creates a gzip-compressed tar archive containing a sufficient statistics
-#' from the local site. The archive is written to the output directory and 
+#' from the local site. The archive is written to the output directory and
 #' can be safely shared among insititutions
 #'
 #' @param outp_dir Character scalar. Directory containing the local output files
 #'   to be packaged (e.g., FBM `.rds` + `.bk` pairs and other `.rds` objects).
 #' @param site_name Character scalar. Site identifier used as the archive basename
 #'   (output file will be `{site_name}.tar.gz`).
-#' @param then_rm_files Logical. Remove input files after compressing them? 
+#' @param then_rm_files Logical. Remove input files after compressing them?
 #'   Default: TRUE.
 #'
 #' @return Invisibly returns `NULL`. Called for its side effect of creating the
@@ -345,25 +406,28 @@ run_vw_fed_local <- function(
 #' }
 #'
 #' @author Serena Defina, 2026.
-#' 
+#'
 #' @export
-#' 
+#'
 compress_local <- function(outp_dir, site_name, then_rm_files = TRUE) {
-
   files_to_tar <- list.files(
     path = outp_dir,
     # Only this site's files (several sites may share an output directory)
-    pattern = paste0("^", gsub("([.|()\\\\^{}+$*?\\[\\]])", "\\\\\\1", site_name),
-                     "\\..*(XtY\\.rds|XtY\\.bk|psumsY\\.rds|psumsY\\.bk|static\\.rds)$"),
-    full.names = FALSE)
-  
+    pattern = paste0(
+      "^",
+      gsub("([.|()\\\\^{}+$*?\\[\\]])", "\\\\\\1", site_name),
+      "\\..*(XtY\\.rds|XtY\\.bk|psumsY\\.rds|psumsY\\.bk|static\\.rds)$"
+    ),
+    full.names = FALSE
+  )
+
   # Define the output tar path (absolute path so it's valid after setwd)
   tar_path <- file.path(normalizePath(outp_dir), paste0(site_name, ".tar.gz"))
-  
+
   # Temporarily change working directory so files are stored without path prefixes
   old_wd <- setwd(outp_dir)
   on.exit(setwd(old_wd))
-  
+
   # Create tar
   utils::tar(
     tarfile = tar_path,
@@ -372,7 +436,9 @@ compress_local <- function(outp_dir, site_name, then_rm_files = TRUE) {
     tar = "internal" # cross-platform compatibility
   )
 
-  if (then_rm_files) file.remove(files_to_tar)
-    
+  if (then_rm_files) {
+    file.remove(files_to_tar)
+  }
+
   invisible(NULL)
 }

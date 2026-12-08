@@ -50,11 +50,11 @@ for each subject in the supersubject data.
 \examples{
 \dontshow{if (dir.exists("path/to/ss_dir")) withAutoprint(\{ # examplesIf}
 result <- extract_cluster_stats(
-  stat = "mean", 
-  ss_dir = "path/to/ss_dir", 
-  res_dir = "path/to/res_dir", 
-  term = "age", 
-  measure = "thickness", 
+  stat = "mean",
+  ss_dir = "path/to/ss_dir",
+  res_dir = "path/to/res_dir",
+  term = "age",
+  measure = "thickness",
   hemi = "lh"
 )
 \dontshow{\}) # examplesIf}

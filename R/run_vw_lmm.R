@@ -11,8 +11,8 @@
 #' @description
 #' This is the main function for conducting vertex-wise linear mixed model
 #' analyses on brain surface metrics. It will first check use inputs, prepare
-#' the phenotype data(list) and the brain (outcome) data, then it will fit a 
-#' linear mixed model at each vertex of the specified hemisphere using the 
+#' the phenotype data(list) and the brain (outcome) data, then it will fit a
+#' linear mixed model at each vertex of the specified hemisphere using the
 #' [refit_lmm()] function, extract key statistics and perform multiple testing
 #' correction.
 #'
@@ -31,7 +31,7 @@
 #'   string specifying the file path to phenotype data. Supported file formats:
 #'   .rds, .csv, .txt, .sav (SPSS).
 #'   The data should be in **long** format and it should contain all the
-#'   variables specified in the left-hand side of the `formula` (i.e., after the `~`) 
+#'   variables specified in the left-hand side of the `formula` (i.e., after the `~`)
 #'   plus the `folder_id` column.
 #' @param subj_dir Character string specifying the path to FreeSurfer data
 #'   directory. Must follow the verywise directory structure (see package
@@ -63,7 +63,7 @@
 #'   Default: `"folder_id"`.
 #' @param tolerate_surf_not_found Integer indicating how many brain surface
 #'   files listed in `folder_id` can be missing from `subj_dir`. If
-#'   the number of missing or corrupted files is ` > tolerate_surf_not_found ` 
+#'   the number of missing or corrupted files is ` > tolerate_surf_not_found `
 #'   execution will stop.
 #'   Default: `20L`.
 #' @param weights Optional string or numeric vector of weights for the linear mixed model.
@@ -141,9 +141,9 @@
 #'  default. Default: `FALSE`.
 #' @param save_residuals Logical indicating whether to save the residuals.mgh
 #'   file. Default: `FALSE`.
-#' @param save_cov Character vector of two fixed effect term names of `NULL`. 
+#' @param save_cov Character vector of two fixed effect term names of `NULL`.
 #'   When specified, the covariance between the two terms is extracted and saved
-#'   for later analysis (e.g. simple slopes). 
+#'   for later analysis (e.g. simple slopes).
 #' @param verbose Logical indicating whether to display progress messages.
 #'   Default: `TRUE`.
 #'
@@ -209,7 +209,7 @@
 #'
 #' \strong{Output Files:}
 #' Results are saved in FreeSurfer-compatible .mgh format for visualization
-#' using `verywise` plotting functions ([plot_vw_map()],[plot_vw_diff()]...), 
+#' using `verywise` plotting functions ([plot_vw_map()],[plot_vw_diff()]...),
 #' the [verywiseWIZard](https://github.com/SereDef/verywise-wizard),
 #' FreeView or other neuroimaging software.
 #'
@@ -247,7 +247,7 @@
 #' @author Serena Defina, 2024.
 #'
 #' @importFrom foreach %dopar%
-#' 
+#'
 #' @export
 #'
 run_vw_lmm <- function(
@@ -264,7 +264,7 @@ run_vw_lmm <- function(
   tolerate_surf_not_found = 20,
   # Modeling settings
   weights = NULL,
-  lmm_control = lme4::lmerControl(calc.derivs=FALSE),
+  lmm_control = lme4::lmerControl(calc.derivs = FALSE),
   REML = TRUE,
   # Reproducibility and parallel processing
   seed = 3108,
@@ -281,31 +281,49 @@ run_vw_lmm <- function(
   save_ss = FALSE,
   save_residuals = FALSE,
   save_cov = NULL,
-  verbose = TRUE) {
-  
+  verbose = TRUE
+) {
   vw_init_message('Linear mixed model', verbose = verbose)
 
   hemi <- match.arg(hemi)
   measure <- check_formula(formula)
   check_random_effects(formula)
-  model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
+  model_desc <- paste(as.character(formula)[c(1, 3)], collapse = ' ') # Only lhs
 
-  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message(
+    '* Outcome: {.val2 {get_outcome_name(hemi, measure)}}',
+    verbose = verbose
+  )
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
-  run <- start_pipeline("run_vw_lmm", subj_dir = subj_dir,
-    outp_dir = outp_dir, hemi = hemi, measure = measure,
-    fs_template = fs_template, mtc = mtc, seed = seed,
-    chunk_size = chunk_size, n_cores = n_cores, fwhm = fwhm,
-    mcz_thr = mcz_thr, cwp_thr = cwp_thr, FS_HOME = FS_HOME,
-    verbose = verbose)
+  run <- start_pipeline(
+    "run_vw_lmm",
+    subj_dir = subj_dir,
+    outp_dir = outp_dir,
+    hemi = hemi,
+    measure = measure,
+    fs_template = fs_template,
+    mtc = mtc,
+    seed = seed,
+    chunk_size = chunk_size,
+    n_cores = n_cores,
+    fwhm = fwhm,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    FS_HOME = FS_HOME,
+    verbose = verbose
+  )
   outp_dir <- run$outp_dir
   mtc <- run$mtc
   n_cores <- run$n_cores
 
   # Read phenotype data (if not already loaded) ================================
-  data_list <- load_pheno(pheno, formula = formula, folder_id = folder_id,
-                          verbose = verbose)
+  data_list <- load_pheno(
+    pheno,
+    formula = formula,
+    folder_id = folder_id,
+    verbose = verbose
+  )
   rm(pheno)
 
   data1 <- data_list[[1]]
@@ -324,13 +342,23 @@ run_vw_lmm <- function(
   cov_terms <- check_cov_spec(save_cov, fixed_terms)
 
   # Brain data =================================================================
-  brain <- load_brain_data(data_list, folder_ids = folder_ids,
-    subj_dir = run$subj_dir, ss_file = run$ss_file, outp_dir = outp_dir,
-    save_ss = save_ss, measure = measure, hemi = hemi,
-    fs_template = fs_template, n_cores = n_cores, fwhm = fwhm,
+  brain <- load_brain_data(
+    data_list,
+    folder_ids = folder_ids,
+    subj_dir = run$subj_dir,
+    ss_file = run$ss_file,
+    outp_dir = outp_dir,
+    save_ss = save_ss,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
     tolerate_surf_not_found = tolerate_surf_not_found,
-    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
-    verbose = verbose)
+    apply_cortical_mask = apply_cortical_mask,
+    chunk_size = chunk_size,
+    verbose = verbose
+  )
   ss <- brain$ss
   good_verts <- brain$good_verts
   chunk_seq <- brain$chunk_seq
@@ -342,14 +370,21 @@ run_vw_lmm <- function(
   n_obs <- nrow(data_list[[1]])
   m <- length(data_list)
 
-  vw_message("Statistical model fitting", type='step', verbose = verbose)
-  
+  vw_message("Statistical model fitting", type = 'step', verbose = verbose)
+
   # Cache the model frame: `refit_lmm` uses an "update"-based workflow to minimize
   # repeated parsing and model construction overhead
-  model_template <- precompile_lmm(formula = formula, data_list = data_list, 
-    tmp_y = ss[, good_verts[1]], measure = measure, weights = weights,
-    lmm_control = lmm_control, REML = REML, verbose = verbose)
-  
+  model_template <- precompile_lmm(
+    formula = formula,
+    data_list = data_list,
+    tmp_y = ss[, good_verts[1]],
+    measure = measure,
+    weights = weights,
+    lmm_control = lmm_control,
+    REML = REML,
+    verbose = verbose
+  )
+
   tpl <- describe_lmm_template(model_template)
   n_random_groups <- tpl$n_groups
   n_obs_effective <- tpl$n_obs_effective
@@ -357,64 +392,98 @@ run_vw_lmm <- function(
   weights_desc <- describe_weights(weights, stats::weights(model_template[[1]]))
 
   if (!is.null(weights)) {
-    vw_message(c("i" = "weighted model, weights: {.val2 {weights_desc}}"),
-      verbose = verbose)
+    vw_message(
+      c("i" = "weighted model, weights: {.val2 {weights_desc}}"),
+      verbose = verbose
+    )
   }
 
-  vw_message(c("i"= "model includes {.val2 {fe_n}} fixed parameters and {.val2 {n_random_groups}} groups"),
-    verbose = verbose)
+  vw_message(
+    c(
+      "i" = "model includes {.val2 {fe_n}} fixed parameters and {.val2 {n_random_groups}} groups"
+    ),
+    verbose = verbose
+  )
 
   # Loop through imputed datasets and refit the cached template at each vertex
-  fit_fun <- function(y) lapply(model_template, refit_lmm, y = y,
-                                cov_eff = cov_terms)
+  fit_fun <- function(y) {
+    lapply(model_template, refit_lmm, y = y, cov_eff = cov_terms)
+  }
 
   # Prepare FBM output =========================================================
 
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
   # Fit statistics: singular_fits, aic, r2_conditional, r2_marginal, icc by group
-  out <- build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
-    n_resid = n_obs_effective, n_fit_stats = (4L + length(n_random_groups)),
-    with_cov = !is.null(cov_terms), verbose = verbose)
+  out <- build_output_fbms(
+    result_path,
+    n_terms = fe_n,
+    n_verts = vw_n,
+    n_resid = n_obs_effective,
+    n_fit_stats = (4L + length(n_random_groups)),
+    with_cov = !is.null(cov_terms),
+    verbose = verbose
+  )
 
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
   # Parallel analyses ==========================================================
   progress_file <- paste0(result_path, ".progress.log")
 
-  run_chunks(chunk_seq, label = "linear mixed models",
-    progress_file = progress_file, n_cores = n_cores, seed = seed,
+  run_chunks(
+    chunk_seq,
+    label = "linear mixed models",
+    progress_file = progress_file,
+    n_cores = n_cores,
+    seed = seed,
     verbose = verbose,
     chunk_fun = function(chunk) {
-      fit_chunk_lmer(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
-        fit_fun = fit_fun, fbms = out, m = m, n_terms = fe_n,
-        cov_eff = cov_terms, log_file = log_file,
-        progress_file = progress_file, verbose = verbose)
-    })
+      fit_chunk_lmer(
+        chunk = chunk,
+        chunk_seq = chunk_seq,
+        brain_data = ss,
+        fit_fun = fit_fun,
+        fbms = out,
+        m = m,
+        n_terms = fe_n,
+        cov_eff = cov_terms,
+        log_file = log_file,
+        progress_file = progress_file,
+        verbose = verbose
+      )
+    }
+  )
 
   # Post-processing ============================================================
-  vw_message("Post-processing", type='step', verbose = verbose)
+  vw_message("Post-processing", type = 'step', verbose = verbose)
 
   pval_trans <- get_pval_transforms(mtc)
 
   # Save model statistics into separate .mgh files
-  result_bk <- convert_to_mgh(out, result_path,
-                 fixed_terms = fixed_terms,
-                 random_terms = names(n_random_groups),
-                 stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
-                 save_resid = save_residuals,
-                 verbose = verbose)
+  result_bk <- convert_to_mgh(
+    out,
+    result_path,
+    fixed_terms = fixed_terms,
+    random_terms = names(n_random_groups),
+    stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
+    save_resid = save_residuals,
+    verbose = verbose
+  )
   on.exit(remove_files(result_bk), add = TRUE)
-  
+
   # Print summary (before the, possibly slow, correction step)
-  model_fit_summary <- summarize_lmm_fit(fitstats = out$mfit,
-    random_terms = names(n_random_groups), verbose = verbose)
+  model_fit_summary <- summarize_lmm_fit(
+    fitstats = out$mfit,
+    random_terms = names(n_random_groups),
+    verbose = verbose
+  )
 
   # Cluster-wise correction (using FreeSurfer) =================================
   # `mtc` may request several methods; each gets its own cluster container.
   # Note: this has to run before the residuals.mgh file is removed below, since
   # the smoothness estimation reads it.
-  corrected <- correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(
+    out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -427,7 +496,8 @@ run_vw_lmm <- function(
     mcz_thr = mcz_thr,
     cwp_thr = cwp_thr,
     save_optional_cluster_info = save_optional_cluster_info,
-    verbose = verbose)
+    verbose = verbose
+  )
 
   out <- corrected$out
 
@@ -435,7 +505,8 @@ run_vw_lmm <- function(
 
   finish_residuals(out, result_path, save_residuals, verbose = verbose)
 
-  write_model_summary(paste0(result_path, ".model.summary.yml"),
+  write_model_summary(
+    paste0(result_path, ".model.summary.yml"),
     fields = list(
       model = model_desc,
       n_datasets = m,
@@ -451,10 +522,13 @@ run_vw_lmm <- function(
       multiple_testing_correction = corrected$mtc,
       results = corrected$results,
       cluster_correction = corrected$cluster_correction,
-      covariance_between_terms = paste(cov_terms, collapse = 'and')),
-    seed = seed, start_time = run$start_time)
+      covariance_between_terms = paste(cov_terms, collapse = 'and')
+    ),
+    seed = seed,
+    start_time = run$start_time
+  )
 
-  vw_message("Done! :)", type='step', verbose = verbose)
+  vw_message("Done! :)", type = 'step', verbose = verbose)
 
   return(out)
 }

@@ -12,18 +12,18 @@
 #' Calculate Significant Cluster Statistics
 #'
 #' @description
-#' This function computes statistics (mean or median) for significant clusters based on 
-#' the supersubject data and results directories. It retrieves the clusters from an MGH file, 
-#' extracts relevant measurements for each cluster, and computes either the mean or median 
+#' This function computes statistics (mean or median) for significant clusters based on
+#' the supersubject data and results directories. It retrieves the clusters from an MGH file,
+#' extracts relevant measurements for each cluster, and computes either the mean or median
 #' for each subject in the supersubject data.
 #'
 #' @param stat A character string specifying the statistic to compute. Either "mean" or "median".
 #' @param ss_dir A character string indicating the directory containing the super-subject data matrix.
-#' @param res_dir A character string indicating the directory containing the result data, 
+#' @param res_dir A character string indicating the directory containing the result data,
 #'   including the stack information and the significant clusters.
 #' @param term A character string indicating the term or "stack name" to find in the stack file.
 #' @param measure A character string indicating the measure used (e.g., "thickness", "volume").
-#' @param hemi A character string indicating the hemisphere. One of "lh" for left hemisphere 
+#' @param hemi A character string indicating the hemisphere. One of "lh" for left hemisphere
 #'   or "rh" for right hemisphere.
 #' @param mtc Which multiple testing correction produced the clusters: `"mcz"`
 #'   (Monte Carlo simulation, default), `"rft"` (random field theory) or
@@ -31,34 +31,43 @@
 #' @param mcz_thr The cluster-forming threshold used in the analysis (ignored
 #'   for `"tfce"`). Default: `30`.
 #'
-#' @return A data frame with the computed statistics for each cluster and subject. The data frame 
+#' @return A data frame with the computed statistics for each cluster and subject. The data frame
 #'   contains one column for each computed statistic, indexed by the subject's folder ID.
 #'
 #' @examplesIf dir.exists("path/to/ss_dir")
 #' result <- extract_cluster_stats(
-#'   stat = "mean", 
-#'   ss_dir = "path/to/ss_dir", 
-#'   res_dir = "path/to/res_dir", 
-#'   term = "age", 
-#'   measure = "thickness", 
+#'   stat = "mean",
+#'   ss_dir = "path/to/ss_dir",
+#'   res_dir = "path/to/res_dir",
+#'   term = "age",
+#'   measure = "thickness",
 #'   hemi = "lh"
 #' )
 #'
 #' @export
-#' 
-extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
-                                      mtc = c("mcz", "rft", "tfce"),
-                                      mcz_thr = 30) {
+#'
+extract_cluster_stats <- function(
+  stat,
+  ss_dir,
+  res_dir,
+  term,
+  measure,
+  hemi,
+  mtc = c("mcz", "rft", "tfce"),
+  mcz_thr = 30
+) {
   # Match mesh arguments
   hemi <- match.arg(hemi, c("lh", "rh"))
-  stat <- match.arg(stat, c('mean','median'))
+  stat <- match.arg(stat, c('mean', 'median'))
   mtc <- match.arg(mtc)
 
   # Validate paths
-  if (!dir.exists(res_dir))
+  if (!dir.exists(res_dir)) {
     vw_error("Results directory does not exist: {.path {res_dir}}")
-  if (!dir.exists(ss_dir))
+  }
+  if (!dir.exists(ss_dir)) {
     vw_error("Super-subject directory does not exist: {.path {ss_dir}}")
+  }
 
   # Find term stack index
   stack <- find_stack(res_dir, term)
@@ -69,16 +78,25 @@ extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
   map_pattern <- if (mtc == "tfce") {
     paste0("^", map_prefix, "\\.tfce\\.sig\\.ocn\\.mgh$")
   } else {
-    paste0("^", map_prefix, "\\.", MTC_FILE_INFIX[[mtc]], "\\.th", mcz_thr,
-           "\\.[a-z]+\\.sig\\.ocn\\.mgh$")
+    paste0(
+      "^",
+      map_prefix,
+      "\\.",
+      MTC_FILE_INFIX[[mtc]],
+      "\\.th",
+      mcz_thr,
+      "\\.[a-z]+\\.sig\\.ocn\\.mgh$"
+    )
   }
   ocn_map_file <- list.files(res_dir, pattern = map_pattern, full.names = TRUE)
 
   if (length(ocn_map_file) != 1L) {
-    vw_error(c("Could not find a unique {.val {mtc}} cluster map for term
+    vw_error(c(
+      "Could not find a unique {.val {mtc}} cluster map for term
                 {.val {term}} in {.path {res_dir}}.",
-               "i" = "Looked for files matching {.code {map_pattern}}
-                      ({length(ocn_map_file)} found)."))
+      "i" = "Looked for files matching {.code {map_pattern}}
+                      ({length(ocn_map_file)} found)."
+    ))
   }
 
   clusters <- load_mgh(ocn_map_file)
@@ -88,19 +106,38 @@ extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
     return(NULL)
   }
 
-  vw_message(table(clusters), type='table')
+  vw_message(table(clusters), type = 'table')
 
   # The super-subject matrix can be stored at any template resolution
-  ss_file <- list.files(ss_dir, full.names = TRUE,
-    pattern = paste0("^", hemi, "\\.", measure, "\\.fsaverage\\d*\\.supersubject\\.rds$"))
+  ss_file <- list.files(
+    ss_dir,
+    full.names = TRUE,
+    pattern = paste0(
+      "^",
+      hemi,
+      "\\.",
+      measure,
+      "\\.fsaverage\\d*\\.supersubject\\.rds$"
+    )
+  )
   if (length(ss_file) != 1L) {
-    vw_error("Could not find a unique {hemi} {measure} super-subject file in
-              {.path {ss_dir}} ({length(ss_file)} found).")
+    vw_error(
+      "Could not find a unique {hemi} {measure} super-subject file in
+              {.path {ss_dir}} ({length(ss_file)} found)."
+    )
   }
   ss <- bigstatsr::big_attach(ss_file)
 
-  rownames_file <- file.path(ss_dir, paste(hemi, measure, 'ss.rownames.csv', sep='.'))
-  ss_rownames <- scan(file = rownames_file, what = character(), sep = "\n", quiet = TRUE)
+  rownames_file <- file.path(
+    ss_dir,
+    paste(hemi, measure, 'ss.rownames.csv', sep = '.')
+  )
+  ss_rownames <- scan(
+    file = rownames_file,
+    what = character(),
+    sep = "\n",
+    quiet = TRUE
+  )
 
   output <- data.frame('folder_id' = ss_rownames)
 
@@ -112,7 +149,14 @@ extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
     } else {
       med_meas <- apply(ss_subset, 1, stats::median)
     }
-    output[paste(stat, hemi, measure, stack, paste0('cluster', cluster), sep='_')] <- med_meas
+    output[paste(
+      stat,
+      hemi,
+      measure,
+      stack,
+      paste0('cluster', cluster),
+      sep = '_'
+    )] <- med_meas
   }
 
   return(output)
@@ -124,16 +168,17 @@ extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
 #' @param outp_dir Path to the top-level output directory
 #' @return Invisibly returns a named list: one element per subdir, each
 #'   containing a named list of measures -> character vector of hemispheres
-#' 
+#'
 #' @export
-#' 
+#'
 summarize_results <- function(outp_dir) {
-
   files <- list.files(outp_dir, recursive = TRUE)
 
-  # Parse only files matching {subdir}/{hemi}.{measure}.* 
-  parsed <- regmatches(files, 
-    regexec('^(?:([^/]+)/)?([lr]h)\\.([^.]+)\\.', files, perl = TRUE))
+  # Parse only files matching {subdir}/{hemi}.{measure}.*
+  parsed <- regmatches(
+    files,
+    regexec('^(?:([^/]+)/)?([lr]h)\\.([^.]+)\\.', files, perl = TRUE)
+  )
   parsed <- Filter(function(x) length(x) == 4L, parsed)
 
   if (!length(parsed)) {
@@ -142,18 +187,25 @@ summarize_results <- function(outp_dir) {
   }
 
   df <- data.frame(
-    subdir = vapply(parsed, function(x) if (nzchar(x[2])) x[2] else basename(outp_dir), character(1)),
+    subdir = vapply(
+      parsed,
+      function(x) if (nzchar(x[2])) x[2] else basename(outp_dir),
+      character(1)
+    ),
     hemi = vapply(parsed, `[[`, character(1), 3L),
     measure = vapply(parsed, `[[`, character(1), 4L),
-    stringsAsFactors = FALSE)
+    stringsAsFactors = FALSE
+  )
 
   # Build result: named list[subdir] -> named list[measure] -> hemi vector
   result <- lapply(
     split(df, df$subdir),
-    function(d) lapply(
-      split(d, d$measure),
-      function(m) sort(unique(m$hemi))
-    )
+    function(d) {
+      lapply(
+        split(d, d$measure),
+        function(m) sort(unique(m$hemi))
+      )
+    }
   )
 
   cli::cli_rule()
@@ -174,7 +226,7 @@ summarize_results <- function(outp_dir) {
         collapse = '  '
       )
       n_space <- 12 - cli::ansi_nchar(measure, type = 'width')
-      filler  <- strrep('\u00a0', max(n_space, 1))
+      filler <- strrep('\u00a0', max(n_space, 1))
       vw_message(c('*' = '{measure}{filler}{hemi_str}'))
     }
     cat('\n')
@@ -223,8 +275,7 @@ summarize_results <- function(outp_dir) {
 #'
 #' @export
 #'
-move_result_files <- function(from_dir, to_dir){
-
+move_result_files <- function(from_dir, to_dir) {
   # Fetch all files inside the folder
   all_files <- list.files(from_dir, recursive = TRUE)
 
@@ -233,25 +284,34 @@ move_result_files <- function(from_dir, to_dir){
   # `grf` for random field theory) and the threshold they were built at, so
   # both are matched loosely rather than hard-coded to `cache.th30.abs`.
   match_files <- c(
-    paste0("[a-z]{1}h\\.[a-z.]+\\.stack[0-9]{1,2}\\.(",
-           paste(MTC_FILE_INFIX, collapse = "|"),
-           ")\\.th[0-9]+\\.[a-z]+\\.sig\\.ocn\\.mgh"), # clusters
+    paste0(
+      "[a-z]{1}h\\.[a-z.]+\\.stack[0-9]{1,2}\\.(",
+      paste(MTC_FILE_INFIX, collapse = "|"),
+      ")\\.th[0-9]+\\.[a-z]+\\.sig\\.ocn\\.mgh"
+    ), # clusters
     "[a-z]{1}h\\.[a-z.]+\\.stack[0-9]{1,2}\\.coef\\.mgh", # betas
-    "stack_names\\.txt") # fixed terms names
+    "stack_names\\.txt"
+  ) # fixed terms names
 
-  files_to_move <- grep(paste(match_files, collapse="|"),
-                        all_files, value = TRUE)
+  files_to_move <- grep(
+    paste(match_files, collapse = "|"),
+    all_files,
+    value = TRUE
+  )
 
   # Define destination paths, preserving sub-directory structure
   dest_files <- file.path(to_dir, files_to_move)
 
   # Create all required directories on the destination path
   dirs_needed <- unique(dirname(dest_files))
-  for (dir_needed in dirs_needed){
+  for (dir_needed in dirs_needed) {
     dir.create(dir_needed, recursive = TRUE, showWarnings = FALSE)
   }
 
   # Copy the files
-  cp_output <- file.copy(file.path(from_dir, files_to_move), dest_files, overwrite = TRUE)
-
+  cp_output <- file.copy(
+    file.path(from_dir, files_to_move),
+    dest_files,
+    overwrite = TRUE
+  )
 }

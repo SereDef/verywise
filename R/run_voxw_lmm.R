@@ -33,10 +33,10 @@
 #'   string specifying the file path to phenotype data. Supported file formats:
 #'   .rds, .csv, .txt, .sav (SPSS).
 #'   The data should be in \strong{long} format and it should contain all the
-#'   variables specified in the left-hand side of the \code{formula} (i.e., after the `~`) 
+#'   variables specified in the left-hand side of the \code{formula} (i.e., after the `~`)
 #'   --TODO: no checking done so far-- plus the \code{obs_id} column.
-#' @param ss_file A path to the super-subject matrix file (observations by voxels). The 
-#'   rows are assumed in the same order as the phenotype. .csv formats are currently 
+#' @param ss_file A path to the super-subject matrix file (observations by voxels). The
+#'   rows are assumed in the same order as the phenotype. .csv formats are currently
 #'   supported.
 #' @param outp_dir Character string specifying the output directory for results.
 #'   If \code{NULL} (default), creates a "results" sub-directory in the
@@ -88,7 +88,7 @@
 #' The \code{verywise} package employs a carefully designed parallelization
 #' strategy to maximize computational efficiency while avoiding the
 #' performance penalties associated with nested parallelization.
-#' Parallel processing of multiple models should be handled by the user 
+#' Parallel processing of multiple models should be handled by the user
 #' (e.g., using SLURM job arrays or similar, see vignette on parallelisation).
 #' Within a single run_voxw_lmm call, voxels are divided into chunks of size
 #' \code{chunk_size} and processed in parallel across \code{n_cores} workers
@@ -157,32 +157,40 @@ run_voxw_lmm <- function(
   # Cluster estimation TODO
   # Output control
   save_residuals = FALSE,
-  verbose = TRUE) {
-
+  verbose = TRUE
+) {
   vw_init_message('Linear mixed model', verbose = verbose)
 
   require_packages('bigreadr', call_fn = 'run_voxw_lmm')
 
   measure <- check_formula(formula, measure_control = FALSE)
   check_random_effects(formula)
-  model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
+  model_desc <- paste(as.character(formula)[c(1, 3)], collapse = ' ') # Only lhs
 
   vw_message('* Outcome: {.val2 voxel values ({measure})}', verbose = verbose)
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
   # Check user input ===========================================================
-  vw_message("User input validation and set-up", type='step', verbose = verbose)
+  vw_message(
+    "User input validation and set-up",
+    type = 'step',
+    verbose = verbose
+  )
 
-  if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
+  if (verbose) {
+    cli::cli_progress_step(
+      'Check settings and prepare environment',
+      spinner = TRUE
+    )
+  }
 
   outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
 
   check_numeric_param(brain_template, integer = TRUE, lower = 1)
 
   check_numeric_param(seed, integer = TRUE, lower = 0)
-  check_numeric_param(chunk_size, integer = TRUE, lower = 1,
-                      upper = 5000) # for memory safety
-  
+  check_numeric_param(chunk_size, integer = TRUE, lower = 1, upper = 5000) # for memory safety
+
   n_cores <- check_cores(n_cores)
 
   # Other set-up stuff =========================================================
@@ -196,8 +204,12 @@ run_voxw_lmm <- function(
 
   # Note: `folder_id = NULL` because this pipeline does not read FreeSurfer
   # subject directories (the brain data comes from a single matrix file)
-  data_list <- load_pheno(pheno, formula = formula, folder_id = NULL,
-                             verbose = verbose)
+  data_list <- load_pheno(
+    pheno,
+    formula = formula,
+    folder_id = NULL,
+    verbose = verbose
+  )
   rm(pheno)
 
   # Extract first dataset
@@ -209,35 +221,57 @@ run_voxw_lmm <- function(
 
   # Read and clean vertex data =================================================
 
-  vw_message("Brain data processing", type='step', verbose = verbose)
-  vw_message("* reading super-subject file from {.path {ss_file}}", verbose = verbose)
+  vw_message("Brain data processing", type = 'step', verbose = verbose)
+  vw_message(
+    "* reading super-subject file from {.path {ss_file}}",
+    verbose = verbose
+  )
 
-  ss <- bigstatsr::big_read(ss_file, type = 'float', select = 1:brain_template,
-                            backingfile = file.path(outp_dir, "ss"))
-  
+  ss <- bigstatsr::big_read(
+    ss_file,
+    type = 'float',
+    select = 1:brain_template,
+    backingfile = file.path(outp_dir, "ss")
+  )
+
   on.exit(unlink(file.path(outp_dir, "ss.bk")), add = TRUE)
 
-  if (verbose) cli::cli_progress_step('Clean and chunk super-subject matrix', spinner=TRUE)
+  if (verbose) {
+    cli::cli_progress_step(
+      'Clean and chunk super-subject matrix',
+      spinner = TRUE
+    )
+  }
 
-  vw_message(c("!" = "Note that the brain data values are not checked in this pipeline."),
-             verbose = verbose)
+  vw_message(
+    c(
+      "!" = "Note that the brain data values are not checked in this pipeline."
+    ),
+    verbose = verbose
+  )
   good_voxels <- seq_len(brain_template)
   if (!is.null(apply_mask)) {
     if (!is.logical(apply_mask) || length(apply_mask) != brain_template) {
-      vw_error(c("{.arg apply_mask} must be a logical vector of length
+      vw_error(c(
+        "{.arg apply_mask} must be a logical vector of length
                   {.val {brain_template}} (one element per voxel).",
-                 "x" = "You supplied a {.cls {class(apply_mask)}} of length
-                        {.val {length(apply_mask)}}."))
+        "x" = "You supplied a {.cls {class(apply_mask)}} of length
+                        {.val {length(apply_mask)}}."
+      ))
     }
     good_voxels <- which(apply_mask & !is.na(apply_mask))
   }
 
   # Ensure phenotype and ss row order matches ==================================
-  vw_message(c("!" = "Note that the match between rows in the phenotype vs. brain data is not checked in this pipeline."),
-             verbose = verbose)
+  vw_message(
+    c(
+      "!" = "Note that the match between rows in the phenotype vs. brain data is not checked in this pipeline."
+    ),
+    verbose = verbose
+  )
 
   data1 <- data_list[[1]]
-  
+
   # Prepare chunk sequence =====================================================
   chunk_seq <- make_chunk_sequence(good_voxels, chunk_size = chunk_size)
 
@@ -250,20 +284,33 @@ run_voxw_lmm <- function(
   # Number of (imputed) datasets
   m <- length(data_list)
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
-  vw_message(c(">" = "Ready to run {.val {length(good_voxels)}} models 
-                     (split in {.val2 {length(chunk_seq)}} chunks)."),
-             verbose = verbose)
+  vw_message(
+    c(
+      ">" = "Ready to run {.val {length(good_voxels)}} models 
+                     (split in {.val2 {length(chunk_seq)}} chunks)."
+    ),
+    verbose = verbose
+  )
 
-  vw_message("Statistical model fitting", type='step', verbose = verbose)
-  
+  vw_message("Statistical model fitting", type = 'step', verbose = verbose)
+
   # Cache the model frame: `refit_lmm` uses an "update"-based workflow to minimize
   # repeated parsing and model construction overhead
-  model_template <- precompile_lmm(formula = formula, data_list = data_list, 
-    tmp_y = ss[, 1], measure = measure, weights = weights,
-    lmm_control = lmm_control, REML = REML, verbose = verbose)
-  
+  model_template <- precompile_lmm(
+    formula = formula,
+    data_list = data_list,
+    tmp_y = ss[, 1],
+    measure = measure,
+    weights = weights,
+    lmm_control = lmm_control,
+    REML = REML,
+    verbose = verbose
+  )
+
   tpl <- describe_lmm_template(model_template)
   n_random_groups <- tpl$n_groups
   n_obs_effective <- tpl$n_obs_effective
@@ -271,22 +318,32 @@ run_voxw_lmm <- function(
   weights_desc <- describe_weights(weights, stats::weights(model_template[[1]]))
 
   if (!is.null(weights)) {
-    vw_message(c("i" = "weighted model, weights: {.val2 {weights_desc}}"),
-      verbose = verbose)
+    vw_message(
+      c("i" = "weighted model, weights: {.val2 {weights_desc}}"),
+      verbose = verbose
+    )
   }
 
-  vw_message(c("i"= "model includes {.val2 {fe_n}} fixed parameters and {.val2 {n_random_groups}} groups"), 
-    verbose = verbose)
-
+  vw_message(
+    c(
+      "i" = "model includes {.val2 {fe_n}} fixed parameters and {.val2 {n_random_groups}} groups"
+    ),
+    verbose = verbose
+  )
 
   # Prepare FBM output =========================================================
 
   result_path <- file.path(outp_dir, measure)
 
   # Fit statistics: singular_fits, aic, r2_conditional, r2_marginal, icc by group
-  out <- build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
-    n_resid = n_obs_effective, n_fit_stats = (4L + length(n_random_groups)),
-    verbose = verbose)
+  out <- build_output_fbms(
+    result_path,
+    n_terms = fe_n,
+    n_verts = vw_n,
+    n_resid = n_obs_effective,
+    n_fit_stats = (4L + length(n_random_groups)),
+    verbose = verbose
+  )
 
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
@@ -295,46 +352,74 @@ run_voxw_lmm <- function(
   progress_file <- paste0(result_path, ".progress.log")
 
   # Loop through imputed datasets and refit the cached template at each voxel
-  fit_fun <- function(y) lapply(model_template, refit_lmm, y = y,
-                                cov_eff = NULL)
+  fit_fun <- function(y) {
+    lapply(model_template, refit_lmm, y = y, cov_eff = NULL)
+  }
 
-  run_chunks(chunk_seq, label = "linear mixed models",
-    progress_file = progress_file, n_cores = n_cores, seed = seed,
+  run_chunks(
+    chunk_seq,
+    label = "linear mixed models",
+    progress_file = progress_file,
+    n_cores = n_cores,
+    seed = seed,
     verbose = verbose,
     chunk_fun = function(chunk) {
-      fit_chunk_lmer(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
-        fit_fun = fit_fun, fbms = out, m = m, n_terms = fe_n,
-        log_file = log_file, progress_file = progress_file,
-        verbose = verbose)
-    })
+      fit_chunk_lmer(
+        chunk = chunk,
+        chunk_seq = chunk_seq,
+        brain_data = ss,
+        fit_fun = fit_fun,
+        fbms = out,
+        m = m,
+        n_terms = fe_n,
+        log_file = log_file,
+        progress_file = progress_file,
+        verbose = verbose
+      )
+    }
+  )
 
   # Post-processing ==========================================================
-  vw_message("Post-processing", type='step', verbose = verbose)
+  vw_message("Post-processing", type = 'step', verbose = verbose)
 
   # Save model statistics into separate .mgh files
-  result_bk <- convert_to_mgh(out, result_path,
-                 fixed_terms = fixed_terms,
-                 random_terms = names(n_random_groups),
-                 stat_names = c('coef','se','p','fdr','mfit'),
-                 verbose = verbose)
+  result_bk <- convert_to_mgh(
+    out,
+    result_path,
+    fixed_terms = fixed_terms,
+    random_terms = names(n_random_groups),
+    stat_names = c('coef', 'se', 'p', 'fdr', 'mfit'),
+    verbose = verbose
+  )
   on.exit(remove_files(result_bk), add = TRUE)
 
   # TODO: other multiple testing correction? =======================================
-  model_fit_summary <- summarize_lmm_fit(fitstats = out$mfit, 
-    random_terms = names(n_random_groups), verbose = verbose)
-  
-  model_res_summary <- summarize_model_est(coef = out$coef, term_names = fixed_terms, verbose = verbose)
+  model_fit_summary <- summarize_lmm_fit(
+    fitstats = out$mfit,
+    random_terms = names(n_random_groups),
+    verbose = verbose
+  )
+
+  model_res_summary <- summarize_model_est(
+    coef = out$coef,
+    term_names = fixed_terms,
+    verbose = verbose
+  )
 
   if (save_residuals) {
     result_bk <- setdiff(result_bk, out$resid$backingfile)
     out$resid$save()
-    vw_message("Residual matrix saved to {.file {out$resid$rds}}",
-               verbose = verbose, type = 'note')
+    vw_message(
+      "Residual matrix saved to {.file {out$resid$rds}}",
+      verbose = verbose,
+      type = 'note'
+    )
   } else {
     on.exit(remove_files(out$resid$backingfile), add = TRUE)
   }
 
-  write_model_summary(paste0(result_path, ".model.summary.yml"),
+  write_model_summary(
+    paste0(result_path, ".model.summary.yml"),
     fields = list(
       model = model_desc,
       n_datasets = m,
@@ -345,10 +430,13 @@ run_voxw_lmm <- function(
       n_voxels = brain_template,
       n_voxels_effective = length(good_voxels),
       model_fit = model_fit_summary,
-      results = model_res_summary),
-    seed = seed, start_time = start.time)
+      results = model_res_summary
+    ),
+    seed = seed,
+    start_time = start.time
+  )
 
-  vw_message("Done! :)", type='step', verbose = verbose)
+  vw_message("Done! :)", type = 'step', verbose = verbose)
 
   return(out)
 }

@@ -114,7 +114,7 @@ alongside \code{<hemi>.<measure>.model.summary.yml}.
 \description{
 Performs the aggregation step of a privacy-preserving federated linear mixed
 model (LMM) on vertex-wise neuroimaging data. This function never sees raw
-participant data — it operates entirely on pre-computed sufficient statistics
+participant data - it operates entirely on pre-computed sufficient statistics
 (site payloads) uploaded by each site. It fits a random-intercept LMM with a
 single shared variance component ratio \eqn{\lambda = \sigma_b^2 / \sigma_\varepsilon^2},
 selected via a 1-D profile likelihood grid search (rather than iterative

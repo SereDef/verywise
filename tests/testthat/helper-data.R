@@ -8,19 +8,23 @@ make_long <- function(n_sub = 20, n_per = 3, seed = 1, tau = 0.8, sigma = 1) {
     id <- rep(seq_len(n_sub), each = n_per)
     n <- length(id)
     u <- rnorm(n_sub, 0, tau)
-    data.frame(id = paste0("sub-", id),       # deliberately not 1..K integers
-               age = rnorm(n),
-               sex = rbinom(n, 1, 0.5),
-               y = 1 + 0.4 * rnorm(n) + u[id] + rnorm(n, 0, sigma))
+    data.frame(
+      id = paste0("sub-", id), # deliberately not 1..K integers
+      age = rnorm(n),
+      sex = rbinom(n, 1, 0.5),
+      y = 1 + 0.4 * rnorm(n) + u[id] + rnorm(n, 0, sigma)
+    )
   })
 }
 
 make_bx_data <- function(n = 150, k = 20, seed = 1) {
   withr::local_seed(seed, .rng_kind = "Mersenne-Twister")
 
-  pheno <- data.frame(age = stats::rnorm(n),
-                      sex = factor(sample(c("F", "M"), n, replace = TRUE)),
-                      w = stats::runif(n, 0.5, 2))
+  pheno <- data.frame(
+    age = stats::rnorm(n),
+    sex = factor(sample(c("F", "M"), n, replace = TRUE)),
+    w = stats::runif(n, 0.5, 2)
+  )
 
   Y <- matrix(stats::rnorm(n * k), n, k)
 
@@ -49,9 +53,10 @@ local_fake_result_dir <- function(n = 642, env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)
 
   write_map <- function(what, values) {
-    write_mgh(as_mgh(values),
-             file.path(dir, paste("lh", "area", "stack1", what, "mgh",
-                                  sep = ".")))
+    write_mgh(
+      as_mgh(values),
+      file.path(dir, paste("lh", "area", "stack1", what, "mgh", sep = "."))
+    )
   }
 
   withr::local_seed(3108)
@@ -61,17 +66,21 @@ local_fake_result_dir <- function(n = 642, env = parent.frame()) {
   sig <- function(k, value) c(rep(value, k), rep(0.9, n - k))
 
   write_map("coef", rnorm(n))
-  write_map("p",       sig(3,  0.001))
-  write_map("fdr",     sig(5,  0.01))
-  write_map("tfce_p",  sig(7,  0.001))
-  write_map("maxt_p",  sig(11, 0.01))
+  write_map("p", sig(3, 0.001))
+  write_map("fdr", sig(5, 0.01))
+  write_map("tfce_p", sig(7, 0.001))
+  write_map("maxt_p", sig(11, 0.01))
 
   # Cluster labels, as `mri_surfcluster --ocn` writes them: 0 outside, a
   # positive integer label inside
-  write_mgh(as_mgh(c(rep(1L, 13), rep(0L, n - 13))),
-           file.path(dir, "lh.area.stack1.cache.th30.abs.sig.ocn.mgh"))
-  write_mgh(as_mgh(c(rep(1L, 17), rep(0L, n - 17))),
-           file.path(dir, "lh.area.stack1.grf.th30.abs.sig.ocn.mgh"))
+  write_mgh(
+    as_mgh(c(rep(1L, 13), rep(0L, n - 13))),
+    file.path(dir, "lh.area.stack1.cache.th30.abs.sig.ocn.mgh")
+  )
+  write_mgh(
+    as_mgh(c(rep(1L, 17), rep(0L, n - 17))),
+    file.path(dir, "lh.area.stack1.grf.th30.abs.sig.ocn.mgh")
+  )
 
   dir
 }
@@ -92,7 +101,8 @@ local_fed_payloads <- function(
       subj_dir = file.path(fed_dir, site),
       outp_dir = work,
       fs_template = "fsaverage",
-      verbose = FALSE)))
+      verbose = FALSE
+    )))
     compress_local(outp_dir = work, site_name = site)
   }
   work
@@ -108,16 +118,23 @@ make_perm_template <- function(n, p, m = 1L, weighted = FALSE, seed = 1) {
   dat <- data.frame(y = rnorm(n))
   # NOTE: paste0("x", integer(0)) is "x", not character(0)
   preds <- if (p > 1L) paste0("x", seq_len(p - 1L)) else character(0)
-  for (nm in preds) dat[[nm]] <- rnorm(n)
+  for (nm in preds) {
+    dat[[nm]] <- rnorm(n)
+  }
   dat$wt <- if (weighted) rexp(n) + 0.5 else 1
 
   fml <- stats::as.formula(
-    if (length(preds)) paste("y ~", paste(preds, collapse = " + ")) else "y ~ 1")
+    if (length(preds)) paste("y ~", paste(preds, collapse = " + ")) else "y ~ 1"
+  )
 
   data_list <- lapply(seq_len(m), function(i) {
     d <- dat
     # Imputed datasets differ slightly, but share the (complete) missing pattern
-    if (i > 1L) for (nm in preds) d[[nm]] <- d[[nm]] + rnorm(n, 0, 0.1)
+    if (i > 1L) {
+      for (nm in preds) {
+        d[[nm]] <- d[[nm]] + rnorm(n, 0, 0.1)
+      }
+    }
     d
   })
 
@@ -127,16 +144,22 @@ make_perm_template <- function(n, p, m = 1L, weighted = FALSE, seed = 1) {
 make_out_stats_with_cov <- function(cov_vals) {
   list(
     list(
-      stats = data.frame(term = c("(intercept)", "x1", "x2"),
-                          qhat = c(1, 2, 3), se = rep(0.5, 3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(1, 2, 3),
+        se = rep(0.5, 3)
+      ),
       cov = cov_vals[1],
       resid = c(1, 2, 3),
       model_fit = c(0, 1.5, 0, 0.1, 0.1),
       warning = character(0)
     ),
     list(
-      stats = data.frame(term = c("(intercept)", "x1", "x2"),
-                          qhat = c(0.9, 2.1, 3.4), se = rep(0.6, 3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(0.9, 2.1, 3.4),
+        se = rep(0.6, 3)
+      ),
       cov = cov_vals[2],
       resid = c(2, 3, 4),
       model_fit = c(1, 3, 0.1, 0.4, 0.5),
@@ -147,8 +170,11 @@ make_out_stats_with_cov <- function(cov_vals) {
 
 # Build the fsaverage3 fixture super-subject (saved as .rds/.bk) in a temporary
 # directory that is removed when `env` ends. Returns that directory.
-local_fs3_supersubject <- function(measure = "area", hemi = "lh",
-                                   env = parent.frame()) {
+local_fs3_supersubject <- function(
+  measure = "area",
+  hemi = "lh",
+  env = parent.frame()
+) {
   subj_dir <- test_path("fixtures", "fs3")
   supsubj_dir <- withr::local_tempdir(.local_envir = env)
   build_supersubject(

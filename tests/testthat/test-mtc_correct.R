@@ -15,4 +15,3 @@ test_that("get_pval_transforms maps strategies to the extra output maps", {
   # tfce builds its own maps from the permutation null
   expect_equal(get_pval_transforms("tfce"), character(0))
 })
-

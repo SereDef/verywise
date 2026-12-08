@@ -25,7 +25,6 @@
 #   FASTLMM_FIT_LABELS
 # =============================================================================
 
-
 # Names of the model fit statistics stored by `run_vw_lm`: these are the rows
 # of the `mfit` output matrix (in this order) and they are also used as the
 # suffix of the corresponding .mgh files.
@@ -33,10 +32,12 @@ LM_FIT_STATS <- c("r2", "r2adj", "sigma", "aic")
 
 
 # Pretty labels for LM_FIT_STATS (used in the printed / yaml summary)
-LM_FIT_LABELS <- c(r2 = "R\u00b2",
-                   r2adj = "Adjusted R\u00b2",
-                   sigma = "Residual SD",
-                   aic = "AIC")
+LM_FIT_LABELS <- c(
+  r2 = "R\u00b2",
+  r2adj = "Adjusted R\u00b2",
+  sigma = "Residual SD",
+  aic = "AIC"
+)
 
 
 # Rows of the `mfit` output matrix (in this order). These are also the suffixes
@@ -45,11 +46,13 @@ FASTLMM_FIT_STATS <- c("lambda", "icc", "sigma2", "tau2", "aic")
 
 
 # Pretty labels for the printed / yaml summary
-FASTLMM_FIT_LABELS <- c(lambda = "Variance ratio \u03bb",
-                        icc    = "ICC",
-                        sigma2 = "Residual variance \u03c3\u00b2",
-                        tau2   = "Random intercept variance \u03c4\u00b2",
-                        aic    = "AIC")
+FASTLMM_FIT_LABELS <- c(
+  lambda = "Variance ratio \u03bb",
+  icc = "ICC",
+  sigma2 = "Residual variance \u03c3\u00b2",
+  tau2 = "Random intercept variance \u03c4\u00b2",
+  aic = "AIC"
+)
 
 
 #' @title Fit one chunk of vertices, one model at a time
@@ -84,26 +87,47 @@ FASTLMM_FIT_LABELS <- c(lambda = "Variance ratio \u03bb",
 #'
 #' @keywords internal
 #'
-fit_chunk_lmer <- function(chunk, chunk_seq, brain_data, fit_fun, fbms,
-                         m, n_terms, cov_eff = NULL,
-                         log_file, progress_file, verbose = TRUE) {
-
+fit_chunk_lmer <- function(
+  chunk,
+  chunk_seq,
+  brain_data,
+  fit_fun,
+  fbms,
+  m,
+  n_terms,
+  cov_eff = NULL,
+  log_file,
+  progress_file,
+  verbose = TRUE
+) {
   # Progress updates
-  progress_tracker <- init_progress_tracker(chunk, chunk_seq,
-    progress_file = progress_file, verbose = verbose)
+  progress_tracker <- init_progress_tracker(
+    chunk,
+    chunk_seq,
+    progress_file = progress_file,
+    verbose = verbose
+  )
 
   for (v in chunk) {
-
-    update_progress_tracker(v, progress_tracker,
-      progress_file = progress_file, verbose = verbose)
+    update_progress_tracker(
+      v,
+      progress_tracker,
+      progress_file = progress_file,
+      verbose = verbose
+    )
 
     # NOTE: brain_data does not need to be copied to each worker with doParallel
     # Loop through imputed datasets and run analyses
     out_stats <- fit_fun(brain_data[, v])
 
     # Pool results
-    pooled_stats <- pool_vertex(out_stats, m = m, n_terms = n_terms,
-      pvalue_method = "t-as-z", cov_eff = cov_eff)
+    pooled_stats <- pool_vertex(
+      out_stats,
+      m = m,
+      n_terms = n_terms,
+      pvalue_method = "t-as-z",
+      cov_eff = cov_eff
+    )
 
     # Log errors (if any)
     if (is.character(pooled_stats)) {
@@ -114,7 +138,11 @@ fit_chunk_lmer <- function(chunk, chunk_seq, brain_data, fit_fun, fbms,
 
     # Log warnings (if any)
     if (pooled_stats$warning != "") {
-      cat(paste0(v, "\t", pooled_stats$warning, "\n"), file = log_file, append = TRUE)
+      cat(
+        paste0(v, "\t", pooled_stats$warning, "\n"),
+        file = log_file,
+        append = TRUE
+      )
     }
 
     write_chunk_results(fbms, v, pooled_stats)
@@ -149,12 +177,23 @@ fit_chunk_lmer <- function(chunk, chunk_seq, brain_data, fit_fun, fbms,
 #' @returns `NULL`, invisibly; results are written into `out`.
 #'
 #' @noRd
-fit_chunk_closed_form <- function(chunk, chunk_seq, ss, keep_rows, fit_fun,
-                                  out, log_file, progress_file,
-                                  verbose = TRUE) {
-
-  init_progress_tracker(chunk, chunk_seq,
-    progress_file = progress_file, verbose = verbose)
+fit_chunk_closed_form <- function(
+  chunk,
+  chunk_seq,
+  ss,
+  keep_rows,
+  fit_fun,
+  out,
+  log_file,
+  progress_file,
+  verbose = TRUE
+) {
+  init_progress_tracker(
+    chunk,
+    chunk_seq,
+    progress_file = progress_file,
+    verbose = verbose
+  )
 
   # One column per vertex, one row per (used) observation
   Y <- ss[keep_rows, chunk, drop = FALSE]
@@ -163,24 +202,40 @@ fit_chunk_closed_form <- function(chunk, chunk_seq, ss, keep_rows, fit_fun,
   is_ok <- is.finite(colSums(Y))
 
   if (!all(is_ok)) {
-    cat(paste0(chunk[!is_ok], "\t",
-               "Non-finite values in the brain data, vertex skipped.\n",
-               collapse = ""), file = log_file, append = TRUE)
+    cat(
+      paste0(
+        chunk[!is_ok],
+        "\t",
+        "Non-finite values in the brain data, vertex skipped.\n",
+        collapse = ""
+      ),
+      file = log_file,
+      append = TRUE
+    )
     chunk <- chunk[is_ok]
     Y <- Y[, is_ok, drop = FALSE]
   }
 
-  if (!length(chunk)) return(invisible(NULL))
+  if (!length(chunk)) {
+    return(invisible(NULL))
+  }
 
   stats <- fit_fun(Y)
 
   # With the brain as predictor, some vertices cannot be estimated (e.g. the
   # brain measure is constant, or collinear with the covariates)
   if (!is.null(stats$ok) && !all(stats$ok)) {
-    cat(paste0(chunk[!stats$ok], "\t",
-               "Brain exposure constant or collinear with the covariates,",
-               " vertex skipped.\n", collapse = ""),
-        file = log_file, append = TRUE)
+    cat(
+      paste0(
+        chunk[!stats$ok],
+        "\t",
+        "Brain exposure constant or collinear with the covariates,",
+        " vertex skipped.\n",
+        collapse = ""
+      ),
+      file = log_file,
+      append = TRUE
+    )
     chunk <- chunk[stats$ok]
   }
 
@@ -233,25 +288,28 @@ fit_chunk_closed_form <- function(chunk, chunk_seq, ss, keep_rows, fit_fun,
 #'
 #' @author Serena Defina, 2026.
 #' @noRd
-fit_chunk_lm <- function(Y,
-                         template,
-                         cov_eff = NULL,
-                         pvalue_method = "t",
-                         min_pvalue = 2^-149,
-                         ...) {
+fit_chunk_lm <- function(
+  Y,
+  template,
+  cov_eff = NULL,
+  pvalue_method = "t",
+  min_pvalue = 2^-149,
+  ...
+) {
   UseMethod("fit_chunk_lm", template)
 }
 
 
 #' @export
 #' @noRd
-fit_chunk_lm.vw_lm_outcome <- function(Y,
-                                       template,
-                                       cov_eff = NULL,
-                                       pvalue_method = "t",
-                                       min_pvalue = 2^-149,
-                                       ...) {
-
+fit_chunk_lm.vw_lm_outcome <- function(
+  Y,
+  template,
+  cov_eff = NULL,
+  pvalue_method = "t",
+  min_pvalue = 2^-149,
+  ...
+) {
   m <- template$m
   n <- template$n_obs
   p <- template$n_terms
@@ -266,7 +324,6 @@ fit_chunk_lm.vw_lm_outcome <- function(Y,
   resid_sum <- NULL
 
   for (i in seq_len(m)) {
-
     wi <- template$w[[i]]
 
     # Coefficients: one matrix product for the whole chunk
@@ -300,9 +357,15 @@ fit_chunk_lm.vw_lm_outcome <- function(Y,
       tss <- if (is.null(wi)) colSums(Y * Y) else colSums(wi * Y * Y)
     }
 
-    mfit[[i]] <- compute_lm_fit_stats(rss, tss = tss, n = n, df = df,
-      n_terms = p, slogw = template$slogw[[i]],
-      has_intercept = template$has_intercept)
+    mfit[[i]] <- compute_lm_fit_stats(
+      rss,
+      tss = tss,
+      n = n,
+      df = df,
+      n_terms = p,
+      slogw = template$slogw[[i]],
+      has_intercept = template$has_intercept
+    )
 
     # Covariance between two terms ---------------------------------------
     if (!is.null(cov_eff)) {
@@ -310,9 +373,17 @@ fit_chunk_lm.vw_lm_outcome <- function(Y,
     }
   }
 
-  finish_chunk(qhat, se = se, resid_sum = resid_sum, mfit = mfit, df = df,
-               pvalue_method = pvalue_method, min_pvalue = min_pvalue,
-               cov_eff = cov_eff, cov_w = cov_w)
+  finish_chunk(
+    qhat,
+    se = se,
+    resid_sum = resid_sum,
+    mfit = mfit,
+    df = df,
+    pvalue_method = pvalue_method,
+    min_pvalue = min_pvalue,
+    cov_eff = cov_eff,
+    cov_w = cov_w
+  )
 }
 
 
@@ -357,14 +428,15 @@ fit_chunk_lm.vw_lm_outcome <- function(Y,
 #'
 #' @export
 #' @noRd
-fit_chunk_lm.vw_lm_predictor <- function(Y,
-                                         template,
-                                         cov_eff = NULL,
-                                         pvalue_method = "t",
-                                         min_pvalue = 2^-149,
-                                         tol = 1e-8,
-                                         ...) {
-
+fit_chunk_lm.vw_lm_predictor <- function(
+  Y,
+  template,
+  cov_eff = NULL,
+  pvalue_method = "t",
+  min_pvalue = 2^-149,
+  tol = 1e-8,
+  ...
+) {
   m <- template$m
   n <- template$n_obs
   P <- template$n_terms
@@ -382,7 +454,6 @@ fit_chunk_lm.vw_lm_predictor <- function(Y,
   ok <- rep(TRUE, k)
 
   for (i in seq_len(m)) {
-
     wi <- template$w[[i]]
     wv <- if (is.null(wi)) 1 else wi
 
@@ -393,7 +464,7 @@ fit_chunk_lm.vw_lm_predictor <- function(Y,
 
     # Brain-dependent columns, residualised on the covariates ---------------
     PB <- Bt <- vector("list", q) # H_Z B_j and B_j - Z H_Z B_j
-    raw <- vector("list", q)      # B_j'WB_j, to judge collinearity
+    raw <- vector("list", q) # B_j'WB_j, to judge collinearity
 
     for (j in seq_len(q)) {
       Bj <- Y * D[, j]
@@ -406,12 +477,19 @@ fit_chunk_lm.vw_lm_predictor <- function(Y,
 
     S <- matrix(list(), q, q)
     for (j in seq_len(q)) {
-      for (l in j:q) S[[j, l]] <- S[[l, j]] <- colSums(WBt[[j]] * Bt[[l]])
+      for (l in j:q) {
+        S[[j, l]] <- S[[l, j]] <- colSums(WBt[[j]] * Bt[[l]])
+      }
     }
 
     # A brain column that is (nearly) constant or explained by the covariates
-    bad <- Reduce(`|`, lapply(seq_len(q), function(j) !(S[[j, j]] > tol * raw[[j]])))
-    for (j in seq_len(q)) S[[j, j]][bad] <- NA_real_
+    bad <- Reduce(
+      `|`,
+      lapply(seq_len(q), function(j) !(S[[j, j]] > tol * raw[[j]]))
+    )
+    for (j in seq_len(q)) {
+      S[[j, j]][bad] <- NA_real_
+    }
 
     Sinv <- invert_sym_batched(S)
 
@@ -465,25 +543,47 @@ fit_chunk_lm.vw_lm_predictor <- function(Y,
     se[[i]] <- sqrt(v * rep(sigma2, each = P))
 
     # Model fit statistics (same definitions as with the brain as outcome) ---
-    mfit[[i]] <- compute_lm_fit_stats(rss, tss = template$tss[i], n = n,
-      df = df, n_terms = P, slogw = template$slogw[[i]],
-      has_intercept = template$has_intercept)
+    mfit[[i]] <- compute_lm_fit_stats(
+      rss,
+      tss = template$tss[i],
+      n = n,
+      df = df,
+      n_terms = P,
+      slogw = template$slogw[[i]],
+      has_intercept = template$has_intercept
+    )
 
     # Residualised exposure, for the smoothness estimation -------------------
     bres_sum <- if (is.null(bres_sum)) Bt[[1]] else bres_sum + Bt[[1]]
 
     # Covariance between two terms --------------------------------------------
     if (!is.null(cov_eff)) {
-      cov_w[[i]] <- compute_vcov_entry_predictor(cov_eff[1], cov_eff[2], bc = bc, zc = zc,
-                                   Sinv = Sinv, PB = PB,
-                                   ZtZ_inv = template$ZtZ_inv[[i]]) * sigma2
+      cov_w[[i]] <- compute_vcov_entry_predictor(
+        cov_eff[1],
+        cov_eff[2],
+        bc = bc,
+        zc = zc,
+        Sinv = Sinv,
+        PB = PB,
+        ZtZ_inv = template$ZtZ_inv[[i]]
+      ) *
+        sigma2
     }
   }
 
   # Vertices that could not be estimated (in any imputed dataset) are dropped
-  finish_chunk(qhat, se = se, resid_sum = bres_sum, mfit = mfit, df = df,
-               pvalue_method = pvalue_method, min_pvalue = min_pvalue,
-               cov_eff = cov_eff, cov_w = cov_w, ok = ok)
+  finish_chunk(
+    qhat,
+    se = se,
+    resid_sum = bres_sum,
+    mfit = mfit,
+    df = df,
+    pvalue_method = pvalue_method,
+    min_pvalue = min_pvalue,
+    cov_eff = cov_eff,
+    cov_w = cov_w,
+    ok = ok
+  )
 }
 
 
@@ -502,8 +602,15 @@ fit_chunk_lm.vw_lm_predictor <- function(Y,
 #'   `stats::AIC()` on an `lm` object).
 #'
 #' @noRd
-compute_lm_fit_stats <- function(rss, tss, n, df, n_terms, slogw,
-                                 has_intercept) {
+compute_lm_fit_stats <- function(
+  rss,
+  tss,
+  n,
+  df,
+  n_terms,
+  slogw,
+  has_intercept
+) {
   r2 <- 1 - rss / tss
   r2_adj <- 1 - (1 - r2) * (n - as.integer(has_intercept)) / df
   log_lik <- 0.5 * (slogw - n * (log(2 * pi) + 1 - log(n) + log(rss)))
@@ -532,10 +639,18 @@ compute_lm_fit_stats <- function(rss, tss, n, df, n_terms, slogw,
 #'   `NULL`) and, when given, `ok`.
 #'
 #' @noRd
-finish_chunk <- function(qhat, se, resid_sum, mfit, df, pvalue_method = "t",
-                         min_pvalue = 2^-149, cov_eff = NULL, cov_w = NULL,
-                         ok = NULL) {
-
+finish_chunk <- function(
+  qhat,
+  se,
+  resid_sum,
+  mfit,
+  df,
+  pvalue_method = "t",
+  min_pvalue = 2^-149,
+  cov_eff = NULL,
+  cov_w = NULL,
+  ok = NULL
+) {
   m <- length(qhat)
 
   if (!is.null(ok)) {
@@ -546,23 +661,35 @@ finish_chunk <- function(qhat, se, resid_sum, mfit, df, pvalue_method = "t",
     mfit <- lapply(mfit, keep_cols)
   }
 
-  pooled <- pool_chunk(qhat = qhat, se = se, m = m, df_com = df,
-                       pvalue_method = pvalue_method, min_pvalue = min_pvalue)
+  pooled <- pool_chunk(
+    qhat = qhat,
+    se = se,
+    m = m,
+    df_com = df,
+    pvalue_method = pvalue_method,
+    min_pvalue = min_pvalue
+  )
 
-  out <- list(coef = pooled$coef,
-              se = pooled$se,
-              p = pooled$p,
-              # Average residuals and fit statistics across imputed datasets
-              resid = if (m == 1) resid_sum else resid_sum / m,
-              mfit = if (m == 1) mfit[[1]] else Reduce(`+`, mfit) / m,
-              cov = NULL)
+  out <- list(
+    coef = pooled$coef,
+    se = pooled$se,
+    p = pooled$p,
+    # Average residuals and fit statistics across imputed datasets
+    resid = if (m == 1) resid_sum else resid_sum / m,
+    mfit = if (m == 1) mfit[[1]] else Reduce(`+`, mfit) / m,
+    cov = NULL
+  )
 
   if (!is.null(cov_eff)) {
-    if (!is.null(ok)) cov_w <- lapply(cov_w, \(x) x[ok])
+    if (!is.null(ok)) {
+      cov_w <- lapply(cov_w, \(x) x[ok])
+    }
     out$cov <- pool_cov(cov_w, qhat, cov_eff = cov_eff, m = m)
   }
 
-  if (!is.null(ok)) out$ok <- ok
+  if (!is.null(ok)) {
+    out$ok <- ok
+  }
 
   out
 }
@@ -588,14 +715,15 @@ finish_chunk <- function(qhat, se, resid_sum, mfit, df, pvalue_method = "t",
 #' @keywords internal
 #' @noRd
 compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
-
   q <- length(bc)
 
   ja <- match(a, bc)
   jb <- match(b, bc)
 
   # Both brain terms
-  if (!is.na(ja) && !is.na(jb)) return(Sinv[[ja, jb]])
+  if (!is.na(ja) && !is.na(jb)) {
+    return(Sinv[[ja, jb]])
+  }
 
   # One brain term: let `b` be the brain one
   if (!is.na(ja)) {
@@ -606,9 +734,14 @@ compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
   ra <- match(a, zc)
 
   if (!is.na(jb)) {
-    return(-Reduce(`+`, lapply(seq_len(q), function(l) {
-      PB[[l]][ra, ] * Sinv[[l, jb]]
-    })))
+    return(
+      -Reduce(
+        `+`,
+        lapply(seq_len(q), function(l) {
+          PB[[l]][ra, ] * Sinv[[l, jb]]
+        })
+      )
+    )
   }
 
   # Both covariate terms
@@ -667,11 +800,12 @@ compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
 #'
 #' @keywords internal
 #'
-fit_chunk_fastlmm <- function(Y,
-                          template,
-                          pvalue_method = "t",
-                          min_pvalue = 2^-149) {
-
+fit_chunk_fastlmm <- function(
+  Y,
+  template,
+  pvalue_method = "t",
+  min_pvalue = 2^-149
+) {
   m <- template$m
   n <- template$n_obs
   p <- template$n_terms
@@ -690,32 +824,45 @@ fit_chunk_fastlmm <- function(Y,
   YtY <- colSums(Y * Y)
 
   # Group sums of the outcome: S[k, v] = sum of Y[i, v] over i in group k
-  S <- sum_rows_by_group(Y, group, K)                    # K x n_vert
+  S <- sum_rows_by_group(Y, group, K) # K x n_vert
 
   for (i in seq_len(m)) {
-
     fit <- template$fits[[i]]
     X <- fit$X
     G <- fit$G
 
-    XtY <- crossprod(X, Y)                              # p x n_vert
+    XtY <- crossprod(X, Y) # p x n_vert
 
     # Find the best variance ratio per vertex (grid, then refinement)
-    best <- search_lambda(XtY = XtY, S = S, YtY = YtY,
-                           lambda_prof = fit$lambda_prof,
-                           XtX = fit$XtX, G = G,
-                           n_per_group = template$n_per_group,
-                           REML = template$REML, df = df,
-                           n_refine = template$n_refine,
-                           n_refine_rounds = template$n_refine_rounds,
-                           ridge = template$ridge,
-                           chol_tol = template$chol_tol)
+    best <- search_lambda(
+      XtY = XtY,
+      S = S,
+      YtY = YtY,
+      lambda_prof = fit$lambda_prof,
+      XtX = fit$XtX,
+      G = G,
+      n_per_group = template$n_per_group,
+      REML = template$REML,
+      df = df,
+      n_refine = template$n_refine,
+      n_refine_rounds = template$n_refine_rounds,
+      ridge = template$ridge,
+      chol_tol = template$chol_tol
+    )
 
-    fin <- finish_fastlmm(best, XtX = fit$XtX, G = G,
-                          n_per_group = template$n_per_group, df = df,
-                          REML = template$REML, ridge = template$ridge,
-                          chol_tol = template$chol_tol,
-                          Y = Y, X = X, group = group)
+    fin <- finish_fastlmm(
+      best,
+      XtX = fit$XtX,
+      G = G,
+      n_per_group = template$n_per_group,
+      df = df,
+      REML = template$REML,
+      ridge = template$ridge,
+      chol_tol = template$chol_tol,
+      Y = Y,
+      X = X,
+      group = group
+    )
 
     qhat[[i]] <- fin$coef
     se[[i]] <- fin$se
@@ -723,9 +870,15 @@ fit_chunk_fastlmm <- function(Y,
     resid_sum <- if (is.null(resid_sum)) fin$resid else resid_sum + fin$resid
   }
 
-  out <- finish_chunk(qhat, se = se, resid_sum = resid_sum, mfit = mfit,
-                      df = df, pvalue_method = pvalue_method,
-                      min_pvalue = min_pvalue)
+  out <- finish_chunk(
+    qhat,
+    se = se,
+    resid_sum = resid_sum,
+    mfit = mfit,
+    df = df,
+    pvalue_method = pvalue_method,
+    min_pvalue = min_pvalue
+  )
   out$cov <- NULL
   out
 }
@@ -748,9 +901,19 @@ fit_chunk_fastlmm <- function(Y,
 #'   (`NULL` without `Y`). Vertices without a solution are `NA`.
 #'
 #' @noRd
-finish_fastlmm <- function(best, XtX, G, n_per_group, df, REML, ridge = 0,
-                           chol_tol = 1e-12, Y = NULL, X = NULL, group = NULL) {
-
+finish_fastlmm <- function(
+  best,
+  XtX,
+  G,
+  n_per_group,
+  df,
+  REML,
+  ridge = 0,
+  chol_tol = 1e-12,
+  Y = NULL,
+  X = NULL,
+  group = NULL
+) {
   p <- nrow(best$beta)
   n_vert <- ncol(best$beta)
   K <- length(n_per_group)
@@ -761,13 +924,19 @@ finish_fastlmm <- function(best, XtX, G, n_per_group, df, REML, ridge = 0,
   resid <- if (!is.null(Y)) matrix(NA_real_, nrow(Y), n_vert)
 
   for (lam in sort(unique(stats::na.omit(best$lambda)))) {
-
     sel <- which(best$lambda == lam)
 
-    lp <- compute_lambda_profile(lam, XtX = XtX, G = G,
-                                 n_per_group = n_per_group,
-                                 ridge = ridge, chol_tol = chol_tol)
-    if (is.null(lp)) next
+    lp <- compute_lambda_profile(
+      lam,
+      XtX = XtX,
+      G = G,
+      n_per_group = n_per_group,
+      ridge = ridge,
+      chol_tol = chol_tol
+    )
+    if (is.null(lp)) {
+      next
+    }
 
     beta <- best$beta[, sel, drop = FALSE]
     sigma2 <- best$Q[sel] / df
@@ -782,20 +951,27 @@ finish_fastlmm <- function(best, XtX, G, n_per_group, df, REML, ridge = 0,
       # the residuals returned are at the sigma^2 level (which is what the
       # smoothness estimate should see)
       r_marg <- Y[, sel, drop = FALSE] - X %*% beta
-      u_hat <- lp$w * sum_rows_by_group(r_marg, group, K)        # K x n_sel
+      u_hat <- lp$w * sum_rows_by_group(r_marg, group, K) # K x n_sel
       resid[, sel] <- r_marg - u_hat[group, , drop = FALSE]
     }
 
     # Log-likelihood with the constants restored, for a reportable AIC
-    log_lik <- -0.5 * (df * log(2 * pi) + df * log(sigma2) + lp$logdetV +
-                         if (REML) lp$logdetA else 0) - 0.5 * df
+    log_lik <- -0.5 *
+      (df *
+        log(2 * pi) +
+        df * log(sigma2) +
+        lp$logdetV +
+        if (REML) lp$logdetA else 0) -
+      0.5 * df
 
-    mfit[, sel] <- rbind(lam,
-                         lam / (1 + lam),               # ICC
-                         sigma2,
-                         tau2,
-                         -2 * log_lik + 2 * (p + 2),    # AIC
-                         deparse.level = 0)
+    mfit[, sel] <- rbind(
+      lam,
+      lam / (1 + lam), # ICC
+      sigma2,
+      tau2,
+      -2 * log_lik + 2 * (p + 2), # AIC
+      deparse.level = 0
+    )
   }
 
   list(coef = coef, se = se, mfit = mfit, resid = resid)
@@ -864,14 +1040,27 @@ finish_fastlmm <- function(best, XtX, G, n_per_group, df, REML, ridge = 0,
 #' }
 #'
 #' @keywords internal
-#' 
-fit_chunk_fed <- function(lambda_prof, X1, XtY, sumY, YtY, n_terms, chunk_size,
-                          n_sites, REML, df,
-                          XtX = NULL, n_per_group = NULL,
-                          n_refine = 8L, n_refine_rounds = 2L,
-                          ridge = 0, chol_tol = 1e-12,
-                          pvalue_method = "t", min_pvalue = 2^-149) {
-
+#'
+fit_chunk_fed <- function(
+  lambda_prof,
+  X1,
+  XtY,
+  sumY,
+  YtY,
+  n_terms,
+  chunk_size,
+  n_sites,
+  REML,
+  df,
+  XtX = NULL,
+  n_per_group = NULL,
+  n_refine = 8L,
+  n_refine_rounds = 2L,
+  ridge = 0,
+  chol_tol = 1e-12,
+  pvalue_method = "t",
+  min_pvalue = 2^-149
+) {
   # Assemble the per-site statistics into the pooled form the solver uses:
   #   XtY_all = sum_k X_k'Y_k          (p x C)
   #   S       = rows of 1'Y_k          (K x C)
@@ -890,26 +1079,47 @@ fit_chunk_fed <- function(lambda_prof, X1, XtY, sumY, YtY, n_terms, chunk_size,
     vw_error(c(
       "x" = "{.fn fit_chunk_fed} needs {.arg XtX} and {.arg n_per_group}.",
       "i" = "They are the pooled design cross-product and the per-site sample
-             sizes, used to refine the variance ratio off the grid."))
+             sizes, used to refine the variance ratio off the grid."
+    ))
   }
 
-  best <- search_lambda(XtY = XtY_all, S = S, YtY = YtY_all,
-                         lambda_prof = lambda_prof,
-                         XtX = XtX, G = G, n_per_group = n_per_group,
-                         REML = REML, df = df,
-                         n_refine = n_refine,
-                         n_refine_rounds = n_refine_rounds,
-                         ridge = ridge, chol_tol = chol_tol)
+  best <- search_lambda(
+    XtY = XtY_all,
+    S = S,
+    YtY = YtY_all,
+    lambda_prof = lambda_prof,
+    XtX = XtX,
+    G = G,
+    n_per_group = n_per_group,
+    REML = REML,
+    df = df,
+    n_refine = n_refine,
+    n_refine_rounds = n_refine_rounds,
+    ridge = ridge,
+    chol_tol = chol_tol
+  )
 
-  fin <- finish_fastlmm(best, XtX = XtX, G = G, n_per_group = n_per_group,
-                        df = df, REML = REML, ridge = ridge,
-                        chol_tol = chol_tol)
+  fin <- finish_fastlmm(
+    best,
+    XtX = XtX,
+    G = G,
+    n_per_group = n_per_group,
+    df = df,
+    REML = REML,
+    ridge = ridge,
+    chol_tol = chol_tol
+  )
 
   # A single "dataset", so pooling only computes the p-values (as everywhere
   # else, bounded away from 0)
-  pooled <- pool_chunk(qhat = list(fin$coef), se = list(fin$se), m = 1L,
-                       df_com = df, pvalue_method = pvalue_method,
-                       min_pvalue = min_pvalue)
+  pooled <- pool_chunk(
+    qhat = list(fin$coef),
+    se = list(fin$se),
+    m = 1L,
+    df_com = df,
+    pvalue_method = pvalue_method,
+    min_pvalue = min_pvalue
+  )
 
   list(coef = fin$coef, se = fin$se, p = pooled$p, mfit = fin$mfit)
 }

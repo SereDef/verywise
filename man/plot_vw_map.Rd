@@ -52,7 +52,7 @@ e.g. \code{roi_outline}, \code{views}, \code{cmap}, \code{vmin}, \code{vmax}, \c
 \code{dpi}, \code{fs_home}, \code{fs_template.}}
 }
 \value{
-Invisibly: the output of \code{\link[=plot_vw_surf]{plot_vw_surf()}} — the temp HTML file path (interactive
+Invisibly: the output of \code{\link[=plot_vw_surf]{plot_vw_surf()}} - the temp HTML file path (interactive
 mode) or \code{to_file} path (static PNG mode).
 Called primarily for its side-effect of opening or saving the figure.
 }

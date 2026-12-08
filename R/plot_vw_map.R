@@ -6,7 +6,7 @@
 # =============================================================================
 
 #' @title Plot vertex-wise coefficient maps on a 3D cortical surface
-#' 
+#'
 #' @description
 #' Locates the vertex-wise coefficient MGH files for a given model term and
 #' surface measure, optionally applies cluster-wise significance (CWS) masking,
@@ -47,7 +47,7 @@
 #'   e.g. `roi_outline`, `views`, `cmap`, `vmin`, `vmax`, `colorbar`, `colorbar_label`, `title`, `to_file`,
 #'   `dpi`, `fs_home`, `fs_template.`
 #'
-#' @return Invisibly: the output of [plot_vw_surf()] - the temp HTML file path (interactive 
+#' @return Invisibly: the output of [plot_vw_surf()] - the temp HTML file path (interactive
 #'   mode) or `to_file` path (static PNG mode).
 #'   Called primarily for its side-effect of opening or saving the figure.
 #'
@@ -81,15 +81,17 @@
 #' )
 #'
 #' @export
-#' 
-plot_vw_map <- function(res_dir, term,  measure = 'area', 
-                        hemi = c("both", "lh", "rh"),
-                        surface = c('pial','inflated'),
-                        threshold = 'cws',
-                        ...
-                        # outline_rois = NULL
-                      ) {
-  
+#'
+plot_vw_map <- function(
+  res_dir,
+  term,
+  measure = 'area',
+  hemi = c("both", "lh", "rh"),
+  surface = c('pial', 'inflated'),
+  threshold = 'cws',
+  ...
+  # outline_rois = NULL
+) {
   require_packages('reticulate', call_fn = 'plot_vw_map')
 
   # Match mesh arguments
@@ -97,8 +99,9 @@ plot_vw_map <- function(res_dir, term,  measure = 'area',
   surface <- match.arg(surface)
 
   # Validate paths
-  if (!dir.exists(res_dir))
+  if (!dir.exists(res_dir)) {
     vw_error("Results directory does not exist: {.file {res_dir}}")
+  }
 
   if (!file.exists(file.path(res_dir, "stack_names.txt"))) {
     # Meta-analysis maps are named after the term, not a stack
@@ -110,25 +113,40 @@ plot_vw_map <- function(res_dir, term,  measure = 'area',
   } else {
     stack <- find_stack(res_dir, term)
   }
-  
+
   hemis_to_load <- if (hemi == "both") c("lh", "rh") else hemi
 
-  lh_data <- if ("lh" %in% hemis_to_load) load_and_mask_coef("lh", measure, stack, res_dir, threshold)
-  rh_data <- if ("rh" %in% hemis_to_load) load_and_mask_coef("rh", measure, stack, res_dir, threshold)
+  lh_data <- if ("lh" %in% hemis_to_load) {
+    load_and_mask_coef("lh", measure, stack, res_dir, threshold)
+  }
+  rh_data <- if ("rh" %in% hemis_to_load) {
+    load_and_mask_coef("rh", measure, stack, res_dir, threshold)
+  }
 
   if (is.null(lh_data[['coef']]) && is.null(rh_data[['coef']])) {
     vw_error(c(
       "No coefficient MGH files found for term {.val {term}} / measure {.val {measure}}.",
-      "i" = "Expected e.g. {.file lh.{measure}.{stack}.coef.mgh} in {.file {res_dir}}"))
+      "i" = "Expected e.g. {.file lh.{measure}.{stack}.coef.mgh} in {.file {res_dir}}"
+    ))
   }
-  
-  dots  <- list(...)
+
+  dots <- list(...)
   title <- dots$title %||% paste("Effect of", term, "on", measure)
   # remove title from dots to avoid duplicate argument
   dots$title <- NULL
 
-  do.call(plot_vw_surf, c(
-    list(lh = lh_data[['coef']], rh = rh_data[['coef']], lh_mask = lh_data[['mask']], rh_mask = rh_data[['mask']], 
-         surface = surface, title = title),
-         dots))
+  do.call(
+    plot_vw_surf,
+    c(
+      list(
+        lh = lh_data[['coef']],
+        rh = rh_data[['coef']],
+        lh_mask = lh_data[['mask']],
+        rh_mask = rh_data[['mask']],
+        surface = surface,
+        title = title
+      ),
+      dots
+    )
+  )
 }

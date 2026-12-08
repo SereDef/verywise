@@ -11,7 +11,7 @@ summarize_results(outp_dir)
 }
 \value{
 Invisibly returns a named list: one element per subdir, each
-containing a named list of measures → character vector of hemispheres
+containing a named list of measures -> character vector of hemispheres
 }
 \description{
 Summarise output directory: measures × hemispheres per subdirectory

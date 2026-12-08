@@ -27,14 +27,15 @@
 #'   \eqn{R^\top R = A}, or \code{NULL} if \code{A} is not sufficiently PD.
 #'
 #' @keywords internal
-#' 
+#'
 compute_chol <- function(A, tol = 1e-12) {
-
   R <- tryCatch(chol(A), error = function(e) NULL)
-  
+
   # Failure: A is not PD ("Error: leading minor of order ... is not positive definite")
-  if (is.null(R)) return(NULL) 
-  
+  if (is.null(R)) {
+    return(NULL)
+  }
+
   # Extract the diagonal elements of the computed factor R
   d <- diag(R)
 
@@ -42,11 +43,13 @@ compute_chol <- function(A, tol = 1e-12) {
   #  - empty matrices (edge case)
   #  - Inf or NaN values, which indicate numerical instability
   #  - Near-singularity. Even if chol() succeeds, very small diagonal entries imply the
-  #    matrix is nearly singular (condition number is high). If the smallest pivot is 
+  #    matrix is nearly singular (condition number is high). If the smallest pivot is
   #    below tol (default 1e-12), treat the decomposition as failed to avoid numerical
   #    errors in downstream inverse calculations
-  if (length(d) == 0L || any(!is.finite(d)) || min(d) < tol) return(NULL)
-  
+  if (length(d) == 0L || any(!is.finite(d)) || min(d) < tol) {
+    return(NULL)
+  }
+
   # Happy path
   R
 }
@@ -67,7 +70,7 @@ compute_chol <- function(A, tol = 1e-12) {
 #' @return Numeric matrix \eqn{X = A^{-1} B} of the same dimensions as \code{B}.
 #'
 #' @keywords internal
-#' 
+#'
 solve_chol <- function(R, B) {
   # Solve A X = B given chol(A)=R'R; base R: chol2inv(R) %*% B is ok for small p.
   # Use forwardsolve/backsolve for better numeric behavior.
@@ -87,7 +90,6 @@ solve_chol <- function(R, B) {
 #' @keywords internal
 #' @noRd
 invert_sym_batched <- function(S) {
-
   q <- nrow(S)
   out <- matrix(list(), q, q)
 
@@ -120,7 +122,11 @@ invert_sym_batched <- function(S) {
     }
   }
 
-  for (j in seq_len(q)) for (l in seq_len(q)) out[[j, l]] <- inv[, j, l]
+  for (j in seq_len(q)) {
+    for (l in seq_len(q)) {
+      out[[j, l]] <- inv[, j, l]
+    }
+  }
 
   out
 }
@@ -148,12 +154,13 @@ invert_sym_batched <- function(S) {
 #' @keywords internal
 #' @noRd
 sum_rows_by_group <- function(X, group, n_groups) {
-
   out <- rowsum(X, group = group, reorder = TRUE)
 
   if (nrow(out) != n_groups) {
-    vw_error("Group index is not contiguous: expected {.val {n_groups}} groups,
-             found {.val {nrow(out)}}.")
+    vw_error(
+      "Group index is not contiguous: expected {.val {n_groups}} groups,
+             found {.val {nrow(out)}}."
+    )
   }
 
   if (!identical(rownames(out), as.character(seq_len(n_groups)))) {
@@ -179,6 +186,8 @@ compute_wls_proj <- function(X, w = NULL) {
   Xw <- if (is.null(w)) X else X * sqrt(w)
   XtX_inv <- chol2inv(chol(crossprod(Xw)))
   H <- tcrossprod(XtX_inv, X)
-  if (!is.null(w)) H <- H * rep(w, each = ncol(X))
+  if (!is.null(w)) {
+    H <- H * rep(w, each = ncol(X))
+  }
   list(XtX_inv = XtX_inv, H = H)
 }

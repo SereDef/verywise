@@ -46,9 +46,11 @@ imp2list.amelia <- function(obj) obj$imputations
 
 #' @export
 imp2list.aregImpute <- function(obj) {
-  vw_error(c("x" = "The {.cls aregImpute} format is not supported, as it does
+  vw_error(c(
+    "x" = "The {.cls aregImpute} format is not supported, as it does
                     not include the raw dataset.",
-             ">" = "Please create your own design matrices."))
+    ">" = "Please create your own design matrices."
+  ))
 }
 
 #' @export
@@ -56,8 +58,10 @@ imp2list.data.frame <- function(obj) list(obj)
 
 #' @export
 imp2list.default <- function(obj) {
-  vw_error(c("x" = "Cannot use data of class {.cls {class(obj)[1]}}.",
-             ">" = "Supply a data frame, or a list of your imputed datasets."))
+  vw_error(c(
+    "x" = "Cannot use data of class {.cls {class(obj)[1]}}.",
+    ">" = "Supply a data frame, or a list of your imputed datasets."
+  ))
 }
 
 #' @export

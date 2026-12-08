@@ -161,8 +161,8 @@ run_vw_fastlmm <- function(
   save_optional_cluster_info = FALSE,
   save_ss = FALSE,
   save_residuals = FALSE,
-  verbose = TRUE) {
-
+  verbose = TRUE
+) {
   vw_init_message('Fast linear mixed model', verbose = verbose)
 
   hemi <- match.arg(hemi)
@@ -174,24 +174,43 @@ run_vw_fastlmm <- function(
   # Validate the random-effect structure before anything expensive happens
   parts <- unpack_fastlmm_formula(formula)
 
-  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message(
+    '* Outcome: {.val2 {get_outcome_name(hemi, measure)}}',
+    verbose = verbose
+  )
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
   vw_message('* Grouped by: {.val2 {parts$group}}', verbose = verbose)
 
-  run <- start_pipeline("run_vw_fastlmm", subj_dir = subj_dir,
-    outp_dir = outp_dir, hemi = hemi, measure = measure,
-    fs_template = fs_template, mtc = mtc, tfce_control = tfce_control,
-    seed = seed, chunk_size = chunk_size, n_cores = n_cores, fwhm = fwhm,
-    mcz_thr = mcz_thr, cwp_thr = cwp_thr, FS_HOME = FS_HOME,
-    verbose = verbose)
+  run <- start_pipeline(
+    "run_vw_fastlmm",
+    subj_dir = subj_dir,
+    outp_dir = outp_dir,
+    hemi = hemi,
+    measure = measure,
+    fs_template = fs_template,
+    mtc = mtc,
+    tfce_control = tfce_control,
+    seed = seed,
+    chunk_size = chunk_size,
+    n_cores = n_cores,
+    fwhm = fwhm,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    FS_HOME = FS_HOME,
+    verbose = verbose
+  )
   outp_dir <- run$outp_dir
   mtc <- run$mtc
   tfce_control <- run$tfce_control
   n_cores <- run$n_cores
 
   # Read phenotype data ========================================================
-  data_list <- load_pheno(pheno, formula = formula, folder_id = folder_id,
-                          verbose = verbose)
+  data_list <- load_pheno(
+    pheno,
+    formula = formula,
+    folder_id = folder_id,
+    verbose = verbose
+  )
   rm(pheno)
 
   data1 <- data_list[[1]]
@@ -204,13 +223,23 @@ run_vw_fastlmm <- function(
   folder_ids <- data1[, folder_id, drop = TRUE]
 
   # Brain data =================================================================
-  brain <- load_brain_data(data_list, folder_ids = folder_ids,
-    subj_dir = run$subj_dir, ss_file = run$ss_file, outp_dir = outp_dir,
-    save_ss = save_ss, measure = measure, hemi = hemi,
-    fs_template = fs_template, n_cores = n_cores, fwhm = fwhm,
+  brain <- load_brain_data(
+    data_list,
+    folder_ids = folder_ids,
+    subj_dir = run$subj_dir,
+    ss_file = run$ss_file,
+    outp_dir = outp_dir,
+    save_ss = save_ss,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
     tolerate_surf_not_found = tolerate_surf_not_found,
-    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
-    verbose = verbose)
+    apply_cortical_mask = apply_cortical_mask,
+    chunk_size = chunk_size,
+    verbose = verbose
+  )
   ss <- brain$ss
   good_verts <- brain$good_verts
   chunk_seq <- brain$chunk_seq
@@ -224,68 +253,108 @@ run_vw_fastlmm <- function(
   vw_message("Statistical model fitting", type = 'step', verbose = verbose)
 
   # Pre-compute the design and the variance profile ============================
-  model_template <- precompile_fastlmm(formula = formula,
-                                       data_list = data_list,
-                                       REML = REML,
-                                       lambda_search = lambda_search,
-                                       verbose = verbose)
+  model_template <- precompile_fastlmm(
+    formula = formula,
+    data_list = data_list,
+    REML = REML,
+    lambda_search = lambda_search,
+    verbose = verbose
+  )
 
   keep_rows <- model_template$keep
   n_obs_effective <- model_template$n_obs
 
   check_template_terms(model_template$terms, fixed_terms)
 
-  vw_message(c("i" = "model includes {.val2 {fe_n}} fixed parameters,
+  vw_message(
+    c(
+      "i" = "model includes {.val2 {fe_n}} fixed parameters,
                       {.val2 {model_template$n_groups}} {parts$group} groups and
-                      {.val2 {model_template$df}} residual degrees of freedom"),
-             verbose = verbose)
+                      {.val2 {model_template$df}} residual degrees of freedom"
+    ),
+    verbose = verbose
+  )
 
-  vw_message(c("i" = "variance ratio searched over {.val2 {model_template$n_lambda}}
+  vw_message(
+    c(
+      "i" = "variance ratio searched over {.val2 {model_template$n_lambda}}
                       grid points, refined in {.val2 {model_template$n_refine_rounds}}
-                      rounds"), verbose = verbose)
+                      rounds"
+    ),
+    verbose = verbose
+  )
 
   report_dropped_obs(n_obs, n_obs_effective, verbose = verbose)
 
   # Prepare FBM output =========================================================
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
-  out <- build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
-    n_resid = n_obs_effective, n_fit_stats = length(FASTLMM_FIT_STATS),
-    verbose = verbose)
+  out <- build_output_fbms(
+    result_path,
+    n_terms = fe_n,
+    n_verts = vw_n,
+    n_resid = n_obs_effective,
+    n_fit_stats = length(FASTLMM_FIT_STATS),
+    verbose = verbose
+  )
 
   log_file <- paste0(result_path, ".issues.log")
 
   # Parallel analyses ==========================================================
   progress_file <- paste0(result_path, ".progress.log")
 
-  run_chunks(chunk_seq, label = "mixed models", progress_file = progress_file,
-    n_cores = n_cores, seed = seed, verbose = verbose,
+  run_chunks(
+    chunk_seq,
+    label = "mixed models",
+    progress_file = progress_file,
+    n_cores = n_cores,
+    seed = seed,
+    verbose = verbose,
     chunk_fun = function(chunk) {
-      fit_chunk_closed_form(chunk, chunk_seq = chunk_seq, ss = ss,
-        keep_rows = keep_rows, out = out, log_file = log_file,
-        progress_file = progress_file, verbose = verbose,
-        fit_fun = function(Y) fit_chunk_fastlmm(Y = Y,
-          template = model_template, pvalue_method = pvalue_method))
-    })
+      fit_chunk_closed_form(
+        chunk,
+        chunk_seq = chunk_seq,
+        ss = ss,
+        keep_rows = keep_rows,
+        out = out,
+        log_file = log_file,
+        progress_file = progress_file,
+        verbose = verbose,
+        fit_fun = function(Y) {
+          fit_chunk_fastlmm(
+            Y = Y,
+            template = model_template,
+            pvalue_method = pvalue_method
+          )
+        }
+      )
+    }
+  )
 
   # Post-processing ============================================================
   vw_message("Post-processing", type = 'step', verbose = verbose)
 
   pval_trans <- get_pval_transforms(mtc)
 
-  result_bk <- convert_to_mgh(out, result_path,
-                 fixed_terms = fixed_terms,
-                 mfit_names = FASTLMM_FIT_STATS,
-                 stat_names = c(names(out), pval_trans),
-                 save_resid = save_residuals,
-                 verbose = verbose)
+  result_bk <- convert_to_mgh(
+    out,
+    result_path,
+    fixed_terms = fixed_terms,
+    mfit_names = FASTLMM_FIT_STATS,
+    stat_names = c(names(out), pval_trans),
+    save_resid = save_residuals,
+    verbose = verbose
+  )
   on.exit(remove_files(result_bk), add = TRUE)
 
-  model_fit_summary <- summarize_fastlmm_fit(fitstats = out$mfit,
-                                                verbose = verbose)
+  model_fit_summary <- summarize_fastlmm_fit(
+    fitstats = out$mfit,
+    verbose = verbose
+  )
 
   # Cluster-wise correction ====================================================
-  corrected <- correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(
+    out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -298,14 +367,16 @@ run_vw_fastlmm <- function(
     mcz_thr = mcz_thr,
     cwp_thr = cwp_thr,
     save_optional_cluster_info = save_optional_cluster_info,
-    verbose = verbose)
+    verbose = verbose
+  )
 
   out <- corrected$out
 
   on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
   # Threshold-free cluster enhancement =========================================
-  tfce <- run_tfce(out = out,
+  tfce <- run_tfce(
+    out = out,
     mtc = mtc,
     control = tfce_control,
     ss = ss,
@@ -320,12 +391,14 @@ run_vw_fastlmm <- function(
     n_verts = vw_n,
     n_cores = n_cores,
     seed = seed,
-    verbose = verbose)
+    verbose = verbose
+  )
   out <- tfce$out
 
   finish_residuals(out, result_path, save_residuals, verbose = verbose)
 
-  write_model_summary(paste0(result_path, ".model.summary.yml"),
+  write_model_summary(
+    paste0(result_path, ".model.summary.yml"),
     fields = list(
       model = model_desc,
       model_type = 'linear mixed model (closed form)',
@@ -347,8 +420,11 @@ run_vw_fastlmm <- function(
       results = corrected$results,
       cluster_correction = corrected$cluster_correction,
       tfce_correction = tfce$info,
-      tfce_results = tfce$results),
-    seed = seed, start_time = run$start_time)
+      tfce_results = tfce$results
+    ),
+    seed = seed,
+    start_time = run$start_time
+  )
 
   vw_message("Done! :)", type = 'step', verbose = verbose)
 

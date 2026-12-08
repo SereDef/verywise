@@ -25,7 +25,6 @@
 #   compute_perm_tmaps_fastlmm()
 # =============================================================================
 
-
 #' @title Permutation index matrix
 #'
 #' @description
@@ -47,17 +46,20 @@
 #' @keywords internal
 #'
 make_perm_matrix <- function(n_obs, nperm) {
-
   perm <- matrix(NA_integer_, nrow = nperm, ncol = n_obs)
 
-  for (i in seq_len(nperm)) perm[i, ] <- sample.int(n_obs)
+  for (i in seq_len(nperm)) {
+    perm[i, ] <- sample.int(n_obs)
+  }
 
   # The algebra below needs the *inverse* permutation: permuting the residual
   # rows by `perm` is the same as re-indexing the (fixed) design vectors by
   # `order(perm)`.
   inv <- matrix(NA_integer_, nrow = nperm, ncol = n_obs)
 
-  for (i in seq_len(nperm)) inv[i, ] <- order(perm[i, ])
+  for (i in seq_len(nperm)) {
+    inv[i, ] <- order(perm[i, ])
+  }
 
   list(perm = perm, inv = inv)
 }
@@ -81,7 +83,6 @@ make_perm_matrix <- function(n_obs, nperm) {
 #               size*, since differently sized blocks are not exchangeable.
 #
 # Both can be combined, which is the default.
-
 
 #' @title Draw restricted permutations respecting exchangeability blocks
 #'
@@ -126,14 +127,18 @@ make_perm_matrix <- function(n_obs, nperm) {
 #'
 #' @keywords internal
 #'
-make_perm_blocks <- function(group, nperm,
-                           type = c("within_between", "within", "between", "free")) {
-
+make_perm_blocks <- function(
+  group,
+  nperm,
+  type = c("within_between", "within", "between", "free")
+) {
   type <- match.arg(type)
 
   n <- length(group)
 
-  if (type == "free") return(make_perm_matrix(n, nperm))
+  if (type == "free") {
+    return(make_perm_matrix(n, nperm))
+  }
 
   # Row positions of each group, and how many observations it has
   pos <- split(seq_len(n), group)
@@ -147,28 +152,35 @@ make_perm_blocks <- function(group, nperm,
   shuffle_between <- type %in% c("between", "within_between")
 
   if (shuffle_between && !length(swap_sets)) {
-    vw_message(c(
-      "!" = "No two groups have the same number of observations, so whole
+    vw_message(
+      c(
+        "!" = "No two groups have the same number of observations, so whole
              groups cannot be exchanged.",
-      "i" = "Only within-group shuffling will be applied."), verbose = TRUE)
+        "i" = "Only within-group shuffling will be applied."
+      ),
+      verbose = TRUE
+    )
   }
 
   perm <- matrix(NA_integer_, nrow = nperm, ncol = n)
 
   for (i in seq_len(nperm)) {
-
     # Each group draws its observations from a donor group of the same size
     donor <- seq_along(sizes)
 
     if (shuffle_between) {
-      for (set in swap_sets) donor[set] <- sample(set)
+      for (set in swap_sets) {
+        donor[set] <- sample(set)
+      }
     }
 
     p <- integer(n)
 
     for (k in seq_along(pos)) {
       src <- pos[[donor[k]]]
-      if (shuffle_within && length(src) > 1L) src <- sample(src)
+      if (shuffle_within && length(src) > 1L) {
+        src <- sample(src)
+      }
       p[pos[[k]]] <- src
     }
 
@@ -176,7 +188,9 @@ make_perm_blocks <- function(group, nperm,
   }
 
   inv <- matrix(NA_integer_, nrow = nperm, ncol = n)
-  for (i in seq_len(nperm)) inv[i, ] <- order(perm[i, ])
+  for (i in seq_len(nperm)) {
+    inv[i, ] <- order(perm[i, ])
+  }
 
   list(perm = perm, inv = inv)
 }
@@ -215,15 +229,16 @@ make_perm_fun <- function(template, k, perm, mfit = NULL, ...) {
 #' @export
 #' @keywords internal
 make_perm_fun.default <- function(template, k, perm, mfit = NULL, ...) {
-  vw_error("Permutation testing is not implemented for
-           {.cls {class(template)[1]}} models.")
+  vw_error(
+    "Permutation testing is not implemented for
+           {.cls {class(template)[1]}} models."
+  )
 }
 
 
 #' @export
 #' @keywords internal
 make_perm_fun.vw_lm_outcome <- function(template, k, perm, mfit = NULL, ...) {
-
   prep <- fit_reduced_lm(template, k = k, perm_inv = perm$inv)
   m <- template$m
 
@@ -234,7 +249,6 @@ make_perm_fun.vw_lm_outcome <- function(template, k, perm, mfit = NULL, ...) {
 #' @export
 #' @keywords internal
 make_perm_fun.vw_lm_predictor <- function(template, k, perm, mfit = NULL, ...) {
-
   # Freedman-Lane with the brain as exposure. When the tested column is the
   # *only* brain-dependent one, the reduced ("nuisance only") model is y ~ Z:
   # the same at every vertex. So each permutation is a single shuffled outcome
@@ -252,14 +266,14 @@ make_perm_fun.vw_lm_predictor <- function(template, k, perm, mfit = NULL, ...) {
       "x" = "With the brain as exposure, TFCE can only test the brain term,
              in a model without brain interactions.",
       "i" = "Tested: {.val {template$terms[k]}}; brain terms:
-             {.val {template$terms[template$brain_cols]}}."))
+             {.val {template$terms[template$brain_cols]}}."
+    ))
   }
 
   m <- template$m
   df <- template$df
 
   prep <- lapply(seq_len(m), function(i) {
-
     Z <- template$Z[[i]]
     H <- template$H[[i]]
     w <- template$w[[i]]
@@ -269,16 +283,20 @@ make_perm_fun.vw_lm_predictor <- function(template, k, perm, mfit = NULL, ...) {
     U <- apply(perm$perm, 1L, function(p) template$ytil[[i]][p])
     U <- U - Z %*% (H %*% U)
 
-    list(Z = Z, H = H, D = template$D[[i]][, 1L], wv = wv,
-         U = U, uu = colSums(wv * U * U))
+    list(
+      Z = Z,
+      H = H,
+      D = template$D[[i]][, 1L],
+      wv = wv,
+      U = U,
+      uu = colSums(wv * U * U)
+    )
   })
 
   function(Y, chunk) {
-
     qhat <- se <- vector("list", m)
 
     for (i in seq_len(m)) {
-
       pi_ <- prep[[i]]
 
       B <- Y * pi_$D
@@ -287,7 +305,7 @@ make_perm_fun.vw_lm_predictor <- function(template, k, perm, mfit = NULL, ...) {
       S <- colSums(WBt * Bt)
       S[!(S > 1e-8 * colSums(pi_$wv * B * B))] <- NA_real_
 
-      C <- crossprod(pi_$U, WBt)                       # nperm x n_vert
+      C <- crossprod(pi_$U, WBt) # nperm x n_vert
       S_rep <- rep(S, each = nrow(C))
 
       rss <- pi_$uu - C * C / S_rep
@@ -297,8 +315,13 @@ make_perm_fun.vw_lm_predictor <- function(template, k, perm, mfit = NULL, ...) {
       se[[i]] <- sqrt(rss / df / S_rep)
     }
 
-    tmap <- pool_chunk(qhat = qhat, se = se, m = m, df_com = df,
-                         pvalue_method = "t")$t
+    tmap <- pool_chunk(
+      qhat = qhat,
+      se = se,
+      m = m,
+      df_com = df,
+      pvalue_method = "t"
+    )$t
     tmap[!is.finite(tmap)] <- 0
     tmap
   }
@@ -307,12 +330,19 @@ make_perm_fun.vw_lm_predictor <- function(template, k, perm, mfit = NULL, ...) {
 
 #' @export
 #' @keywords internal
-make_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
-                                            icc_resolution = 0.01, ...) {
-
+make_perm_fun.vw_fastlmm_template <- function(
+  template,
+  k,
+  perm,
+  mfit = NULL,
+  icc_resolution = 0.01,
+  ...
+) {
   if (is.null(mfit)) {
-    vw_error("The mixed model needs {.arg mfit} to read each vertex's
-             variance ratio.")
+    vw_error(
+      "The mixed model needs {.arg mfit} to read each vertex's
+             variance ratio."
+    )
   }
 
   # Reduced ("nuisance only") design: the tested column dropped, the random
@@ -320,13 +350,15 @@ make_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
   reduced <- drop_fastlmm_column(template, k)
 
   function(Y, chunk) {
-    compute_perm_tmaps_fastlmm(Y = Y,
-                        lambda = mfit[1, chunk],
-                        template = template,
-                        reduced = reduced,
-                        k = k,
-                        perm = perm$perm,
-                        icc_resolution = icc_resolution)
+    compute_perm_tmaps_fastlmm(
+      Y = Y,
+      lambda = mfit[1, chunk],
+      template = template,
+      reduced = reduced,
+      k = k,
+      perm = perm$perm,
+      icc_resolution = icc_resolution
+    )
   }
 }
 
@@ -372,16 +404,16 @@ make_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
 #' @keywords internal
 #'
 fit_reduced_lm <- function(template, k, perm_inv) {
-
   p <- template$n_terms
 
   if (k < 1L || k > p) {
-    vw_error("Tested column {.val {k}} is outside the design matrix
-             ({.val {p}} columns).")
+    vw_error(
+      "Tested column {.val {k}} is outside the design matrix
+             ({.val {p}} columns)."
+    )
   }
 
   lapply(seq_len(template$m), function(i) {
-
     X <- template$X[[i]]
     w <- template$w[[i]]
     n <- template$n_obs
@@ -407,16 +439,18 @@ fit_reduced_lm <- function(template, k, perm_inv) {
     # sqrt(w) *before* permutation (see Details)
     Q <- qr.Q(qr(X * sw))
 
-    list(Xr = Xr,
-         Hr = Hr,
-         G  = matrix(hk[perm_inv], nrow = nrow(perm_inv)),   # nperm x n
-         Gw = matrix(wi[perm_inv], nrow = nrow(perm_inv)),   # nperm x n
-         Qsw = Q * sw,                                       # n x p
-         inv = perm_inv,
-         dXtX_k = template$XtX_inv[[i]][k, k],
-         df = template$df,
-         p = p,
-         n = n)
+    list(
+      Xr = Xr,
+      Hr = Hr,
+      G = matrix(hk[perm_inv], nrow = nrow(perm_inv)), # nperm x n
+      Gw = matrix(wi[perm_inv], nrow = nrow(perm_inv)), # nperm x n
+      Qsw = Q * sw, # n x p
+      inv = perm_inv,
+      dXtX_k = template$XtX_inv[[i]][k, k],
+      df = template$df,
+      p = p,
+      n = n
+    )
   })
 }
 
@@ -478,7 +512,6 @@ fit_reduced_lm <- function(template, k, perm_inv) {
 #' @keywords internal
 #'
 compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
-
   nperm <- nrow(prep[[1]]$G)
   n_vert <- ncol(Y)
 
@@ -486,7 +519,6 @@ compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
   se <- vector("list", m)
 
   for (i in seq_len(m)) {
-
     pi_ <- prep[[i]]
     p <- pi_$p
 
@@ -498,24 +530,26 @@ compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
     }
 
     # ---- Permuted coefficient of the tested term: one matrix product -------
-    b_k <- pi_$G %*% R0                       # nperm x n_vert
+    b_k <- pi_$G %*% R0 # nperm x n_vert
 
     # ---- Permuted residual sums of squares ---------------------------------
     # ||D_sqrt(w) P R0||^2, permutation-invariant only when unweighted, so the
     # weights are re-indexed along with everything else
-    rss <- pi_$Gw %*% (R0 * R0)               # nperm x n_vert
+    rss <- pi_$Gw %*% (R0 * R0) # nperm x n_vert
 
     # ... minus the part explained by the full design
     for (start in seq.int(1L, nperm, by = perm_block)) {
-
       idx <- seq.int(start, min(start + perm_block - 1L, nperm))
 
       # Stack t(Qsw[inv, ]) for each permutation in this block
-      Gq <- do.call(rbind, lapply(idx, function(pp) {
-        t(pi_$Qsw[pi_$inv[pp, ], , drop = FALSE])
-      }))                                     # (length(idx) * p) x n
+      Gq <- do.call(
+        rbind,
+        lapply(idx, function(pp) {
+          t(pi_$Qsw[pi_$inv[pp, ], , drop = FALSE])
+        })
+      ) # (length(idx) * p) x n
 
-      QtR <- Gq %*% R0                        # (length(idx) * p) x n_vert
+      QtR <- Gq %*% R0 # (length(idx) * p) x n_vert
 
       for (j in seq_along(idx)) {
         rows <- ((j - 1L) * p + 1L):(j * p)
@@ -532,8 +566,13 @@ compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
   }
 
   # Pool over imputed datasets with Rubin's rules, as the unpermuted fit does
-  pooled <- pool_chunk(qhat = qhat, se = se, m = m, df_com = prep[[1]]$df,
-                         pvalue_method = "t")
+  pooled <- pool_chunk(
+    qhat = qhat,
+    se = se,
+    m = m,
+    df_com = prep[[1]]$df,
+    pvalue_method = "t"
+  )
 
   tmap <- pooled$t
   tmap[!is.finite(tmap)] <- 0
@@ -553,12 +592,9 @@ compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
 #' @keywords internal
 #' @noRd
 drop_fastlmm_column <- function(template, k) {
-
   lapply(template$fits, function(fit) {
     Xr <- fit$X[, -k, drop = FALSE]
-    list(X = Xr,
-         G = fit$G[-k, , drop = FALSE],
-         XtX = crossprod(Xr))
+    list(X = Xr, G = fit$G[-k, , drop = FALSE], XtX = crossprod(Xr))
   })
 }
 
@@ -603,9 +639,15 @@ drop_fastlmm_column <- function(template, k) {
 #'
 #' @keywords internal
 #' @noRd
-compute_perm_tmaps_fastlmm <- function(Y, lambda, template, reduced, k, perm,
-                                icc_resolution = 0.01) {
-
+compute_perm_tmaps_fastlmm <- function(
+  Y,
+  lambda,
+  template,
+  reduced,
+  k,
+  perm,
+  icc_resolution = 0.01
+) {
   nperm <- nrow(perm)
   n_vert <- ncol(Y)
   n <- template$n_obs
@@ -625,7 +667,6 @@ compute_perm_tmaps_fastlmm <- function(Y, lambda, template, reduced, k, perm,
   bin <- round(icc / icc_resolution)
 
   for (i in seq_len(m)) {
-
     fit <- template$fits[[i]]
     red <- reduced[[i]]
 
@@ -633,24 +674,37 @@ compute_perm_tmaps_fastlmm <- function(Y, lambda, template, reduced, k, perm,
     se_k <- matrix(NA_real_, nperm, n_vert)
 
     for (b in sort(unique(stats::na.omit(bin)))) {
-
       sel <- which(!is.na(bin) & bin == b)
-      if (!length(sel)) next
+      if (!length(sel)) {
+        next
+      }
 
       # One representative variance ratio for the whole group
       lam <- mean(lambda[sel], na.rm = TRUE)
-      if (!is.finite(lam)) next
+      if (!is.finite(lam)) {
+        next
+      }
 
-      lp_full <- compute_lambda_profile(lam, XtX = fit$XtX, G = fit$G,
-                                         n_per_group = template$n_per_group,
-                                         ridge = template$ridge,
-                                         chol_tol = template$chol_tol)
-      lp_red <- compute_lambda_profile(lam, XtX = red$XtX, G = red$G,
-                                        n_per_group = template$n_per_group,
-                                        ridge = template$ridge,
-                                        chol_tol = template$chol_tol)
+      lp_full <- compute_lambda_profile(
+        lam,
+        XtX = fit$XtX,
+        G = fit$G,
+        n_per_group = template$n_per_group,
+        ridge = template$ridge,
+        chol_tol = template$chol_tol
+      )
+      lp_red <- compute_lambda_profile(
+        lam,
+        XtX = red$XtX,
+        G = red$G,
+        n_per_group = template$n_per_group,
+        ridge = template$ridge,
+        chol_tol = template$chol_tol
+      )
 
-      if (is.null(lp_full) || is.null(lp_red)) next
+      if (is.null(lp_full) || is.null(lp_red)) {
+        next
+      }
 
       Ys <- Y[, sel, drop = FALSE]
 
@@ -664,7 +718,6 @@ compute_perm_tmaps_fastlmm <- function(Y, lambda, template, reduced, k, perm,
 
       # ---- Refit the full model on each permuted outcome -------------------
       for (pp in seq_len(nperm)) {
-
         Ystar <- F0 + R0[perm[pp, ], , drop = FALSE]
 
         S_s <- sum_rows_by_group(Ystar, group, K)
@@ -684,8 +737,13 @@ compute_perm_tmaps_fastlmm <- function(Y, lambda, template, reduced, k, perm,
     se_l[[i]] <- se_k
   }
 
-  pooled <- pool_chunk(qhat = qhat, se = se_l, m = m, df_com = df,
-                         pvalue_method = "t")
+  pooled <- pool_chunk(
+    qhat = qhat,
+    se = se_l,
+    m = m,
+    df_com = df,
+    pvalue_method = "t"
+  )
 
   tmap <- pooled$t
   tmap[!is.finite(tmap)] <- 0

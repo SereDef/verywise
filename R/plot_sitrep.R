@@ -29,7 +29,6 @@
 #'
 #' @export
 plot_sitrep <- function() {
-
   if (!requireNamespace("reticulate", quietly = TRUE)) {
     vw_error(c(
       "Surface plotting requires {.pkg reticulate}.",
@@ -39,20 +38,35 @@ plot_sitrep <- function() {
 
   sitrep_file <- system.file("python", "plot_sitrep.py", package = "verywise")
   if (!nzchar(sitrep_file)) {
-    vw_error(c("x" = "Cannot find {.file inst/python/plot_sitrep.py}.",
-               ">" = "Try reinstalling {.pkg verywise}."), call = NULL)
+    vw_error(
+      c(
+        "x" = "Cannot find {.file inst/python/plot_sitrep.py}.",
+        ">" = "Try reinstalling {.pkg verywise}."
+      ),
+      call = NULL
+    )
   }
 
   # --- Step 1: initialise the Python environment -----------------------
   # Mirrors plot_vw_surf(): py_require() first (triggers uv env creation),
   # then init_surf_python() (loads patch_kaleido + renderer).
   # If either fails, fall back to the R-only partial sitrep.
-  py_ready <- tryCatch({
-    reticulate::py_require(c("nilearn", "numpy", "matplotlib",
-                             "plotly", "kaleido", "choreographer", "logistro"))
-    init_surf_python()
-    TRUE
-  }, error = function(e) FALSE)
+  py_ready <- tryCatch(
+    {
+      reticulate::py_require(c(
+        "nilearn",
+        "numpy",
+        "matplotlib",
+        "plotly",
+        "kaleido",
+        "choreographer",
+        "logistro"
+      ))
+      init_surf_python()
+      TRUE
+    },
+    error = function(e) FALSE
+  )
 
   if (!py_ready) {
     message("\n[verywise] Could not initialise Python environment.")
@@ -65,7 +79,9 @@ plot_sitrep <- function() {
   # --- Step 2: run the full Python sitrep ------------------------------
   reticulate::py_run_string(paste0(
     "import importlib.util as _u\n",
-    "_spec = _u.spec_from_file_location('plot_sitrep', r'", sitrep_file, "')\n",
+    "_spec = _u.spec_from_file_location('plot_sitrep', r'",
+    sitrep_file,
+    "')\n",
     "_mod  = _u.module_from_spec(_spec)\n",
     "_spec.loader.exec_module(_mod)\n",
     "_mod.plot_sitrep()\n"
@@ -79,40 +95,54 @@ plot_sitrep <- function() {
 # Called only when Python cannot be initialised at all.
 
 print_r_sitrep <- function() {
-
-  ok   <- function(msg) paste0("\u001b[32;1m\u2714  ", msg, "\u001b[0m")
+  ok <- function(msg) paste0("\u001b[32;1m\u2714  ", msg, "\u001b[0m")
   warn <- function(msg) paste0("\u001b[33;1m\u26a0  ", msg, "\u001b[0m")
-  err  <- function(msg) paste0("\u001b[31;1m\u2718  ", msg, "\u001b[0m")
+  err <- function(msg) paste0("\u001b[31;1m\u2718  ", msg, "\u001b[0m")
   info <- function(msg) paste0("\u001b[36m\u2139  ", msg, "\u001b[0m")
-  row  <- function(label, status) message(sprintf("  %-30s %s", label, status))
+  row <- function(label, status) message(sprintf("  %-30s %s", label, status))
 
   message("  \u001b[1mPlatform\u001b[0m")
-  row("R version",  info(R.version$version.string))
-  row("OS",         info(paste(Sys.info()[["sysname"]], Sys.info()[["release"]])))
-  row("Node",       info(Sys.info()[["nodename"]]))
+  row("R version", info(R.version$version.string))
+  row("OS", info(paste(Sys.info()[["sysname"]], Sys.info()[["release"]])))
+  row("Node", info(Sys.info()[["nodename"]]))
   row("reticulate", info(as.character(utils::packageVersion("reticulate"))))
 
   message("\n  \u001b[1mX Display (Xvfb)\u001b[0m")
   display <- Sys.getenv("DISPLAY")
-  if (nzchar(display)) row("DISPLAY", ok(display)) else
+  if (nzchar(display)) {
+    row("DISPLAY", ok(display))
+  } else {
     row("DISPLAY", err("not set - run: export DISPLAY=:99"))
+  }
 
   if (file.exists("/tmp/.X99-lock")) {
     row("Xvfb :99 lock file", ok("/tmp/.X99-lock exists"))
   } else {
-    row("Xvfb :99 lock file",
-        err("missing - run: Xvfb :99 -screen 0 1280x1024x24 &"))
+    row(
+      "Xvfb :99 lock file",
+      err("missing - run: Xvfb :99 -screen 0 1280x1024x24 &")
+    )
   }
 
   dbus <- Sys.getenv("DBUS_SESSION_BUS_ADDRESS")
-  if (nzchar(dbus)) row("DBUS_SESSION_BUS_ADDRESS", ok(substr(dbus, 1, 50))) else
-    row("DBUS_SESSION_BUS_ADDRESS", warn("not set (Chromium may print D-Bus noise)"))
+  if (nzchar(dbus)) {
+    row("DBUS_SESSION_BUS_ADDRESS", ok(substr(dbus, 1, 50)))
+  } else {
+    row(
+      "DBUS_SESSION_BUS_ADDRESS",
+      warn("not set (Chromium may print D-Bus noise)")
+    )
+  }
 
   message("\n  \u001b[1mChrome binary\u001b[0m")
   choreo <- path.expand(
-    "~/.local/share/choreographer/deps/chrome-linux64/chrome")
-  if (file.exists(choreo)) row("choreographer bundled", ok(choreo)) else
+    "~/.local/share/choreographer/deps/chrome-linux64/chrome"
+  )
+  if (file.exists(choreo)) {
+    row("choreographer bundled", ok(choreo))
+  } else {
     row("choreographer bundled", warn("not found"))
+  }
   for (bin in c("chromium-browser", "chromium", "google-chrome")) {
     p <- Sys.which(bin)
     if (nzchar(p)) row(bin, ok(p)) else row(bin, warn("not found"))
@@ -123,11 +153,15 @@ print_r_sitrep <- function() {
   if (nzchar(chrome_args)) {
     row("KALEIDO_CHROME_ARGS", ok(chrome_args))
     display <- Sys.getenv("DISPLAY")
-    if (nzchar(display) &&
+    if (
+      nzchar(display) &&
         (grepl("--disable-gpu", chrome_args) ||
-         grepl("--use-gl=swiftshader", chrome_args))) {
-      row("Flag conflict",
-          err("--disable-gpu or --use-gl=swiftshader + DISPLAY -> Error 525"))
+          grepl("--use-gl=swiftshader", chrome_args))
+    ) {
+      row(
+        "Flag conflict",
+        err("--disable-gpu or --use-gl=swiftshader + DISPLAY -> Error 525")
+      )
     }
   } else {
     row("KALEIDO_CHROME_ARGS", warn("not set"))

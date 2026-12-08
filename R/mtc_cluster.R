@@ -32,21 +32,31 @@
 #'
 #' @keywords internal
 #'
-estimate_smoothness <- function(result_path, hemi, mask, fs_template,
-                                   verbose = TRUE) {
-
+estimate_smoothness <- function(
+  result_path,
+  hemi,
+  mask,
+  fs_template,
+  verbose = TRUE
+) {
   # Estimate full-width half maximum (using FreeSurfer)
-  fwhm <- estimate_fwhm(result_path = result_path,
-                        hemi = hemi,
-                        mask = mask,
-                        fs_template = fs_template)
+  fwhm <- estimate_fwhm(
+    result_path = result_path,
+    hemi = hemi,
+    mask = mask,
+    fs_template = fs_template
+  )
 
   # Clamp to the range cluster-wise correction can use, see `clamp_fwhm()`,
   # which also reports when the estimate had to be adjusted
   fwhm_clamped <- clamp_fwhm(fwhm, verbose = verbose)
 
   if (isTRUE(all.equal(fwhm, fwhm_clamped))) {
-    vw_message("Estimated smoothness = {.val {fwhm}}", type = 'note', verbose = verbose)
+    vw_message(
+      "Estimated smoothness = {.val {fwhm}}",
+      type = 'note',
+      verbose = verbose
+    )
   }
 
   fwhm_clamped
@@ -86,52 +96,71 @@ estimate_smoothness <- function(result_path, hemi, mask, fs_template,
 #'
 #' @keywords internal
 #'
-correct_clusters <- function(result_path, stack_paths, hemi, fwhm, FS_HOME,
-                                mcz_thr, cwp_thr, fs_template, n_verts,
-                                method = c("mcz", "rft"),
-                                save_optional_cluster_info = FALSE,
-                                mask = NULL,
-                                clust_name = NULL,
-                                fs_verbose = FALSE,
-                                verbose = TRUE) {
-
+correct_clusters <- function(
+  result_path,
+  stack_paths,
+  hemi,
+  fwhm,
+  FS_HOME,
+  mcz_thr,
+  cwp_thr,
+  fs_template,
+  n_verts,
+  method = c("mcz", "rft"),
+  save_optional_cluster_info = FALSE,
+  mask = NULL,
+  clust_name = NULL,
+  fs_verbose = FALSE,
+  verbose = TRUE
+) {
   method <- match.arg(method)
   clust_name <- clust_name %||% MTC_CLUST_NAMES[[method]]
 
   if (verbose) {
-    cli::cli_progress_step("Clusterwise correction ({toupper(method)})",
-                           spinner = TRUE)
+    cli::cli_progress_step(
+      "Clusterwise correction ({toupper(method)})",
+      spinner = TRUE
+    )
   }
 
   ct_vw <- NULL
 
   for (stack_n in seq_along(stack_paths)) {
+    ocn <- compute_clusters(
+      stack_path = stack_paths[stack_n],
+      hemi = hemi,
+      fwhm = fwhm,
+      FS_HOME = FS_HOME,
+      method = method,
+      mcz_thr = mcz_thr,
+      cwp_thr = cwp_thr,
+      fs_template = fs_template,
+      full_surfcluster_output = save_optional_cluster_info,
+      mask = mask,
+      verbose = fs_verbose
+    )
 
-    ocn <- compute_clusters(stack_path = stack_paths[stack_n],
-                            hemi = hemi,
-                            fwhm = fwhm,
-                            FS_HOME = FS_HOME,
-                            method = method,
-                            mcz_thr = mcz_thr,
-                            cwp_thr = cwp_thr,
-                            fs_template = fs_template,
-                            full_surfcluster_output = save_optional_cluster_info,
-                            mask = mask,
-                            verbose = fs_verbose)
-
-    if (is.null(ocn)) break # did not compute clusters
+    if (is.null(ocn)) {
+      break
+    } # did not compute clusters
 
     # else
     if (is.null(ct_vw)) {
       # create cluster storage (once)
-      ct_vw <- build_output_fbm(result_path, clust_name,
-                                nrow = length(stack_paths), ncol = n_verts)
+      ct_vw <- build_output_fbm(
+        result_path,
+        clust_name,
+        nrow = length(stack_paths),
+        ncol = n_verts
+      )
     }
 
     ct_vw[stack_n, ] <- ocn
   }
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   ct_vw
 }
@@ -155,26 +184,38 @@ correct_clusters <- function(result_path, stack_paths, hemi, fwhm, FS_HOME,
 #' @return An integer FWHM value
 #' @export
 #'
-estimate_fwhm <- function(result_path,
-                          hemi,
-                          mask = NULL,
-                          fs_template = "fsaverage",
-                          verbose = FALSE) {
-  
-  if (verbose) cli::cli_progress_step("Estimate data smoothness for multiple testing correction")
+estimate_fwhm <- function(
+  result_path,
+  hemi,
+  mask = NULL,
+  fs_template = "fsaverage",
+  verbose = FALSE
+) {
+  if (verbose) {
+    cli::cli_progress_step(
+      "Estimate data smoothness for multiple testing correction"
+    )
+  }
 
   fwhm_estim_path <- paste0(result_path, ".fwhm.dat")
   final_mask_path <- paste0(result_path, ".finalMask.mgh")
 
   resid_mgh_path <- paste0(result_path, ".residuals.mgh")
 
-  args <- c("--i", resid_mgh_path,
-            "--hemi", hemi,
-            "--subject", fs_template,
-            "--prune",
-            "--cortex",
-            "--dat", fwhm_estim_path,
-            "--out-mask", final_mask_path)
+  args <- c(
+    "--i",
+    resid_mgh_path,
+    "--hemi",
+    hemi,
+    "--subject",
+    fs_template,
+    "--prune",
+    "--cortex",
+    "--dat",
+    fwhm_estim_path,
+    "--out-mask",
+    final_mask_path
+  )
 
   if (!is.null(mask)) {
     mask_mgh_path <- paste0(result_path, ".inputMask.mgh")
@@ -184,17 +225,25 @@ estimate_fwhm <- function(result_path,
 
   # Arguments are quoted so that paths with spaces (or other characters that
   # are special to the shell) are passed through intact
-  system2("mris_fwhm", args = shQuote(args),
-          stdout = if (verbose) "" else FALSE)
+  system2(
+    "mris_fwhm",
+    args = shQuote(args),
+    stdout = if (verbose) "" else FALSE
+  )
 
   fwhm <- tryCatch(
     round(read_fwhm(fwhm_estim_path)),
     error = function(e) {
-      vw_message(c("!" = "{.code mris_fwhm} did not run correctly.",
-                   "i" = "Expected its output in {.file {fwhm_estim_path}}."),
-                 verbose = TRUE)
+      vw_message(
+        c(
+          "!" = "{.code mris_fwhm} did not run correctly.",
+          "i" = "Expected its output in {.file {fwhm_estim_path}}."
+        ),
+        verbose = TRUE
+      )
       NA_real_
-    })
+    }
+  )
 
   return(fwhm)
 }
@@ -230,20 +279,27 @@ read_fwhm <- function(file) {
 #' @keywords internal
 #'
 clamp_fwhm <- function(fwhm, verbose = TRUE) {
-
   if (length(fwhm) != 1L || !is.numeric(fwhm) || !is.finite(fwhm)) {
-    vw_error(c("x" = "Could not determine the data smoothness (FWHM).",
-               "i" = "Got {.val {fwhm}}, expected a single finite number.",
-               ">" = "Cluster-wise correction needs a smoothness estimate; use
-                      {.code mtc = \"fdr\"} if it cannot be estimated."))
+    vw_error(c(
+      "x" = "Could not determine the data smoothness (FWHM).",
+      "i" = "Got {.val {fwhm}}, expected a single finite number.",
+      ">" = "Cluster-wise correction needs a smoothness estimate; use
+                      {.code mtc = \"fdr\"} if it cannot be estimated."
+    ))
   }
 
   clamped <- min(max(fwhm, 1), 30)
 
   if (!isTRUE(all.equal(fwhm, clamped))) {
-    direction <- if (fwhm > 30) "high. Reduced to 30." else "low. Increased to 1."
-    vw_message("! smoothness estimate is {.val {fwhm}}, which is really {direction}",
-               verbose = verbose)
+    direction <- if (fwhm > 30) {
+      "high. Reduced to 30."
+    } else {
+      "low. Increased to 1."
+    }
+    vw_message(
+      "! smoothness estimate is {.val {fwhm}}, which is really {direction}",
+      verbose = verbose
+    )
   }
 
   clamped
@@ -278,9 +334,14 @@ clamp_fwhm <- function(fwhm, verbose = TRUE) {
 #'
 #' @keywords internal
 #'
-find_csd_table <- function(FS_HOME, fs_template, hemi, fwhm, csd_sign = "abs",
-                       mcz_thr = 30) {
-
+find_csd_table <- function(
+  FS_HOME,
+  fs_template,
+  hemi,
+  fwhm,
+  csd_sign = "abs",
+  mcz_thr = 30
+) {
   # Format the threshold and the FWHM the way the table tree does.
   # NOTE: rounded, not truncated: a smoothness of 10.9 belongs to the `fwhm11`
   # table, not `fwhm10`. This only matters for non-integer estimates, i.e. the
@@ -288,8 +349,18 @@ find_csd_table <- function(FS_HOME, fs_template, hemi, fwhm, csd_sign = "abs",
   mcz_thr_str <- paste0("th", mcz_thr)
   fwhm_str <- paste0("fwhm", sprintf("%02d", round(fwhm)))
 
-  file <- file.path(FS_HOME, "average", "mult-comp-cor", fs_template, hemi,
-                    "cortex", fwhm_str, csd_sign, mcz_thr_str, "mc-z.csd")
+  file <- file.path(
+    FS_HOME,
+    "average",
+    "mult-comp-cor",
+    fs_template,
+    hemi,
+    "cortex",
+    fwhm_str,
+    csd_sign,
+    mcz_thr_str,
+    "mc-z.csd"
+  )
 
   list(file = file, available = file.exists(file))
 }
@@ -362,19 +433,20 @@ find_csd_table <- function(FS_HOME, fs_template, hemi, fwhm, csd_sign = "abs",
 #'
 #' @export
 #'
-compute_clusters <- function(stack_path,
-                             hemi,
-                             fwhm,
-                             FS_HOME,
-                             fs_template = "fsaverage",
-                             method = c("mcz", "rft"),
-                             cwp_thr = 0.025,
-                             mcz_thr = 30,
-                             csd_sign = "abs",
-                             full_surfcluster_output = FALSE,
-                             mask = NULL,
-                             verbose = FALSE) {
-
+compute_clusters <- function(
+  stack_path,
+  hemi,
+  fwhm,
+  FS_HOME,
+  fs_template = "fsaverage",
+  method = c("mcz", "rft"),
+  cwp_thr = 0.025,
+  mcz_thr = 30,
+  csd_sign = "abs",
+  full_surfcluster_output = FALSE,
+  mask = NULL,
+  verbose = FALSE
+) {
   # Compute cluster-wise pvalues
   # (i.e. pvalue of the cluster corrected for multiple comparisons
 
@@ -388,72 +460,103 @@ compute_clusters <- function(stack_path,
 
   # -- Method-specific arguments and output prefix -----------------------------
   if (method == "mcz") {
-
-    csd <- find_csd_table(FS_HOME = FS_HOME, fs_template = fs_template, hemi = hemi,
-                      fwhm = fwhm, csd_sign = csd_sign, mcz_thr = mcz_thr)
+    csd <- find_csd_table(
+      FS_HOME = FS_HOME,
+      fs_template = fs_template,
+      hemi = hemi,
+      fwhm = fwhm,
+      csd_sign = csd_sign,
+      mcz_thr = mcz_thr
+    )
 
     if (!csd$available) {
       # The `run_*` pipelines test this up front and fall back to `"rft"`, so
       # reaching here means `compute_clusters()` was called directly.
-      vw_message(c(
-        "!" = "No cluster simulation data (CSD) found for the {.field {fs_template}} template.",
-        "i" = "Looked for {.file {csd$file}}",
-        ">" = "Use the default `fsaverage` template, run {.code mri_glmfit --sim}
+      vw_message(
+        c(
+          "!" = "No cluster simulation data (CSD) found for the {.field {fs_template}} template.",
+          "i" = "Looked for {.file {csd$file}}",
+          ">" = "Use the default `fsaverage` template, run {.code mri_glmfit --sim}
               with {.field {fs_template}} to generate the CSD, or use
               {.code method = \"rft\"}, which needs no simulation tables."
-      ), verbose = TRUE)
+        ),
+        verbose = TRUE
+      )
       return(NULL)
     }
 
     # The CSD file supplies the threshold, hemisphere and subject
     method_args <- c("--csd", csd$file)
-
   } else {
-
     # Gaussian random field theory: `mri_surfcluster` derives the cluster-size
     # null analytically from the smoothness, so we must supply the
     # cluster-forming threshold, sign, subject and hemisphere ourselves (these
     # normally come from the CSD file).
     method_args <- c(
-      "--fwhm", fwhm,            # in mm, as estimated by `mris_fwhm`
-      "--thmin", mcz_thr / 10,   # GRF expects a -log10(p) threshold
-      "--sign", csd_sign,
-      "--subject", fs_template,
-      "--hemi", hemi
+      "--fwhm",
+      fwhm, # in mm, as estimated by `mris_fwhm`
+      "--thmin",
+      mcz_thr / 10, # GRF expects a -log10(p) threshold
+      "--sign",
+      csd_sign,
+      "--subject",
+      fs_template,
+      "--hemi",
+      hemi
     )
   }
 
-  outp_prefix <- paste0(stack_path, ".", MTC_FILE_INFIX[[method]],
-                        ".th", mcz_thr, ".", csd_sign, ".sig.")
+  outp_prefix <- paste0(
+    stack_path,
+    ".",
+    MTC_FILE_INFIX[[method]],
+    ".th",
+    mcz_thr,
+    ".",
+    csd_sign,
+    ".sig."
+  )
 
   pval_mgh_file <- paste0(stack_path, ".-log10p.mgh")
 
-  outp_files <- list("ocn" = paste0(outp_prefix, "ocn.mgh"),
-                     "sum" = paste0(outp_prefix, "cluster.summary"))
+  outp_files <- list(
+    "ocn" = paste0(outp_prefix, "ocn.mgh"),
+    "sum" = paste0(outp_prefix, "cluster.summary")
+  )
 
   # -- Build command -----------------------------------------------------------
   args <- c(
-    "--in",  pval_mgh_file,
+    "--in",
+    pval_mgh_file,
     method_args,
-    "--ocn", outp_files[["ocn"]], # cluster number
-    "--sum", outp_files[["sum"]], # text summary file
-    "--annot", "aparc", # report annotation for max vertex
-    "--cwpvalthresh", cwp_thr, # clusterwise threshold
+    "--ocn",
+    outp_files[["ocn"]], # cluster number
+    "--sum",
+    outp_files[["sum"]], # text summary file
+    "--annot",
+    "aparc", # report annotation for max vertex
+    "--cwpvalthresh",
+    cwp_thr, # clusterwise threshold
     "--no-fixmni", # <do not> fix MNI talairach coordinates
-    "--surf", "white" # get coorindates from surface (white)
+    "--surf",
+    "white" # get coorindates from surface (white)
   )
 
   if (full_surfcluster_output) {
     other_files <- list(
-      "cwsig"  = paste0(outp_prefix, "cluster.mgh"),
-      "vwsig"  = paste0(outp_prefix, "voxel.mgh"),
+      "cwsig" = paste0(outp_prefix, "cluster.mgh"),
+      "vwsig" = paste0(outp_prefix, "voxel.mgh"),
       "oannot" = paste0(outp_prefix, "ocn.annot"),
-      "o"      = paste0(outp_prefix, "masked.mgh")
+      "o" = paste0(outp_prefix, "masked.mgh")
     )
-    args <- c(args,
-      "--cwsig",  other_files[["cwsig"]],
-      "--oannot", other_files[["oannot"]],
-      "--o",      other_files[["o"]]
+    args <- c(
+      args,
+      "--cwsig",
+      other_files[["cwsig"]],
+      "--oannot",
+      other_files[["oannot"]],
+      "--o",
+      other_files[["o"]]
     )
     # `--vwsig` requires `--csd`: mri_surfcluster errors out without it
     if (method == "mcz") args <- c(args, "--vwsig", other_files[["vwsig"]])
@@ -469,43 +572,56 @@ compute_clusters <- function(stack_path,
 
   exit_code <- system2(
     command = "mri_surfcluster",
-    args = shQuote(args),                 # keep paths with spaces intact
-    stdout = if (verbose) "" else FALSE,  # "" -> print, FALSE -> discard
-    stderr = stderr_file                  # always capture, never blindly discard
+    args = shQuote(args), # keep paths with spaces intact
+    stdout = if (verbose) "" else FALSE, # "" -> print, FALSE -> discard
+    stderr = stderr_file # always capture, never blindly discard
   )
 
   # -- Handle stderr -----------------------------------------------------------
   stderr_lines <- readLines(stderr_file, warn = FALSE)
 
   # Filter the known harmless warnings
-  harmless_warnings  <- c(
+  harmless_warnings <- c(
     "supposed to be reproducible but seed not set",
     "reading colortable from annotation file",
-    "colortable with 36 entries read")
+    "colortable with 36 entries read"
+  )
 
   noise_pattern <- paste(harmless_warnings, collapse = "|")
-  real_errors   <- stderr_lines[!grepl(noise_pattern, stderr_lines, fixed = FALSE)]
-  real_errors   <- real_errors[nzchar(trimws(real_errors))]  # drop blank lines
+  real_errors <- stderr_lines[
+    !grepl(noise_pattern, stderr_lines, fixed = FALSE)
+  ]
+  real_errors <- real_errors[nzchar(trimws(real_errors))] # drop blank lines
 
   # -- Check exit code ---------------------------------------------------------
   if (exit_code != 0) {
-    abort_msg <- c("mri_surfcluster failed with exit code {exit_code}.",
-                   "i" = "Method: {.val {method}}, stack: {.file {basename(stack_path)}}")
-    
+    abort_msg <- c(
+      "mri_surfcluster failed with exit code {exit_code}.",
+      "i" = "Method: {.val {method}}, stack: {.file {basename(stack_path)}}"
+    )
+
     if (length(real_errors) > 0) {
       abort_msg <- c(abort_msg, "x" = paste(real_errors, collapse = "\n"))
     } else {
-      abort_msg <- c(abort_msg, "i" = "No stderr captured. Try re-running {.code compute_clusters}.")
+      abort_msg <- c(
+        abort_msg,
+        "i" = "No stderr captured. Try re-running {.code compute_clusters}."
+      )
     }
 
     cli::cli_abort(abort_msg)
   }
 
   if (length(real_errors) > 0) {
-    vw_message(c("!" = "mri_surfcluster stderr:",
-      stats::setNames(real_errors, rep("x", length(real_errors)))), verbose = TRUE)
+    vw_message(
+      c(
+        "!" = "mri_surfcluster stderr:",
+        stats::setNames(real_errors, rep("x", length(real_errors)))
+      ),
+      verbose = TRUE
+    )
   }
-  
+
   ocn_map <- load_mgh(outp_files[["ocn"]])
 
   return(ocn_map)

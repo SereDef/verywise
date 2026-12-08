@@ -32,7 +32,6 @@
 #' @keywords internal
 #'
 resolve_ss_dir <- function(save_ss, outp_dir) {
-
   if (is.character(save_ss)) {
     list(dir = ensure_dir(save_ss, create_if_not = TRUE), save = TRUE)
   } else {
@@ -67,12 +66,21 @@ resolve_ss_dir <- function(save_ss, outp_dir) {
 #'
 #' @keywords internal
 #'
-get_supersubject <- function(subj_dir, ss_file, folder_ids, ss_dir, save_ss,
-                                measure, hemi, fs_template, n_cores, fwhm,
-                                tolerate_surf_not_found, verbose = TRUE) {
-
+get_supersubject <- function(
+  subj_dir,
+  ss_file,
+  folder_ids,
+  ss_dir,
+  save_ss,
+  measure,
+  hemi,
+  fs_template,
+  n_cores,
+  fwhm,
+  tolerate_surf_not_found,
+  verbose = TRUE
+) {
   if (is.null(ss_file)) {
-
     build_supersubject(
       subj_dir = subj_dir,
       folder_ids = folder_ids,
@@ -84,10 +92,9 @@ get_supersubject <- function(subj_dir, ss_file, folder_ids, ss_dir, save_ss,
       fwhmc = paste0("fwhm", fwhm),
       save_rds = save_ss,
       error_cutoff = tolerate_surf_not_found,
-      verbose = verbose)
-
+      verbose = verbose
+    )
   } else {
-
     subset_supersubject(
       supsubj_dir = subj_dir,
       supsubj_file = ss_file,
@@ -97,26 +104,35 @@ get_supersubject <- function(subj_dir, ss_file, folder_ids, ss_dir, save_ss,
       n_cores = n_cores,
       save_rds = save_ss,
       error_cutoff = tolerate_surf_not_found,
-      verbose = verbose)
+      verbose = verbose
+    )
   }
 }
 
 
-probe_data_resolution <- function(subj_surf_dir,
-                                  hemi,
-                                  measure_file,
-                                  fwhmc,
-                                  fs_template) {
-
-  mgh_file_pattern <- paste0("^", hemi, "\\.", measure_file,
-                             ".*\\.fsaverage.*\\.mgh$")
+probe_data_resolution <- function(
+  subj_surf_dir,
+  hemi,
+  measure_file,
+  fwhmc,
+  fs_template
+) {
+  mgh_file_pattern <- paste0(
+    "^",
+    hemi,
+    "\\.",
+    measure_file,
+    ".*\\.fsaverage.*\\.mgh$"
+  )
   hits <- list.files(subj_surf_dir, pattern = mgh_file_pattern)
 
   if (length(hits) == 0L) {
-    vw_error(c("x" = "No {.file fsaverage*.mgh} surface files found in
+    vw_error(c(
+      "x" = "No {.file fsaverage*.mgh} surface files found in
                       {.path {subj_surf_dir}}.",
-               ">" = "Check your {.arg measure}, {.arg hemi} and {.arg fwhm}
-                      settings."))
+      ">" = "Check your {.arg measure}, {.arg hemi} and {.arg fwhm}
+                      settings."
+    ))
   }
 
   # Extract template (fsaverageX) and fwhm tags
@@ -152,7 +168,8 @@ probe_data_resolution <- function(subj_surf_dir,
           ">" = "Please either:",
           " " = "- Resample with {.code mri_surf2surf}",
           " " = "- Rerun FreeSurfer with {.field {fs_template}}",
-          " " = "- Adjust {.arg fs_template} to one of the available templates"))
+          " " = "- Adjust {.arg fs_template} to one of the available templates"
+        ))
       }
     }
 
@@ -165,13 +182,14 @@ probe_data_resolution <- function(subj_surf_dir,
       "!" = "This is fine for model tuning, but it introduces (small) registration
       errors. We therefore recommend using {.field fsaverage} in your final analysis.",
       "!" = "If you want cluster-wise pvalues for this template you will need to
-      run {.code mri_glmfit --sim} to obtain the correct CDS files."))
-    }
+      run {.code mri_glmfit --sim} to obtain the correct CDS files."
+    ))
+  }
 
   # Restrict hits to chosen template
-  idx_tmpl   <- found_templates == tmpl
-  tmpl_hits  <- hits[idx_tmpl]
-  tmpl_fwhm  <- found_fwhm[idx_tmpl]
+  idx_tmpl <- found_templates == tmpl
+  tmpl_hits <- hits[idx_tmpl]
+  tmpl_fwhm <- found_fwhm[idx_tmpl]
 
   # FWHM selection ------------------------------------------------------------
   fh <- fwhmc
@@ -179,8 +197,10 @@ probe_data_resolution <- function(subj_surf_dir,
 
   if (length(available_fwhm) == 0L) {
     if (!is.null(fwhmc) && nzchar(fwhmc)) {
-      cli::cli_warn("No fwhm tag found for template {.val {tmpl}}, ignoring
-                     the requested {.val {fwhmc}}.")
+      cli::cli_warn(
+        "No fwhm tag found for template {.val {tmpl}}, ignoring
+                     the requested {.val {fwhmc}}."
+      )
     }
     fh <- ""
   } else {
@@ -189,12 +209,14 @@ probe_data_resolution <- function(subj_surf_dir,
     } else {
       fh <- available_fwhm[1L]
       if (!is.null(fwhmc) && nzchar(fwhmc) && fwhmc != fh) {
-        cli::cli_warn("Requested fwhm {.val {fwhmc}} not found, using
-                       {.val {fh}} instead.")
+        cli::cli_warn(
+          "Requested fwhm {.val {fwhmc}} not found, using
+                       {.val {fh}} instead."
+        )
       }
     }
   }
-  list(fs_template = tmpl, fwhmc = paste0(fh,'.'))
+  list(fs_template = tmpl, fwhmc = paste0(fh, '.'))
 }
 
 
@@ -224,16 +246,20 @@ probe_data_resolution <- function(subj_surf_dir,
 #'
 #' @keywords internal
 #'
-select_vertices <- function(ss, hemi, fs_template,
-                            apply_cortical_mask = TRUE,
-                            chunk_size = 1000,
-                            problem_verts = flag_cols_with_zero(ss, n_cores = 1L,
-                                                                verbose = verbose),
-                            step = 'Clean and chunk super-subject matrix',
-                            verbose = TRUE) {
-
+select_vertices <- function(
+  ss,
+  hemi,
+  fs_template,
+  apply_cortical_mask = TRUE,
+  chunk_size = 1000,
+  problem_verts = flag_cols_with_zero(ss, n_cores = 1L, verbose = verbose),
+  step = 'Clean and chunk super-subject matrix',
+  verbose = TRUE
+) {
   show_step <- verbose && !is.null(step)
-  if (show_step) cli::cli_progress_step(step, spinner = TRUE)
+  if (show_step) {
+    cli::cli_progress_step(step, spinner = TRUE)
+  }
 
   # Cortical mask
   is_cortex <- if (apply_cortical_mask) {
@@ -244,11 +270,15 @@ select_vertices <- function(ss, hemi, fs_template,
 
   good_verts <- which(!problem_verts & is_cortex)
 
-  if (show_step) cli::cli_progress_done()
+  if (show_step) {
+    cli::cli_progress_done()
+  }
 
-  list(good_verts = good_verts,
-       chunk_seq = make_chunk_sequence(good_verts, chunk_size = chunk_size),
-       n_verts = length(is_cortex))
+  list(
+    good_verts = good_verts,
+    chunk_seq = make_chunk_sequence(good_verts, chunk_size = chunk_size),
+    n_verts = length(is_cortex)
+  )
 }
 
 
@@ -270,16 +300,30 @@ select_vertices <- function(ss, hemi, fs_template,
 #'   reordered `data_list`.
 #'
 #' @noRd
-load_brain_data <- function(data_list, folder_ids, subj_dir, ss_file,
-                            outp_dir, save_ss, measure, hemi, fs_template,
-                            n_cores, fwhm, tolerate_surf_not_found,
-                            apply_cortical_mask, chunk_size, verbose = TRUE,
-                            env = parent.frame()) {
-
+load_brain_data <- function(
+  data_list,
+  folder_ids,
+  subj_dir,
+  ss_file,
+  outp_dir,
+  save_ss,
+  measure,
+  hemi,
+  fs_template,
+  n_cores,
+  fwhm,
+  tolerate_surf_not_found,
+  apply_cortical_mask,
+  chunk_size,
+  verbose = TRUE,
+  env = parent.frame()
+) {
   vw_message("Brain data processing", type = 'step', verbose = verbose)
 
   ss_loc <- resolve_ss_dir(save_ss, outp_dir)
-  if (!ss_loc$save) defer(unlink(ss_loc$dir, recursive = TRUE), envir = env)
+  if (!ss_loc$save) {
+    defer(unlink(ss_loc$dir, recursive = TRUE), envir = env)
+  }
 
   ss <- get_supersubject(
     subj_dir = subj_dir,
@@ -293,34 +337,52 @@ load_brain_data <- function(data_list, folder_ids, subj_dir, ss_file,
     n_cores = n_cores,
     fwhm = fwhm,
     tolerate_surf_not_found = tolerate_surf_not_found,
-    verbose = verbose)
+    verbose = verbose
+  )
 
-  verts <- select_vertices(ss, hemi = hemi, fs_template = fs_template,
-    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
-    verbose = verbose)
+  verts <- select_vertices(
+    ss,
+    hemi = hemi,
+    fs_template = fs_template,
+    apply_cortical_mask = apply_cortical_mask,
+    chunk_size = chunk_size,
+    verbose = verbose
+  )
 
   # Ensure phenotype and super-subject row order match
-  data_list <- match_rows(ss_file = ss$bk, pheno = data_list,
-                          folder_ids = folder_ids)
+  data_list <- match_rows(
+    ss_file = ss$bk,
+    pheno = data_list,
+    folder_ids = folder_ids
+  )
 
-  vw_message(c(">" = "Ready to run {.val {length(verts$good_verts)}} models
-                     (split in {.val2 {length(verts$chunk_seq)}} chunks)."),
-             verbose = verbose)
+  vw_message(
+    c(
+      ">" = "Ready to run {.val {length(verts$good_verts)}} models
+                     (split in {.val2 {length(verts$chunk_seq)}} chunks)."
+    ),
+    verbose = verbose
+  )
 
   c(list(ss = ss), verts, list(data_list = data_list))
 }
 
 
 match_rows <- function(ss_file, pheno, folder_ids) {
+  rownames_file <- sub(
+    '\\.fsaverage\\d*\\.supersubject\\.bk$',
+    '.ss.rownames.csv',
+    ss_file
+  )
 
-  rownames_file <- sub('\\.fsaverage\\d*\\.supersubject\\.bk$',
-                       '.ss.rownames.csv', ss_file)
-
-  ss_rownames <- scan(file = rownames_file,
-                      what = character(), sep = "\n", quiet = TRUE)
+  ss_rownames <- scan(
+    file = rownames_file,
+    what = character(),
+    sep = "\n",
+    quiet = TRUE
+  )
 
   if (!identical(ss_rownames, folder_ids)) {
-
     vw_message(' * matching phenotype with brain surface data')
 
     # There should be no NA in match(ss_rownames, folder_ids) because
@@ -328,16 +390,20 @@ match_rows <- function(ss_file, pheno, folder_ids) {
     # (see build_supersubject and subset_supersubject functions)
     matching_key <- match(ss_rownames, folder_ids)
     if (anyNA(matching_key)) {
-      vw_error("Some rows of the super-subject matrix are not in
-                {.arg folder_id}.")
+      vw_error(
+        "Some rows of the super-subject matrix are not in
+                {.arg folder_id}."
+      )
     }
-    
+
     # Match the row names in ss
     if (inherits(pheno, "data.frame")) {
-       pheno <- pheno[matching_key, ]
+      pheno <- pheno[matching_key, ]
     } else {
       # folder_id should be identical in all dfs (see check_data_list)
-      pheno <- lapply(pheno, function(df) { return(df[matching_key, ])})
+      pheno <- lapply(pheno, function(df) {
+        return(df[matching_key, ])
+      })
     }
 
     # Note the user was already notified and an error should have already occurred

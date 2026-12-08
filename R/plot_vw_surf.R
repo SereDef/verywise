@@ -38,7 +38,7 @@
 #' @param surface Surface mesh: `"pial"` (default) or `"inflated"`.
 #' @param bg_map Background shading: `"sulc"` (default),
 #'   `"curv"`, or `"none"`.
-#' @param fs_template Resolution (fsaverage template). Must match the length 
+#' @param fs_template Resolution (fsaverage template). Must match the length
 #'   of `lh`/`rh`. Default: `"fsaverage"`.
 #' @param fs_home (optional) location of FreeSurfer home for templates.
 #' @param colorbar Logical. Draw a shared colour bar? Default `TRUE`.
@@ -46,7 +46,7 @@
 #' @param colorbar_width Fraction of one brain panel's width reserved for the
 #'   colorbar/density strip, or `NULL` for the mode default
 #'   (static: 0.40, interactive: 0.20).
-#' @param cmap Matplotlib colormap name. 
+#' @param cmap Matplotlib colormap name.
 #' @param roi_outline Character vector of DK/aparc region names to outline
 #'   with contour lines (e.g. `c("superiorfrontal", "precentral")`),
 #'   or `NULL` for no ROI overlay.
@@ -57,13 +57,13 @@
 #' @param cell_px Brain panel size in pixels: a single number, a length-2 vector
 #'   \code{c(width, height)}, or `NULL` for the renderer's default
 #'   (static: 400x440, interactive: 500x350).
-#' 
+#'
 #' @return Invisibly: `to_file` path (static) or the temp HTML
 #'   file path (interactive). Called primarily for the side-effect.
 #'
 #' @examples
 #' \dontrun{
-#' # interactive (opens in Viewer / browser) with file 
+#' # interactive (opens in Viewer / browser) with file
 #' plot_vw_surf(lh = 'path/to/lh.coef.mgh', fs_template = "fsaverage5")
 #'
 #' # static PNG (4 views, 300 dpi...) with vector objects
@@ -82,63 +82,78 @@
 #'
 #' @export
 plot_vw_surf <- function(
-    lh = NULL,
-    rh = NULL,
-    lh_mask = NULL,
-    rh_mask = NULL,
-    vmin = NULL,
-    vmax = NULL,
-    views = 'all',
-    surface = c("pial", "inflated"),
-    bg_map = c("sulc", "curv", "none"),
-    fs_template = "fsaverage",
-    fs_home = NULL,
-    colorbar = TRUE,
-    colorbar_label = NULL,
-    colorbar_width = NULL,
-    cmap = NULL,
-    roi_outline = NULL,
-    title = NULL,
-    to_file = NULL,
-    dpi = 150L,
-    cell_px = NULL) {
-
+  lh = NULL,
+  rh = NULL,
+  lh_mask = NULL,
+  rh_mask = NULL,
+  vmin = NULL,
+  vmax = NULL,
+  views = 'all',
+  surface = c("pial", "inflated"),
+  bg_map = c("sulc", "curv", "none"),
+  fs_template = "fsaverage",
+  fs_home = NULL,
+  colorbar = TRUE,
+  colorbar_label = NULL,
+  colorbar_width = NULL,
+  cmap = NULL,
+  roi_outline = NULL,
+  title = NULL,
+  to_file = NULL,
+  dpi = 150L,
+  cell_px = NULL
+) {
   # --- initialise Python renderer (once per session) -----------------------
 
   init_surf_python()
 
   # --- input validation ----------------------------------------------------
-  if (is.null(lh) && is.null(rh))
+  if (is.null(lh) && is.null(rh)) {
     vw_error("At least one of `lh` or `rh` must be supplied.")
-  
+  }
+
   if (!is.null(to_file)) {
     if (!grepl("\\.png$", to_file, ignore.case = TRUE)) {
       vw_error("Output file name must end in '.png'.")
     }
   }
-      
-  surface <- match.arg(surface)
-  bg_map  <- match.arg(bg_map)
 
-  valid_views <- c("lateral", "dorsal", "anterior", 
-                   "medial", "ventral", "posterior")
+  surface <- match.arg(surface)
+  bg_map <- match.arg(bg_map)
+
+  valid_views <- c(
+    "lateral",
+    "dorsal",
+    "anterior",
+    "medial",
+    "ventral",
+    "posterior"
+  )
   if (identical(views, 'all')) {
     views <- if (!is.null(to_file)) valid_views else 'lateral'
   } else {
     bad_views <- setdiff(views, valid_views)
-    if (length(bad_views))
-        vw_error(c("Invalid view{?s}: {bad_views}",
-        "i" = "Please choose from {.or {.strong {valid_views}}}"))
+    if (length(bad_views)) {
+      vw_error(c(
+        "Invalid view{?s}: {bad_views}",
+        "i" = "Please choose from {.or {.strong {valid_views}}}"
+      ))
+    }
   }
 
-  if (!is.null(roi_outline)){
-    valid_rois <- locate_roi()$roi_label  
+  if (!is.null(roi_outline)) {
+    valid_rois <- locate_roi()$roi_label
     bad_rois <- setdiff(roi_outline, valid_rois)
-    if (length(bad_rois))
-        vw_error(c("Invalid ROI{?s}: {bad_rois}",
-        "i" = "Please choose from {.or {.strong {valid_rois[!is.na(valid_rois)]}}}"))
+    if (length(bad_rois)) {
+      vw_error(c(
+        "Invalid ROI{?s}: {bad_rois}",
+        "i" = "Please choose from {.or {.strong {valid_rois[!is.na(valid_rois)]}}}"
+      ))
+    }
     if (is.null(fs_home)) {
-      vw_error("We currently only support ROI outlines from FreeSurfer aparc, please provide `fs_home`")
+      vw_error(
+        "We currently only support ROI outlines from FreeSurfer aparc, please provide `fs_home`"
+      )
     }
     roi_outline <- as.list(roi_outline)
   }
@@ -151,46 +166,49 @@ plot_vw_surf <- function(
 
   where_is_my_mesh <- resolve_mesh(fs_template, fs_home)
 
-  args <- list(lh = lh,
-               rh = rh,
-          lh_mask = lh_mask,
-          rh_mask = rh_mask,
-             vmin = vmin,
-             vmax = vmax,
-            views = as.list(views),
-          surface = surface,
-      bg_map_type = bg_map,
-      fs_template = fs_template,
-          fs_home = where_is_my_mesh,  # NULL: Python None (nilearn download)
-         colorbar = colorbar,
-   colorbar_label = colorbar_label,
-   colorbar_width = colorbar_width,
-             cmap = cmap,
-        roi_names = roi_outline,
-            title = title,
-          cell_px = cell_px
+  args <- list(
+    lh = lh,
+    rh = rh,
+    lh_mask = lh_mask,
+    rh_mask = rh_mask,
+    vmin = vmin,
+    vmax = vmax,
+    views = as.list(views),
+    surface = surface,
+    bg_map_type = bg_map,
+    fs_template = fs_template,
+    fs_home = where_is_my_mesh, # NULL: Python None (nilearn download)
+    colorbar = colorbar,
+    colorbar_label = colorbar_label,
+    colorbar_width = colorbar_width,
+    cmap = cmap,
+    roi_names = roi_outline,
+    title = title,
+    cell_px = cell_px
   )
 
   if (!is.null(to_file)) {
-
     out_dir <- dirname(normalizePath(to_file, mustWork = FALSE))
 
-    if (!dir.exists(out_dir))
+    if (!dir.exists(out_dir)) {
       dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+    }
 
-    do.call(reticulate::py$vw_surf_static_plotly,
-            c(args, list(output_file = to_file, dpi = as.integer(dpi))))
-    
+    do.call(
+      reticulate::py$vw_surf_static_plotly,
+      c(args, list(output_file = to_file, dpi = as.integer(dpi)))
+    )
+
     vw_message("\u2714 Brain map saved to: {.file {to_file}}")
 
     return(invisible(to_file))
-
   } else {
-
     tmp_html <- tempfile(fileext = ".html")
 
-    do.call(reticulate::py$vw_surf_interactive,
-            c(args, list(output_html = tmp_html)))
+    do.call(
+      reticulate::py$vw_surf_interactive,
+      c(args, list(output_html = tmp_html))
+    )
 
     viewer <- getOption("viewer", utils::browseURL)
     viewer(tmp_html)

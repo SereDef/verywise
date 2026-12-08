@@ -25,7 +25,6 @@
 #' @author Serena Defina, 2026.
 #'
 unpack_formula <- function(formula, df, return_X = FALSE) {
-
   # 1. Drop random terms (if present)
   formula <- reformulas::nobars(formula)
 
@@ -36,12 +35,16 @@ unpack_formula <- function(formula, df, return_X = FALSE) {
   # `run_vw_lm()`) is not in the phenotype data: a numeric placeholder is
   # enough to get the design matrix column names
   brain_rhs <- setdiff(grep("^vw_", all.vars(rhs), value = TRUE), names(df))
-  for (v in brain_rhs) df[[v]] <- rep(1, nrow(df))
+  for (v in brain_rhs) {
+    df[[v]] <- rep(1, nrow(df))
+  }
 
   # 3. Build design matrix
   X <- stats::model.matrix(rhs, data = df)
 
-  if (return_X) return(X) else {
+  if (return_X) {
+    return(X)
+  } else {
     # Extract term names
     fixed_terms <- colnames(X)
     return(fixed_terms)
@@ -76,14 +79,14 @@ unpack_formula <- function(formula, df, return_X = FALSE) {
 #' @keywords internal
 #'
 unpack_fastlmm_formula <- function(formula) {
-
   bars <- reformulas::findbars(formula)
 
   if (!length(bars)) {
     vw_error(c(
       "x" = "{.arg formula} has no random effect.",
       ">" = "Add a random intercept, e.g. {.code + (1 | id)}, or use
-             {.fn run_vw_lm} for a single-level model."))
+             {.fn run_vw_lm} for a single-level model."
+    ))
   }
 
   if (length(bars) > 1L) {
@@ -91,7 +94,8 @@ unpack_fastlmm_formula <- function(formula) {
       "x" = "{.arg formula} has {.val {length(bars)}} random-effect terms.",
       "i" = "{.fn run_vw_fastlmm} solves a single random intercept in closed
              form, which needs exactly one grouping factor.",
-      ">" = "Use {.fn run_vw_lmm} for crossed or nested random effects."))
+      ">" = "Use {.fn run_vw_lmm} for crossed or nested random effects."
+    ))
   }
 
   bar <- bars[[1]]
@@ -106,7 +110,8 @@ unpack_fastlmm_formula <- function(formula) {
              {.code ({deparse(lhs)} | {deparse(rhs)})}.",
       "i" = "{.fn run_vw_fastlmm} only supports a random intercept,
              {.code (1 | group)}.",
-      ">" = "Use {.fn run_vw_lmm} for random slopes."))
+      ">" = "Use {.fn run_vw_lmm} for random slopes."
+    ))
   }
 
   if (!is.name(rhs)) {
@@ -116,11 +121,11 @@ unpack_fastlmm_formula <- function(formula) {
       "i" = "{.fn run_vw_fastlmm} needs one grouping factor; nested
              ({.code a/b}) and interaction ({.code a:b}) groupings are not
              supported.",
-      ">" = "Use {.fn run_vw_lmm}, or precompute the grouping as one column."))
+      ">" = "Use {.fn run_vw_lmm}, or precompute the grouping as one column."
+    ))
   }
 
-  list(formula = reformulas::nobars(formula),
-       group = as.character(rhs))
+  list(formula = reformulas::nobars(formula), group = as.character(rhs))
 }
 
 
@@ -144,7 +149,6 @@ unpack_fastlmm_formula <- function(formula) {
 #' @keywords internal
 #'
 get_brain_role <- function(formula) {
-
   has_lhs <- length(formula) == 3L
 
   lhs <- if (has_lhs) all.vars(formula[[2L]]) else character(0)
@@ -162,22 +166,28 @@ get_brain_role <- function(formula) {
   }
 
   if (length(brain_lhs) > 0L) {
-    vw_error(c("x" = "Brain measures found on both sides of `formula`:
+    vw_error(c(
+      "x" = "Brain measures found on both sides of `formula`:
                       {.val {c(brain_lhs, brain_rhs)}}.",
-               "i" = "Only one brain measure per model is supported, either as
-                      the outcome or as the exposure."))
+      "i" = "Only one brain measure per model is supported, either as
+                      the outcome or as the exposure."
+    ))
   }
 
   if (length(brain_rhs) > 1L) {
-    vw_error(c("x" = "More than one brain measure on the right-hand side of
+    vw_error(c(
+      "x" = "More than one brain measure on the right-hand side of
                       `formula`: {.val {brain_rhs}}.",
-               "i" = "Only one brain measure per model is supported."))
+      "i" = "Only one brain measure per model is supported."
+    ))
   }
 
   if (length(lhs) != 1L) {
-    vw_error(c("x" = "When the brain measure is the exposure, `formula` needs a
+    vw_error(c(
+      "x" = "When the brain measure is the exposure, `formula` needs a
                       single (phenotype) outcome variable on its left-hand side.",
-               "i" = "For example: {.code bmi ~ {brain_rhs} + age + sex}."))
+      "i" = "For example: {.code bmi ~ {brain_rhs} + age + sex}."
+    ))
   }
 
   list(role = "exposure", var = brain_rhs, outcome = lhs)

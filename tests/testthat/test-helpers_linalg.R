@@ -24,12 +24,18 @@ test_that("sum_rows_by_group orders by group number, not by label text", {
   got <- verywise:::sum_rows_by_group(X, g, 12L)
 
   # group k holds exactly the value at the position where g == k
-  for (k in 1:12) expect_equal(got[k, 1], X[which(g == k), 1], info = k)
+  for (k in 1:12) {
+    expect_equal(got[k, 1], X[which(g == k), 1], info = k)
+  }
 })
 
 test_that("sum_rows_by_group errors on a non-contiguous group index", {
   X <- matrix(1:4, ncol = 1L)
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, verywise:::sum_rows_by_group(X, c(1L, 1L, 3L, 3L), 3L))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    verywise:::sum_rows_by_group(X, c(1L, 1L, 3L, 3L), 3L)
+  )
 })
 
 
@@ -41,9 +47,9 @@ test_that("compute_chol returns the upper Cholesky factor", {
 })
 
 test_that("compute_chol returns NULL for (nearly) singular matrices", {
-  expect_null(compute_chol(matrix(c(1, 2, 2, 1), 2)))       # indefinite
-  expect_null(compute_chol(matrix(1, 2, 2)))                # singular
-  expect_null(compute_chol(diag(c(1, 1e-30))))              # near-singular
+  expect_null(compute_chol(matrix(c(1, 2, 2, 1), 2))) # indefinite
+  expect_null(compute_chol(matrix(1, 2, 2))) # singular
+  expect_null(compute_chol(diag(c(1, 1e-30)))) # near-singular
   expect_null(compute_chol(matrix(numeric(0), 0, 0)))
 })
 
@@ -59,8 +65,10 @@ test_that("invert_sym_batched inverts one small matrix per vertex", {
   for (q in 1:3) {
     mats <- lapply(seq_len(k), \(v) crossprod(matrix(rnorm(4 * q), 4, q)))
     S <- matrix(list(), q, q)
-    for (j in seq_len(q)) for (l in seq_len(q)) {
-      S[[j, l]] <- vapply(mats, \(m) m[j, l], numeric(1))
+    for (j in seq_len(q)) {
+      for (l in seq_len(q)) {
+        S[[j, l]] <- vapply(mats, \(m) m[j, l], numeric(1))
+      }
     }
 
     inv <- invert_sym_batched(S)

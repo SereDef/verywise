@@ -30,12 +30,16 @@ test_that("run_vw_slowlmm rejects a formula without random effects", {
   fs3_dir <- test_path("fixtures", "fs3")
   fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_slowlmm(
-    formula = vw_area ~ sex + age,
-    pheno = fs3_pheno,
-    subj_dir = fs3_dir,
-    outp_dir = withr::local_tempdir(),
-    fs_template = "fsaverage3",
-    verbose = FALSE
-  ))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_slowlmm(
+      formula = vw_area ~ sex + age,
+      pheno = fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = withr::local_tempdir(),
+      fs_template = "fsaverage3",
+      verbose = FALSE
+    )
+  )
 })

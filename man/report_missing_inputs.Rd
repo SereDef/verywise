@@ -10,7 +10,7 @@ report_missing_inputs(
   header,
   warn_message,
   error_message = warn_message,
-  error_hint = "",
+  error_hint = NULL,
   error_cutoff = 20,
   mangle_spaces = FALSE
 )

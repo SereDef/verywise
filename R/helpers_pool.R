@@ -52,7 +52,7 @@
 #'   float.
 #' @param cov_eff An optional vector or fixed effect term indices for which to extract
 #'   a covariance (used in simple slope analyses).
-#' 
+#'
 #' @note
 #' Used inside \code{\link{run_vw_lmm}}.
 #'
@@ -62,7 +62,7 @@
 #'
 #' @author Serena Defina, 2024.
 #'
-#' 
+#'
 #'
 #' @references
 #' Rubin, D.B. (1987). \emph{Multiple Imputation for Nonresponse in Surveys}.
@@ -70,26 +70,34 @@
 #' Luke, S.G. (2017). *Evaluating significance in linear mixed-effects models in R.*
 #' Behavior research methods, 49(4), 1494-1502.
 #' @noRd
-pool_vertex <- function(out_stats, m, n_terms,
-                    pvalue_method = "t-as-z",
-                    min_pvalue =  2^-149,
-                    cov_eff = NULL
-                    ) {
-  
+pool_vertex <- function(
+  out_stats,
+  m,
+  n_terms,
+  pvalue_method = "t-as-z",
+  min_pvalue = 2^-149,
+  cov_eff = NULL
+) {
   fails <- Filter(Negate(is.null), lapply(out_stats, `[[`, "error"))
-  num_failed <- length(fails)                                                                 
-                                                                                               
-  if (num_failed > 0) {                                                                        
-    error_msg <- paste(unique(unlist(fails)), collapse = " || ")                              
-    prefix <- if (m == 1) "Model failed" else paste(num_failed, "/", m, "imputations failed")  
+  num_failed <- length(fails)
+
+  if (num_failed > 0) {
+    error_msg <- paste(unique(unlist(fails)), collapse = " || ")
+    prefix <- if (m == 1) {
+      "Model failed"
+    } else {
+      paste(num_failed, "/", m, "imputations failed")
+    }
     return(paste0(prefix, ". Errors: ", error_msg))
   }
 
   if (pvalue_method != "t-as-z") {
     # TODO: https://www.r-bloggers.com/2014/02/three-ways-to-get-parameter-specific-p-values-from-lmer/
     # Wald chi-square tests / Satterthwaite approximation
-    cli::cli_warn("p-value method {.val {pvalue_method}} is not supported for
-                   mixed models; {.val t-as-z} was used.")
+    cli::cli_warn(
+      "p-value method {.val {pvalue_method}} is not supported for
+                   mixed models; {.val t-as-z} was used."
+    )
   }
 
   # Pool estimates and standard errors (Rubin's rules). `pool_chunk()` is the
@@ -97,23 +105,26 @@ pool_vertex <- function(out_stats, m, n_terms,
   # one-column "chunk" (i.e. one vertex).
   pooled <- pool_chunk(
     qhat = lapply(out_stats, function(o) matrix(o$stats$qhat, nrow = n_terms)),
-    se   = lapply(out_stats, function(o) matrix(o$stats$se,   nrow = n_terms)),
+    se = lapply(out_stats, function(o) matrix(o$stats$se, nrow = n_terms)),
     m = m,
     df_com = Inf, # degrees of freedom are not defined for `lmer` models
     pvalue_method = "t-as-z",
-    min_pvalue = min_pvalue)
+    min_pvalue = min_pvalue
+  )
 
   if (m == 1) {
     out_stats <- out_stats[[1]]
     # No pooling needed, just reformat output
     return(
-      list(coef = pooled$coef[, 1],
-           se = pooled$se[, 1], # t = pooled$t[, 1],
-           p = pooled$p[, 1],
-           resid = as.vector(out_stats$resid),
-           mfit = out_stats$model_fit,
-           cov = out_stats$cov,
-           warning = paste(out_stats$warning, collapse = " || "))
+      list(
+        coef = pooled$coef[, 1],
+        se = pooled$se[, 1], # t = pooled$t[, 1],
+        p = pooled$p[, 1],
+        resid = as.vector(out_stats$resid),
+        mfit = out_stats$model_fit,
+        cov = out_stats$cov,
+        warning = paste(out_stats$warning, collapse = " || ")
+      )
     )
   }
 
@@ -123,10 +134,18 @@ pool_vertex <- function(out_stats, m, n_terms,
 
   if (warning_count > 0) {
     # Replace only floating point numbers with <NUM>
-    normalized_warnings <- gsub("\\b\\d+\\.\\d+(e[+-]?\\d+)?\\b", "<NUM>",
-                                unlist(warnings, use.names = FALSE))
-    warning_msg <- paste(warning_count, " / ", m, " imputations gave Warning(s): ",
-                         paste(unique(normalized_warnings), collapse = " || "))
+    normalized_warnings <- gsub(
+      "\\b\\d+\\.\\d+(e[+-]?\\d+)?\\b",
+      "<NUM>",
+      unlist(warnings, use.names = FALSE)
+    )
+    warning_msg <- paste(
+      warning_count,
+      " / ",
+      m,
+      " imputations gave Warning(s): ",
+      paste(unique(normalized_warnings), collapse = " || ")
+    )
   } else {
     warning_msg <- ""
   }
@@ -149,15 +168,22 @@ pool_vertex <- function(out_stats, m, n_terms,
     pooled_cov <- NULL
   }
 
-  list(coef = pooled$coef[, 1],
-       se = pooled$se[, 1],
-       p = pooled$p[, 1],
-       # Average residuals across imputed datasets
-       resid = colMeans(do.call(rbind, lapply(out_stats, `[[`, 'resid')), na.rm=TRUE),
-       # Average fit statistics across imputed datasets
-       mfit = colMeans(do.call(rbind, lapply(out_stats, `[[`, 'model_fit')), na.rm=TRUE),
-       cov = pooled_cov,
-       warning = warning_msg
+  list(
+    coef = pooled$coef[, 1],
+    se = pooled$se[, 1],
+    p = pooled$p[, 1],
+    # Average residuals across imputed datasets
+    resid = colMeans(
+      do.call(rbind, lapply(out_stats, `[[`, 'resid')),
+      na.rm = TRUE
+    ),
+    # Average fit statistics across imputed datasets
+    mfit = colMeans(
+      do.call(rbind, lapply(out_stats, `[[`, 'model_fit')),
+      na.rm = TRUE
+    ),
+    cov = pooled_cov,
+    warning = warning_msg
   )
 }
 
@@ -192,21 +218,19 @@ pool_vertex <- function(out_stats, m, n_terms,
 #'
 #' @author Serena Defina, 2026.
 #' @noRd
-pool_chunk <- function(qhat,
-                         se,
-                         m = length(qhat),
-                         df_com = Inf,
-                         pvalue_method = "t",
-                         min_pvalue = 2^-149) {
-
+pool_chunk <- function(
+  qhat,
+  se,
+  m = length(qhat),
+  df_com = Inf,
+  pvalue_method = "t",
+  min_pvalue = 2^-149
+) {
   if (m == 1L) {
-
     coef <- qhat[[1]]
     se_p <- se[[1]]
     df <- df_com
-
   } else {
-
     # Pooled coefficient
     coef <- Reduce(`+`, qhat) / m
     # Within-imputation variance (mean squared SE)
@@ -219,7 +243,11 @@ pool_chunk <- function(qhat,
     se_p <- sqrt(tvar)
 
     # Barnard-Rubin adjusted degrees of freedom
-    df <- compute_barnard_rubin_df(lambda = (1 + 1 / m) * b / tvar, m = m, dfcom = df_com)
+    df <- compute_barnard_rubin_df(
+      lambda = (1 + 1 / m) * b / tvar,
+      m = m,
+      dfcom = df_com
+    )
   }
 
   tval <- coef / se_p
@@ -252,8 +280,9 @@ pool_chunk <- function(qhat,
 #' @keywords internal
 #' @noRd
 pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
-
-  if (m == 1) return(matrix(cov_w[[1]], nrow = 1L))
+  if (m == 1) {
+    return(matrix(cov_w[[1]], nrow = 1L))
+  }
 
   # Within-imputation covariance
   ubar_cov <- Reduce(`+`, cov_w) / m

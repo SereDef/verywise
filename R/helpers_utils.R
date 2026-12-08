@@ -57,8 +57,10 @@ require_packages <- function(..., call_fn = 'verywise') {
   missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1L), quietly = TRUE)]
 
   if (length(missing)) {
-    vw_error(c("The {.fn {call_fn}} function requires the {.pkg {missing}} package{?s}.",
-               ">" ="Install {?it/them} with: {.code install.packages({deparse(missing)})}"))
+    vw_error(c(
+      "The {.fn {call_fn}} function requires the {.pkg {missing}} package{?s}.",
+      ">" = "Install {?it/them} with: {.code install.packages({deparse(missing)})}"
+    ))
   }
 
   invisible(NULL)
@@ -70,36 +72,46 @@ require_packages <- function(..., call_fn = 'verywise') {
 with_seed <- function(seed, expr) {
   env <- globalenv()
   had_seed <- exists(".Random.seed", envir = env, inherits = FALSE)
-  if (had_seed) old_seed <- get(".Random.seed", envir = env, inherits = FALSE)
-  on.exit({
-    if (had_seed) {
-      assign(".Random.seed", old_seed, envir = env)
-    } else if (exists(".Random.seed", envir = env, inherits = FALSE)) {
-      rm(".Random.seed", envir = env)
-    }
-  }, add = TRUE)
+  if (had_seed) {
+    old_seed <- get(".Random.seed", envir = env, inherits = FALSE)
+  }
+  on.exit(
+    {
+      if (had_seed) {
+        assign(".Random.seed", old_seed, envir = env)
+      } else if (exists(".Random.seed", envir = env, inherits = FALSE)) {
+        rm(".Random.seed", envir = env)
+      }
+    },
+    add = TRUE
+  )
   set.seed(seed)
   expr
 }
 
 
-ensure_dir <- function(dir_path, create_if_not = FALSE) { # file_exists = NULL
+ensure_dir <- function(dir_path, create_if_not = FALSE) {
+  # file_exists = NULL
 
   param_name <- deparse(substitute(dir_path))
 
   if (param_name == "outp_dir" & is.null(dir_path)) {
     outp_dir <- file.path(getwd(), "verywise_results")
-    vw_message(c("!"="output directory unspecified, which is not recommended.",
-                 "i"="You can find the results at {.file {outp_dir}}"))
+    vw_message(c(
+      "!" = "output directory unspecified, which is not recommended.",
+      "i" = "You can find the results at {.file {outp_dir}}"
+    ))
     dir.create(outp_dir, showWarnings = FALSE)
     return(outp_dir)
   }
 
   if (!dir.exists(dir_path)) {
     if (create_if_not) {
-      vw_message(c("!"="`{param_name}` specified ({.file {dir_path}}) does not exist.",
-                   " "= "I'll try to create it."))
-      dir.create(dir_path, recursive=TRUE)
+      vw_message(c(
+        "!" = "`{param_name}` specified ({.file {dir_path}}) does not exist.",
+        " " = "I'll try to create it."
+      ))
+      dir.create(dir_path, recursive = TRUE)
     } else {
       vw_error("`{param_name}` specified ({.file {dir_path}}) does not exist.")
     }
@@ -137,19 +149,21 @@ ensure_dir <- function(dir_path, create_if_not = FALSE) { # file_exists = NULL
 remove_files <- function(paths) {
   paths <- paths[!is.na(paths)]
   existing <- paths[file.exists(paths)]
-  if (!length(existing)) return(invisible(logical(0)))
+  if (!length(existing)) {
+    return(invisible(logical(0)))
+  }
   invisible(file.remove(existing))
 }
 
 
 # ============================== Pipeline glue ================================
 
-
 write_stack_names <- function(fixed_terms, outp_dir) {
-
-  stack_ids <- data.frame("stack_number" = seq_along(fixed_terms),
-                          "stack_name" = as.character(fixed_terms),
-                          stringsAsFactors = FALSE)
+  stack_ids <- data.frame(
+    "stack_number" = seq_along(fixed_terms),
+    "stack_name" = as.character(fixed_terms),
+    stringsAsFactors = FALSE
+  )
 
   stack_file <- file.path(outp_dir, "stack_names.txt")
 
@@ -164,7 +178,8 @@ write_stack_names <- function(fixed_terms, outp_dir) {
         "i" = "Results are never overwritten by mistake: use a different
                output directory for each model.",
         ">" = "If you meant to overwrite them, delete the existing
-               {.file stack_names.txt} file first."))
+               {.file stack_names.txt} file first."
+      ))
     }
   } else {
     # Write it
@@ -189,12 +204,20 @@ write_stack_names <- function(fixed_terms, outp_dir) {
 read_stack_names <- function(res_dir, call = rlang::caller_env()) {
   stack_file <- file.path(res_dir, "stack_names.txt")
   if (!file.exists(stack_file)) {
-    vw_error(c("x" = "Cannot find {.file stack_names.txt} in {.path {res_dir}}.",
-               "i" = "Is this a {.pkg verywise} results directory?"),
-             call = call)
+    vw_error(
+      c(
+        "x" = "Cannot find {.file stack_names.txt} in {.path {res_dir}}.",
+        "i" = "Is this a {.pkg verywise} results directory?"
+      ),
+      call = call
+    )
   }
-  utils::read.table(stack_file, header = TRUE, sep = "\t",
-                    stringsAsFactors = FALSE)
+  utils::read.table(
+    stack_file,
+    header = TRUE,
+    sep = "\t",
+    stringsAsFactors = FALSE
+  )
 }
 
 #' @rdname read_stack_names
@@ -202,9 +225,13 @@ read_stack_names <- function(res_dir, call = rlang::caller_env()) {
 find_stack <- function(res_dir, term, call = rlang::caller_env()) {
   stacks <- read_stack_names(res_dir, call = call)
   if (!term %in% stacks$stack_name) {
-    vw_error(c("x" = "Term {.val {term}} is not in {.file stack_names.txt}.",
-               "i" = "Available terms: {.or {.val {stacks$stack_name}}}."),
-             call = call)
+    vw_error(
+      c(
+        "x" = "Term {.val {term}} is not in {.file stack_names.txt}.",
+        "i" = "Available terms: {.or {.val {stacks$stack_name}}}."
+      ),
+      call = call
+    )
   }
   paste0("stack", stacks$stack_number[stacks$stack_name == term])
 }
@@ -229,23 +256,39 @@ find_stack <- function(res_dir, term, call = rlang::caller_env()) {
 #'
 #' @keywords internal
 describe_weights <- function(weights, w = NULL) {
-
-  if (is.null(weights)) return("none")
+  if (is.null(weights)) {
+    return("none")
+  }
 
   desc <- if (is.character(weights)) {
     paste0("column '", weights, "'")
   } else {
-    paste0("numeric vector (", length(weights), " value",
-           if (length(weights) == 1) "" else "s", ")")
+    paste0(
+      "numeric vector (",
+      length(weights),
+      " value",
+      if (length(weights) == 1) "" else "s",
+      ")"
+    )
   }
 
   w <- suppressWarnings(as.numeric(w))
   w <- w[is.finite(w)]
 
-  if (!length(w)) return(desc)
+  if (!length(w)) {
+    return(desc)
+  }
 
-  paste0(desc, ", sum = ", signif(sum(w), 6),
-         ", range = [", signif(min(w), 4), ", ", signif(max(w), 4), "]")
+  paste0(
+    desc,
+    ", sum = ",
+    signif(sum(w), 6),
+    ", range = [",
+    signif(min(w), 4),
+    ", ",
+    signif(max(w), 4),
+    "]"
+  )
 }
 
 
@@ -273,42 +316,87 @@ defer <- function(expr, envir = parent.frame()) {
 #'   `tfce_control`, `n_cores`, and the `start_time` of the run.
 #'
 #' @noRd
-start_pipeline <- function(call_fn, subj_dir, outp_dir, hemi, measure,
-                           fs_template, mtc, tfce_control = NULL, seed,
-                           chunk_size, n_cores, fwhm, mcz_thr, cwp_thr,
-                           FS_HOME, verbose = TRUE, env = parent.frame()) {
+start_pipeline <- function(
+  call_fn,
+  subj_dir,
+  outp_dir,
+  hemi,
+  measure,
+  fs_template,
+  mtc,
+  tfce_control = NULL,
+  seed,
+  chunk_size,
+  n_cores,
+  fwhm,
+  mcz_thr,
+  cwp_thr,
+  FS_HOME,
+  verbose = TRUE,
+  env = parent.frame()
+) {
+  vw_message(
+    "User input validation and set-up",
+    type = 'step',
+    verbose = verbose
+  )
 
-  vw_message("User input validation and set-up", type = 'step', verbose = verbose)
-
-  if (verbose) cli::cli_progress_step('Input and output paths', spinner = TRUE)
+  if (verbose) {
+    cli::cli_progress_step('Input and output paths', spinner = TRUE)
+  }
 
   subj_dir <- ensure_dir(subj_dir)
   outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
 
   ss_file <- check_ss_exists(subj_dir, hemi, measure, fs_template)
 
-  if (verbose) cli::cli_progress_step('Check settings and prepare environment',
-                                      spinner = TRUE)
+  if (verbose) {
+    cli::cli_progress_step(
+      'Check settings and prepare environment',
+      spinner = TRUE
+    )
+  }
 
   mtc <- check_mtc(mtc, call_fn = call_fn)
 
   if ("tfce" %in% mtc) {
-    tfce_control <- check_tfce_control(tfce_control, fs_template = fs_template,
-                                       hemi = hemi, FS_HOME = FS_HOME,
-                                       verbose = verbose)
+    tfce_control <- check_tfce_control(
+      tfce_control,
+      fs_template = fs_template,
+      hemi = hemi,
+      FS_HOME = FS_HOME,
+      verbose = verbose
+    )
   }
 
-  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
-    n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
-    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
+  n_cores <- check_common_args(
+    seed = seed,
+    chunk_size = chunk_size,
+    n_cores = n_cores,
+    mtc = mtc,
+    fwhm = fwhm,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    FS_HOME = FS_HOME,
+    verbose = verbose
+  )
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   old_opts <- prepare_session(seed)
   defer(options(old_opts), envir = env)
 
-  list(subj_dir = subj_dir, outp_dir = outp_dir, ss_file = ss_file, mtc = mtc,
-       tfce_control = tfce_control, n_cores = n_cores, start_time = Sys.time())
+  list(
+    subj_dir = subj_dir,
+    outp_dir = outp_dir,
+    ss_file = ss_file,
+    mtc = mtc,
+    tfce_control = tfce_control,
+    n_cores = n_cores,
+    start_time = Sys.time()
+  )
 }
 
 
@@ -316,8 +404,10 @@ start_pipeline <- function(call_fn, subj_dir, outp_dir, hemi, measure,
 #' @noRd
 check_template_terms <- function(template_terms, fixed_terms) {
   if (!identical(template_terms, fixed_terms)) {
-    vw_error(c("x" = "Unexpected model terms: {.val {template_terms}}.",
-               "i" = "Expected: {.val {fixed_terms}}."))
+    vw_error(c(
+      "x" = "Unexpected model terms: {.val {template_terms}}.",
+      "i" = "Expected: {.val {fixed_terms}}."
+    ))
   }
   invisible(TRUE)
 }
@@ -327,9 +417,13 @@ check_template_terms <- function(template_terms, fixed_terms) {
 #' @noRd
 report_dropped_obs <- function(n_obs, n_obs_effective, verbose = TRUE) {
   if (n_obs_effective < n_obs) {
-    vw_message(c("!" = "{.warn {n_obs - n_obs_effective}} observation{?s} dropped
-                        due to missing values in the model variables."),
-               verbose = verbose)
+    vw_message(
+      c(
+        "!" = "{.warn {n_obs - n_obs_effective}} observation{?s} dropped
+                        due to missing values in the model variables."
+      ),
+      verbose = verbose
+    )
   }
   invisible(NULL)
 }
@@ -346,25 +440,42 @@ report_dropped_obs <- function(n_obs, n_obs_effective, verbose = TRUE) {
 #' @param packages Packages to load on the workers.
 #'
 #' @noRd
-run_chunks <- function(chunk_seq, chunk_fun, label, progress_file, n_cores,
-                       seed, packages = "bigstatsr", verbose = TRUE) {
-
-  on.exit(if (file.exists(progress_file)) file.remove(progress_file), add = TRUE)
+run_chunks <- function(
+  chunk_seq,
+  chunk_fun,
+  label,
+  progress_file,
+  n_cores,
+  seed,
+  packages = "bigstatsr",
+  verbose = TRUE
+) {
+  on.exit(
+    if (file.exists(progress_file)) file.remove(progress_file),
+    add = TRUE
+  )
 
   if (verbose) {
-    cli::cli_progress_step("Fitting {label}... this may take some time",
-                           spinner = TRUE)
-    vw_message(c("i" = "Check the {.file {basename(progress_file)}} file for updates."))
+    cli::cli_progress_step(
+      "Fitting {label}... this may take some time",
+      spinner = TRUE
+    )
+    vw_message(c(
+      "i" = "Check the {.file {basename(progress_file)}} file for updates."
+    ))
   }
 
   with_parallel(n_cores = n_cores, seed = seed, verbose = verbose, expr = {
-    foreach::foreach(chunk = chunk_seq, .packages = packages) %dopar% {
-      chunk_fun(chunk)
-      NULL
-    }
+    foreach::foreach(chunk = chunk_seq, .packages = packages) %dopar%
+      {
+        chunk_fun(chunk)
+        NULL
+      }
   })
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   invisible(NULL)
 }
@@ -379,12 +490,16 @@ run_chunks <- function(chunk_seq, chunk_fun, label, progress_file, n_cores,
 #'
 #' @noRd
 write_chunk_results <- function(out, cols, stats) {
-  out$coef[, cols]  <- stats$coef
-  out$se[, cols]    <- stats$se
-  out$p[, cols]     <- stats$p # -log10 transformed later
-  out$mfit[, cols]  <- stats$mfit
-  if (!is.null(out[["resid"]])) out$resid[, cols] <- stats$resid
-  if (!is.null(out[["cov"]])) out$cov[, cols] <- stats$cov
+  out$coef[, cols] <- stats$coef
+  out$se[, cols] <- stats$se
+  out$p[, cols] <- stats$p # -log10 transformed later
+  out$mfit[, cols] <- stats$mfit
+  if (!is.null(out[["resid"]])) {
+    out$resid[, cols] <- stats$resid
+  }
+  if (!is.null(out[["cov"]])) {
+    out$cov[, cols] <- stats$cov
+  }
   invisible(NULL)
 }
 
@@ -400,8 +515,11 @@ finish_residuals <- function(out, result_path, save_residuals, verbose = TRUE) {
   remove_files(paste(result_path, "residuals.mgh", sep = "."))
   if (save_residuals) {
     out$resid$save()
-    vw_message("Residual matrix saved to {.file {out$resid$rds}}",
-               verbose = verbose, type = 'note')
+    vw_message(
+      "Residual matrix saved to {.file {out$resid$rds}}",
+      verbose = verbose,
+      type = 'note'
+    )
   }
   invisible(NULL)
 }
@@ -414,15 +532,30 @@ finish_residuals <- function(out, result_path, save_residuals, verbose = TRUE) {
 #' of `packages`.
 #'
 #' @noRd
-write_model_summary <- function(file, fields, seed, start_time = NULL,
-                                packages = "verywise") {
-  common <- list(random_seed = as.integer(seed),
-                 date = as.character(Sys.Date()))
+write_model_summary <- function(
+  file,
+  fields,
+  seed,
+  start_time = NULL,
+  packages = "verywise"
+) {
+  common <- list(
+    random_seed = as.integer(seed),
+    date = as.character(Sys.Date())
+  )
   if (!is.null(start_time)) {
-    common$computation_time_min <- difftime(Sys.time(), start_time, units = "mins")
+    common$computation_time_min <- difftime(
+      Sys.time(),
+      start_time,
+      units = "mins"
+    )
   }
   versions <- lapply(packages, \(p) as.character(utils::packageVersion(p)))
   names(versions) <- paste0(packages, "_version")
 
-  yaml::write_yaml(c(fields, common, versions), file = file, column.major = FALSE)
+  yaml::write_yaml(
+    c(fields, common, versions),
+    file = file,
+    column.major = FALSE
+  )
 }

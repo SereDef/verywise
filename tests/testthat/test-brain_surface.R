@@ -4,8 +4,7 @@
 
 test_that("convert_faces_to_edges finds the unique undirected edges", {
   # Two triangles sharing the edge 2-3:  1-2-3 and 2-3-4
-  faces <- rbind(c(1L, 2L, 3L),
-                 c(2L, 3L, 4L))
+  faces <- rbind(c(1L, 2L, 3L), c(2L, 3L, 4L))
 
   edges <- verywise:::convert_faces_to_edges(faces)
 
@@ -18,8 +17,10 @@ test_that("convert_faces_to_edges finds the unique undirected edges", {
   expect_all_true(edges[, 1] < edges[, 2])
   expect_equal(edges, edges[order(edges[, 1], edges[, 2]), ])
 
-  expect_equal(paste(edges[, 1], edges[, 2], sep = "-"),
-               c("1-2", "1-3", "2-3", "2-4", "3-4"))
+  expect_equal(
+    paste(edges[, 1], edges[, 2], sep = "-"),
+    c("1-2", "1-3", "2-3", "2-4", "3-4")
+  )
 })
 
 test_that("convert_faces_to_edges is insensitive to face vertex order", {
@@ -66,15 +67,28 @@ test_that("the shipped mesh is a valid closed surface", {
 })
 
 test_that("get_mesh_edges rejects unknown templates", {
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, get_mesh_edges("fsaverage99", "lh", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    get_mesh_edges("fsaverage99", "lh", verbose = FALSE)
+  )
 })
 
 test_that("get_mesh_edges errors informatively when the surface is missing", {
   # A template that is not shipped, with nowhere to read it from
   skip_if_not_installed("freesurferformats")
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, get_mesh_edges("fsaverage5", "lh", FS_HOME = tempfile("nope"),
-                  cache_dir = withr::local_tempdir(), verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    get_mesh_edges(
+      "fsaverage5",
+      "lh",
+      FS_HOME = tempfile("nope"),
+      cache_dir = withr::local_tempdir(),
+      verbose = FALSE
+    )
+  )
 })
 
 test_that("get_mesh_edges caches a parsed mesh and reuses it", {
@@ -84,8 +98,13 @@ test_that("get_mesh_edges caches a parsed mesh and reuses it", {
   cache <- withr::local_tempdir()
 
   # fsaverage4 is not shipped, so this has to parse the surface
-  first <- get_mesh_edges("fsaverage4", "lh", FS_HOME = fs_home,
-                         cache_dir = cache, verbose = FALSE)
+  first <- get_mesh_edges(
+    "fsaverage4",
+    "lh",
+    FS_HOME = fs_home,
+    cache_dir = cache,
+    verbose = FALSE
+  )
 
   cached_file <- file.path(cache, "lh.fsaverage4.edges.rds")
   expect_file_exists(cached_file)
@@ -94,14 +113,24 @@ test_that("get_mesh_edges caches a parsed mesh and reuses it", {
   expect_equal(nrow(first), 7680L)
 
   # Second call comes from the cache and must be identical
-  second <- get_mesh_edges("fsaverage4", "lh", FS_HOME = fs_home,
-                          cache_dir = cache, verbose = FALSE)
+  second <- get_mesh_edges(
+    "fsaverage4",
+    "lh",
+    FS_HOME = fs_home,
+    cache_dir = cache,
+    verbose = FALSE
+  )
   expect_identical(first, second)
 
   # ... and must not need FreeSurfer any more
   withr::local_envvar(FREESURFER_HOME = "")
-  third <- get_mesh_edges("fsaverage4", "lh", FS_HOME = "",
-                         cache_dir = cache, verbose = FALSE)
+  third <- get_mesh_edges(
+    "fsaverage4",
+    "lh",
+    FS_HOME = "",
+    cache_dir = cache,
+    verbose = FALSE
+  )
   expect_identical(first, third)
 })
 
@@ -127,15 +156,19 @@ test_that("create_mesh_edges reproduces the shipped fsaverage3 edge lists", {
   out <- withr::local_tempdir()
 
   for (hemi in c("lh", "rh")) {
-    path <- create_mesh_edges(freesurfer_home = fs_home,
-                              fs_template = "fsaverage3",
-                              hemi = hemi,
-                              outp_path = out)
+    path <- create_mesh_edges(
+      freesurfer_home = fs_home,
+      fs_template = "fsaverage3",
+      hemi = hemi,
+      outp_path = out
+    )
 
     # The shipped file is what `get_mesh_edges()` short-circuits to, so if these
     # ever diverge the provenance documented in the README is wrong
-    expect_identical(readRDS(path),
-                     get_mesh_edges("fsaverage3", hemi, verbose = FALSE))
+    expect_identical(
+      readRDS(path),
+      get_mesh_edges("fsaverage3", hemi, verbose = FALSE)
+    )
   }
 })
 
@@ -143,11 +176,20 @@ test_that("create_mesh_edges rejects an unknown template or missing surface", {
   out <- withr::local_tempdir()
   skip_if_not_installed("freesurferformats")
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, create_mesh_edges(fs_template = "fsaverage99", hemi = "lh",
-                      outp_path = out))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    create_mesh_edges(fs_template = "fsaverage99", hemi = "lh", outp_path = out)
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, create_mesh_edges(freesurfer_home = out,   # empty: no subjects/ in it
-                      fs_template = "fsaverage3", hemi = "lh",
-                      outp_path = out))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    create_mesh_edges(
+      freesurfer_home = out, # empty: no subjects/ in it
+      fs_template = "fsaverage3",
+      hemi = "lh",
+      outp_path = out
+    )
+  )
 })
-

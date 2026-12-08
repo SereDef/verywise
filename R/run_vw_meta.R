@@ -20,10 +20,10 @@
 #' @param measure Character. Surface measure, e.g. `'area'`, `'thickness'`, `'volume'`. Defaults to `'area'`.
 #' @param study_names Character vector of study names (must match the length of \code{res_dirs}).
 #' @param study_weights Numeric vector of study weights (e.g. sample size)
-#' @param meta_method Character. Controls meta-analysis method (see `metafor` method documentation). 
+#' @param meta_method Character. Controls meta-analysis method (see `metafor` method documentation).
 #'    Default: "REML" (random-effect meta-analysis), common alternatives are "FE" (fixed effect meta-analysis)
-#' @param meta_pvalue Character. Controls p-value estimation. Default: "knha" for Knapp-Hartung or 
-#'    Hartung-Knapp-Sidik-Jonkman method (that accounts for low number of studies). 
+#' @param meta_pvalue Character. Controls p-value estimation. Default: "knha" for Knapp-Hartung or
+#'    Hartung-Knapp-Sidik-Jonkman method (that accounts for low number of studies).
 #' @param res_dirs Character vector. Path to the directories containing vertex-wise result files (`*.mgh`) of each study.
 #' @param outp_dir Character string specifying the output directory for results.
 #'   If \code{NULL} (default), creates a "verywise_results" sub-directory in the
@@ -123,71 +123,102 @@
 #' @inheritSection check_mtc Multiple testing correction
 #'
 #' @export
-run_vw_meta <- function(term, 
-                        hemi = c('lh','rh'),
-                        measure = "area",
-                        study_names, 
-                        study_weights = NULL,
-                        meta_method = "REML",
-                        meta_pvalue = "knha",
-                        res_dirs,
-                        outp_dir = NULL,
-                        mtc = 'mcz',
-                        fs_template = 'fsaverage',
-                        # Reproducibility and parallel processing
-                        seed = 3108,
-                        n_cores = 1,
-                        chunk_size = 1000,
-                        # Cluster estimation
-                        FS_HOME = Sys.getenv("FREESURFER_HOME"),
-                        mcz_thr = 30,
-                        cwp_thr = 0.025,
-                        save_optional_cluster_info = FALSE,
-                        verbose = TRUE) {
-  
+run_vw_meta <- function(
+  term,
+  hemi = c('lh', 'rh'),
+  measure = "area",
+  study_names,
+  study_weights = NULL,
+  meta_method = "REML",
+  meta_pvalue = "knha",
+  res_dirs,
+  outp_dir = NULL,
+  mtc = 'mcz',
+  fs_template = 'fsaverage',
+  # Reproducibility and parallel processing
+  seed = 3108,
+  n_cores = 1,
+  chunk_size = 1000,
+  # Cluster estimation
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  mcz_thr = 30,
+  cwp_thr = 0.025,
+  save_optional_cluster_info = FALSE,
+  verbose = TRUE
+) {
   vw_init_message('Meta-analysis', verbose = verbose)
-  
+
   # Validate input
   hemi <- match.arg(hemi)
   check_measure(measure)
   n_studies <- length(study_names)
 
-  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message(
+    '* Outcome: {.val2 {get_outcome_name(hemi, measure)}}',
+    verbose = verbose
+  )
   vw_message('* Predictor: {.val2 {term}}', verbose = verbose)
-  vw_message('* {.strong {n_studies}} studies: {study_names}', verbose = verbose)
+  vw_message(
+    '* {.strong {n_studies}} studies: {study_names}',
+    verbose = verbose
+  )
   vw_message(' ', verbose = verbose)
 
-  if (verbose) cli::cli_progress_step('User input validation and set-up', spinner=TRUE)
-  
+  if (verbose) {
+    cli::cli_progress_step('User input validation and set-up', spinner = TRUE)
+  }
+
   require_packages('metafor', call_fn = 'run_vw_meta')
 
   outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
-  
+
   if (length(res_dirs) != n_studies) {
-    vw_error('The number of result directories ({length(res_dirs)}) does not match the number of studies ({n_studies}).')
+    vw_error(
+      'The number of result directories ({length(res_dirs)}) does not match the number of studies ({n_studies}).'
+    )
   }
 
   if (!is.null(study_weights) & length(study_weights) != n_studies) {
-    vw_error('The number of weights provided ({length(study_weights)}) does not match the number of studies ({n_studies}).')
+    vw_error(
+      'The number of weights provided ({length(study_weights)}) does not match the number of studies ({n_studies}).'
+    )
   }
 
-  if (length(term) == 1) term <- rep(term, n_studies) else if (length(term) != n_studies) {
-    vw_error("The number of terms ({length(term)}) must be 1 or match the number of studies ({n_studies}).")
+  if (length(term) == 1) {
+    term <- rep(term, n_studies)
+  } else if (length(term) != n_studies) {
+    vw_error(
+      "The number of terms ({length(term)}) must be 1 or match the number of studies ({n_studies})."
+    )
   }
 
-  stack_paths <- vapply(seq_len(n_studies), function(s) {
-  
-    res_dir <- ensure_dir(res_dirs[s])
-    file.path(res_dir, paste(hemi, measure, find_stack(res_dir, term[s]), sep = '.'))
-    
-  }, FUN.VALUE = character(1), USE.NAMES = FALSE)
+  stack_paths <- vapply(
+    seq_len(n_studies),
+    function(s) {
+      res_dir <- ensure_dir(res_dirs[s])
+      file.path(
+        res_dir,
+        paste(hemi, measure, find_stack(res_dir, term[s]), sep = '.')
+      )
+    },
+    FUN.VALUE = character(1),
+    USE.NAMES = FALSE
+  )
 
   mtc <- check_mtc(mtc, call_fn = "run_vw_meta")
 
   # Note: `fwhm` is not validated here, it is read from the input studies below
-  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
-    n_cores = n_cores, mtc = mtc, fwhm = NULL, mcz_thr = mcz_thr,
-    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
+  n_cores <- check_common_args(
+    seed = seed,
+    chunk_size = chunk_size,
+    n_cores = n_cores,
+    mtc = mtc,
+    fwhm = NULL,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    FS_HOME = FS_HOME,
+    verbose = verbose
+  )
 
   # There are no residuals to estimate the smoothness from here, so any
   # cluster-wise correction uses the average smoothness of the input studies
@@ -195,36 +226,61 @@ run_vw_meta <- function(term,
   fwhms <- NULL
 
   if (any(MTC_CLUSTER_METHODS %in% mtc)) {
-
-    fwhms <- vapply(res_dirs, function(s) {
-      read_fwhm(file.path(s, paste(hemi, measure, 'fwhm.dat', sep = '.')))
-    }, FUN.VALUE = numeric(1), USE.NAMES = FALSE)
+    fwhms <- vapply(
+      res_dirs,
+      function(s) {
+        read_fwhm(file.path(s, paste(hemi, measure, 'fwhm.dat', sep = '.')))
+      },
+      FUN.VALUE = numeric(1),
+      USE.NAMES = FALSE
+    )
 
     fwhm <- mean(fwhms)
 
-    vw_message(c("i"="Average smoothness = {.val {fwhm}}", " "="input values {fwhms}"))
+    vw_message(c(
+      "i" = "Average smoothness = {.val {fwhm}}",
+      " " = "input values {fwhms}"
+    ))
   }
 
   n_verts <- as.integer(count_vertices(fs_template))
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
-  if (verbose) cli::cli_progress_step('Load study estimates', spinner=TRUE)
-  
+  if (verbose) {
+    cli::cli_progress_step('Load study estimates', spinner = TRUE)
+  }
+
   # Temporary output matrices
   result_path <- file.path(outp_dir, paste(hemi, measure, term[1], sep = "."))
-  
+
   # Effect sizes
-  ef_vw <- build_output_fbm(result_path, "stud.coef", nrow = n_studies, ncol = n_verts, 
-    verbose = verbose)
+  ef_vw <- build_output_fbm(
+    result_path,
+    "stud.coef",
+    nrow = n_studies,
+    ncol = n_verts,
+    verbose = verbose
+  )
   # Variance of effect sizes
-  se_vw <- build_output_fbm(result_path, "stud.se", nrow = n_studies, ncol = n_verts)
-  
-  on.exit(file.remove(
-    paste(result_path, 'stud', c('coef', 'se'), 'bk', sep='.')), add = TRUE)
+  se_vw <- build_output_fbm(
+    result_path,
+    "stud.se",
+    nrow = n_studies,
+    ncol = n_verts
+  )
+
+  on.exit(
+    file.remove(
+      paste(result_path, 'stud', c('coef', 'se'), 'bk', sep = '.')
+    ),
+    add = TRUE
+  )
 
   for (s in seq_len(n_studies)) {
     res_path <- stack_paths[s]
@@ -232,102 +288,134 @@ run_vw_meta <- function(term,
     se_vw[s, ] <- load_mgh(paste0(res_path, ".se.mgh"))
   }
 
-  # Pooled coefficients, standard errors and p-values 
+  # Pooled coefficients, standard errors and p-values
   c_vw <- build_output_fbm(result_path, "meta.coef", nrow = 1, ncol = n_verts)
   s_vw <- build_output_fbm(result_path, "meta.se", nrow = 1, ncol = n_verts)
   p_vw <- build_output_fbm(result_path, "meta.p", nrow = 1, ncol = n_verts)
-  
+
   # Only process cortical vertices where every study has an estimate
-  verts <- select_vertices(NULL, hemi = hemi, fs_template = fs_template,
-    chunk_size = chunk_size, step = NULL, verbose = verbose,
-    problem_verts = flag_cols_with_na(ef_vw, n_cores = 1L, verbose = verbose))
+  verts <- select_vertices(
+    NULL,
+    hemi = hemi,
+    fs_template = fs_template,
+    chunk_size = chunk_size,
+    step = NULL,
+    verbose = verbose,
+    problem_verts = flag_cols_with_na(ef_vw, n_cores = 1L, verbose = verbose)
+  )
 
   good_verts <- verts$good_verts
   chunk_seq <- verts$chunk_seq
 
-  vw_message(c(">" = "Ready to meta-analyze {.val {length(good_verts)}} vertices 
-                     (split in {.val2 {length(chunk_seq)}} chunks)."),
-             verbose = verbose)
+  vw_message(
+    c(
+      ">" = "Ready to meta-analyze {.val {length(good_verts)}} vertices 
+                     (split in {.val2 {length(chunk_seq)}} chunks)."
+    ),
+    verbose = verbose
+  )
 
-  if (verbose) cli::cli_progress_step("Meta-analyzing results", spinner=TRUE)
-  
+  if (verbose) {
+    cli::cli_progress_step("Meta-analyzing results", spinner = TRUE)
+  }
+
   # Parallel analyses ==========================================================
 
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
   progress_file <- paste0(result_path, ".progress.log")
-  on.exit(if (file.exists(progress_file)) file.remove(progress_file), add = TRUE)
+  on.exit(
+    if (file.exists(progress_file)) file.remove(progress_file),
+    add = TRUE
+  )
 
   if (verbose) {
-    cli::cli_progress_step("Meta-analyzing results... check the {.file {basename(progress_file)}} file for updates.", 
-    spinner=TRUE)
+    cli::cli_progress_step(
+      "Meta-analyzing results... check the {.file {basename(progress_file)}} file for updates.",
+      spinner = TRUE
+    )
   }
 
-  with_parallel(n_cores = n_cores, 
-    seed = seed,
-    verbose = verbose, 
-    expr = {
-      foreach::foreach(chunk = chunk_seq, 
-        .packages = c("bigstatsr", "metafor"), 
-        .export = c("init_progress_tracker", "update_progress_tracker")
-    ) %dopar% { # Only parallel if n_cores > 1
+  with_parallel(n_cores = n_cores, seed = seed, verbose = verbose, expr = {
+    foreach::foreach(
+      chunk = chunk_seq,
+      .packages = c("bigstatsr", "metafor"),
+      .export = c("init_progress_tracker", "update_progress_tracker")
+    ) %dopar%
+      {
+        # Only parallel if n_cores > 1
 
-      # Progress updates
-      progress_tracker <- init_progress_tracker(chunk, chunk_seq, 
-        progress_file = progress_file, verbose = verbose)
-
-      for (v in chunk) {
-
-        update_progress_tracker(v, progress_tracker,
-          progress_file = progress_file, verbose = verbose)
-
-        rma_args <- list(
-          yi = ef_vw[, v], 
-          sei = se_vw[, v], 
-          method = meta_method, 
-          test = meta_pvalue)
-
-        # Only add weights to the argument list if they were provided
-        if (!is.null(study_weights)) rma_args$weights <- study_weights
-
-        meta_res <- tryCatch(
-          do.call(metafor::rma, rma_args),
-          error = function(e) {
-            # log error
-            cat(paste0(v, "\t", e, "\n"), file = log_file, append = TRUE)
-
-            # return empty 
-            list(beta = c(NA_real_), se = NA_real_, pval = NA_real_)
-          }
+        # Progress updates
+        progress_tracker <- init_progress_tracker(
+          chunk,
+          chunk_seq,
+          progress_file = progress_file,
+          verbose = verbose
         )
-        
-           c_vw[, v] <- meta_res$beta[1]
-           s_vw[, v] <- meta_res$se
-           p_vw[, v] <- meta_res$pval
+
+        for (v in chunk) {
+          update_progress_tracker(
+            v,
+            progress_tracker,
+            progress_file = progress_file,
+            verbose = verbose
+          )
+
+          rma_args <- list(
+            yi = ef_vw[, v],
+            sei = se_vw[, v],
+            method = meta_method,
+            test = meta_pvalue
+          )
+
+          # Only add weights to the argument list if they were provided
+          if (!is.null(study_weights)) {
+            rma_args$weights <- study_weights
+          }
+
+          meta_res <- tryCatch(
+            do.call(metafor::rma, rma_args),
+            error = function(e) {
+              # log error
+              cat(paste0(v, "\t", e, "\n"), file = log_file, append = TRUE)
+
+              # return empty
+              list(beta = c(NA_real_), se = NA_real_, pval = NA_real_)
+            }
+          )
+
+          c_vw[, v] <- meta_res$beta[1]
+          s_vw[, v] <- meta_res$se
+          p_vw[, v] <- meta_res$pval
         }
       }
   })
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   out <- list(coef = c_vw, se = s_vw, p = p_vw)
 
   # Post-processing ============================================================
-  vw_message("Post-processing", type='step', verbose = verbose)
+  vw_message("Post-processing", type = 'step', verbose = verbose)
 
   # Save model statistics into separate .mgh files
   pval_trans <- get_pval_transforms(mtc)
-  
+
   # NOTE: `fixed_terms = NULL` on purpose. A meta-analysis estimates exactly one
   # term, and `result_path` already names it (e.g. `lh.area.age`), so the maps
   # are written as `lh.area.age.coef.mgh` without a redundant `.stack1` infix.
   # The cluster-wise correction below reads `<result_path>.-log10p.mgh`, so the
   # two have to agree.
-  result_bk <- convert_to_mgh(out, result_path,
-                 fixed_terms = NULL,
-                 random_terms = NULL,
-                 stat_names = c("coef", "se", "p", pval_trans),
-                 verbose = verbose)
+  result_bk <- convert_to_mgh(
+    out,
+    result_path,
+    fixed_terms = NULL,
+    random_terms = NULL,
+    stat_names = c("coef", "se", "p", pval_trans),
+    verbose = verbose
+  )
   on.exit(remove_files(result_bk), add = TRUE)
 
   # Cluster-wise correction (using FreeSurfer) =================================
@@ -335,7 +423,8 @@ run_vw_meta <- function(term,
   # Note: unlike the other pipelines, there are no residuals to estimate the
   # smoothness from, so `fwhm` is the average of the input studies (computed
   # above) and passed in rather than estimated here.
-  corrected <- correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(
+    out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -355,13 +444,15 @@ run_vw_meta <- function(term,
     remove_masks = FALSE,
     extra_info = list('input_fwhms' = fwhms),
     fs_verbose = TRUE,
-    verbose = verbose)
+    verbose = verbose
+  )
 
   out <- corrected$out
 
   on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
-  write_model_summary(paste0(result_path, ".meta.summary.yml"),
+  write_model_summary(
+    paste0(result_path, ".meta.summary.yml"),
     fields = list(
       n_studies = n_studies,
       study_weights = study_weights,
@@ -373,11 +464,13 @@ run_vw_meta <- function(term,
       results = corrected$results,
       cluster_correction = corrected$cluster_correction,
       meta_method = meta_method,
-      meta_pvalue = meta_pvalue),
-    seed = seed, packages = c("metafor", "verywise"))
+      meta_pvalue = meta_pvalue
+    ),
+    seed = seed,
+    packages = c("metafor", "verywise")
+  )
 
-
-  vw_message("Done! :)", type='step', verbose = verbose)
+  vw_message("Done! :)", type = 'step', verbose = verbose)
 
   return(out)
 }

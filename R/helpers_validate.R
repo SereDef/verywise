@@ -23,15 +23,22 @@
 #   check_mask()
 # =============================================================================
 
-check_formula <- function(formula, measure_control = TRUE,
-                          allow_exposure = FALSE) {
+check_formula <- function(
+  formula,
+  measure_control = TRUE,
+  allow_exposure = FALSE
+) {
   if (missing(formula) || !inherits(formula, "formula")) {
-    vw_error("{.arg formula} must be a formula, e.g. {.code vw_thickness ~ age}.")
+    vw_error(
+      "{.arg formula} must be a formula, e.g. {.code vw_thickness ~ age}."
+    )
   }
 
   # Voxel-wise pipeline: the outcome is always the first variable and it is not
   # a `vw_` surface metric
-  if (!measure_control) return(gsub("vw_", "", all.vars(formula)[1]))
+  if (!measure_control) {
+    return(gsub("vw_", "", all.vars(formula)[1]))
+  }
 
   brain <- get_brain_role(formula)
 
@@ -41,7 +48,8 @@ check_formula <- function(formula, measure_control = TRUE,
              `formula`.",
       "i" = "Brain measures as exposure are only supported by {.fn run_vw_lm}.",
       ">" = "Here, the brain measure must be the outcome, e.g.
-             {.code vw_thickness ~ age + sex}."))
+             {.code vw_thickness ~ age + sex}."
+    ))
   }
 
   measure <- gsub("^vw_", "", brain$var)
@@ -63,27 +71,44 @@ check_formula <- function(formula, measure_control = TRUE,
 #' @noRd
 check_random_effects <- function(formula, call = rlang::caller_env()) {
   if (is.null(reformulas::findbars(formula))) {
-    vw_error(c(
-      "x" = "{.arg formula} has no random effects, e.g. {.code (1 | id)}.",
-      "i" = "Use {.fn run_vw_lm} for single-level models."),
-      call = call)
+    vw_error(
+      c(
+        "x" = "{.arg formula} has no random effects, e.g. {.code (1 | id)}.",
+        "i" = "Use {.fn run_vw_lm} for single-level models."
+      ),
+      call = call
+    )
   }
   invisible(formula)
 }
 
 
-check_measure <- function(measure, 
-                          fs_metrics = c("thickness", "area", "area.pial", "curv", "jacobian_white", "pial", "pial_lgi", "sulc", "volume",
-                                         "w_g.pct", "white.H", "white.K")) {
-  
+check_measure <- function(
+  measure,
+  fs_metrics = c(
+    "thickness",
+    "area",
+    "area.pial",
+    "curv",
+    "jacobian_white",
+    "pial",
+    "pial_lgi",
+    "sulc",
+    "volume",
+    "w_g.pct",
+    "white.H",
+    "white.K"
+  )
+) {
   if (!measure %in% fs_metrics) {
-    vw_error(c("x" = "{.val {measure}} is not a brain surface measure.",
-               "i" = "Use one of {.or {.val {fs_metrics}}}, e.g.
-                      {.code vw_thickness ~ age}."))
+    vw_error(c(
+      "x" = "{.val {measure}} is not a brain surface measure.",
+      "i" = "Use one of {.or {.val {fs_metrics}}}, e.g.
+                      {.code vw_thickness ~ age}."
+    ))
   }
 
   return(invisible(NULL))
-  
 }
 
 
@@ -119,20 +144,24 @@ check_measure <- function(measure,
 #'
 #' @keywords internal
 #'
-check_common_args <- function(seed, chunk_size, n_cores,
-                               mtc = "fdr",
-                               fwhm = NULL,
-                               mcz_thr = 30,
-                               cwp_thr = 0.025,
-                               FS_HOME = Sys.getenv("FREESURFER_HOME"),
-                               verbose = TRUE) {
-
+check_common_args <- function(
+  seed,
+  chunk_size,
+  n_cores,
+  mtc = "fdr",
+  fwhm = NULL,
+  mcz_thr = 30,
+  cwp_thr = 0.025,
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  verbose = TRUE
+) {
   check_numeric_param(seed, integer = TRUE, lower = 0)
   check_numeric_param(chunk_size, integer = TRUE, lower = 1, upper = 5000) # for memory safety
 
   if (any(MTC_CLUSTER_METHODS %in% mtc)) {
-
-    if (!is.null(fwhm)) check_numeric_param(fwhm, lower = 1, upper = 30)
+    if (!is.null(fwhm)) {
+      check_numeric_param(fwhm, lower = 1, upper = 30)
+    }
     # 0.05 is the conventional maximum, 0.025 the default (Bonferroni-corrected
     # for analysing two hemispheres), but anything stricter is valid too.
     # 0 is meaningful: `mri_surfcluster` then reports every cluster unpruned.
@@ -154,7 +183,6 @@ check_common_args <- function(seed, chunk_size, n_cores,
 
 
 check_data_list <- function(data_list, folder_id, formula) {
-
   if (!is.list(data_list) || length(data_list) == 0) {
     vw_error("{.arg data_list} must be a non-empty list of data frames.")
   }
@@ -166,9 +194,16 @@ check_data_list <- function(data_list, folder_id, formula) {
   # TODO: check that is in "long" format ...?
 
   # Ensure all data.frames are equivalent to data1
-  if (!all(vapply(data_list,
-                  function(df) { identical(df[,folder_id], data1[,folder_id]) &&
-                      identical(names(df), names(data1)) }, logical(1)))) {
+  if (
+    !all(vapply(
+      data_list,
+      function(df) {
+        identical(df[, folder_id], data1[, folder_id]) &&
+          identical(names(df), names(data1))
+      },
+      logical(1)
+    ))
+  ) {
     vw_error("The (imputed) datasets must have the same rows and columns.")
   }
 
@@ -177,7 +212,6 @@ check_data_list <- function(data_list, folder_id, formula) {
 
 
 check_data_frame <- function(data, folder_id, formula) {
-
   if (!inherits(data, "data.frame")) {
     vw_error("{.arg data} must be a data frame, not {.cls {class(data)}}.")
   }
@@ -187,12 +221,16 @@ check_data_frame <- function(data, folder_id, formula) {
   }
 
   if (anyNA(data[[folder_id]])) {
-    vw_error("Folder ID {.val {folder_id}} contains missing values. This is not
-              allowed, please remove any NAs.")
+    vw_error(
+      "Folder ID {.val {folder_id}} contains missing values. This is not
+              allowed, please remove any NAs."
+    )
   }
 
   if (anyDuplicated(data[[folder_id]])) {
-    vw_error("Folder IDs must be unique. {.val {folder_id}} contains duplicates.")
+    vw_error(
+      "Folder IDs must be unique. {.val {folder_id}} contains duplicates."
+    )
   }
 
   # Everything except the brain measure (outcome or exposure), which is not in
@@ -201,8 +239,10 @@ check_data_frame <- function(data, folder_id, formula) {
   missing_vars <- !(terms %in% names(data))
 
   if (any(missing_vars)) {
-    vw_error("Variable{?s} {.val {terms[missing_vars]}} {?is/are} specified in
-              the formula but not present in the data.")
+    vw_error(
+      "Variable{?s} {.val {terms[missing_vars]}} {?is/are} specified in
+              the formula but not present in the data."
+    )
   }
 
   invisible(NULL)
@@ -210,22 +250,27 @@ check_data_frame <- function(data, folder_id, formula) {
 
 
 check_cov_spec <- function(save_cov, fixed_terms) {
-  if (is.null(save_cov)) return(NULL)
-  
-  if (length(save_cov) != 2) {
-    vw_error("Only one covariance can be extracted at the moment, specify 2 terms.")
+  if (is.null(save_cov)) {
+    return(NULL)
   }
-  missing_terms <- setdiff(save_cov, fixed_terms) 
+
+  if (length(save_cov) != 2) {
+    vw_error(
+      "Only one covariance can be extracted at the moment, specify 2 terms."
+    )
+  }
+  missing_terms <- setdiff(save_cov, fixed_terms)
   if (length(missing_terms) > 0) {
-    vw_error(c("Term{?s} {.val {missing_terms}} not present in the model.",
-               "i" = "Available terms: {.or {.val {fixed_terms}}}"))
+    vw_error(c(
+      "Term{?s} {.val {missing_terms}} not present in the model.",
+      "i" = "Available terms: {.or {.val {fixed_terms}}}"
+    ))
   }
   which(fixed_terms %in% save_cov)
 }
 
 
 check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
-
   # First try the exact requested template
   ss_file <- paste(hemi, measure, fs_template, "supersubject.rds", sep = ".")
   ss_path <- file.path(path, ss_file)
@@ -237,77 +282,120 @@ check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
   }
 
   # Fallback: glob for any available template
-  pattern <- paste0("^", hemi, "\\.", measure, "\\.fsaverage[^.]*\\.supersubject\\.rds$")
+  pattern <- paste0(
+    "^",
+    hemi,
+    "\\.",
+    measure,
+    "\\.fsaverage[^.]*\\.supersubject\\.rds$"
+  )
   hits <- list.files(path, pattern = pattern)
 
-  if (length(hits) == 0L) return(NULL)  # no SS at all -> build from scratch
+  if (length(hits) == 0L) {
+    return(NULL)
+  } # no SS at all -> build from scratch
 
   if (length(hits) > 1L) {
     # Pick highest resolution available
     tmpl_order <- paste0("fsaverage", c("", 6:3))
-    ranks <- match(sub("^[^.]+\\.[^.]+\\.(fsaverage[^.]*)\\.supersubject\\.rds$",
-                       "\\1", hits), tmpl_order)
+    ranks <- match(
+      sub(
+        "^[^.]+\\.[^.]+\\.(fsaverage[^.]*)\\.supersubject\\.rds$",
+        "\\1",
+        hits
+      ),
+      tmpl_order
+    )
     hits <- hits[order(ranks, na.last = TRUE)]
   }
 
   found_file <- hits[1L]
-  found_tmpl <- sub("^[^.]+\\.[^.]+\\.(fsaverage[^.]*)\\.supersubject\\.rds$",
-                    "\\1", found_file)
+  found_tmpl <- sub(
+    "^[^.]+\\.[^.]+\\.(fsaverage[^.]*)\\.supersubject\\.rds$",
+    "\\1",
+    found_file
+  )
 
   check_rownames_present(path, found_file)
-  return(found_file)  # caller gets the real filename, including real template
+  return(found_file) # caller gets the real filename, including real template
 }
 
 
 # Internal helper - avoids repeating the rownames check
 check_rownames_present <- function(path, ss_file) {
-  rn_file <- sub("\\.fsaverage[^.]*\\.supersubject\\.rds$", ".ss.rownames.csv", ss_file)
+  rn_file <- sub(
+    "\\.fsaverage[^.]*\\.supersubject\\.rds$",
+    ".ss.rownames.csv",
+    ss_file
+  )
   rn_path <- file.path(path, rn_file)
   if (!file.exists(rn_path)) {
-    vw_error(c("x" = "Super-subject file {.err {ss_file}} found in {.file {path}} but its `.ss.rownames.csv` is missing.",
-               ">" = "Re-run build_supersubject() with save_rds = TRUE to regenerate it."))
+    vw_error(c(
+      "x" = "Super-subject file {.err {ss_file}} found in {.file {path}} but its `.ss.rownames.csv` is missing.",
+      ">" = "Re-run build_supersubject() with save_rds = TRUE to regenerate it."
+    ))
   }
   invisible(TRUE)
 }
 
 
 check_weights <- function(weights, data1) {
-
-  if (is.null(weights)) return(invisible(NULL))
+  if (is.null(weights)) {
+    return(invisible(NULL))
+  }
 
   if (is.character(weights) && length(weights) == 1) {
-    if (weights %in% names(data1)) return(invisible(NULL))
+    if (weights %in% names(data1)) {
+      return(invisible(NULL))
+    }
     vw_error("Weights column {.val {weights}} is not in the phenotype data.")
   }
 
   if (is.numeric(weights)) {
-    if (length(weights) == nrow(data1)) return(invisible(NULL))
-    vw_error("{.arg weights} must have one value per row of the phenotype
-              data ({.val {nrow(data1)}}), not {.val {length(weights)}}.")
+    if (length(weights) == nrow(data1)) {
+      return(invisible(NULL))
+    }
+    vw_error(
+      "{.arg weights} must have one value per row of the phenotype
+              data ({.val {nrow(data1)}}), not {.val {length(weights)}}."
+    )
   }
 
-  vw_error("{.arg weights} must be a column name or a numeric vector, not
-            {.cls {class(weights)}}.")
+  vw_error(
+    "{.arg weights} must be a column name or a numeric vector, not
+            {.cls {class(weights)}}."
+  )
 }
 
 
-check_cores <- function(n_cores){
-
+check_cores <- function(n_cores) {
   n_cores <- as.integer(n_cores)
   avail_cores <- parallelly::availableCores()
   avail_connections <- parallelly::freeConnections()
 
-  if (n_cores < 1) vw_error("`n_cores` should be an integer that is 1 or higher.")
+  if (n_cores < 1) {
+    vw_error("`n_cores` should be an integer that is 1 or higher.")
+  }
 
   if (n_cores > avail_cores) {
-    vw_message(c("!" = "You requested {n_cores} cores but only {avail_cores} are available.", 
-                 " " = "Resetting `n_cores` to {.val {avail_cores-1}}."), verbose = TRUE)
-    n_cores <- as.integer(avail_cores-1)
+    vw_message(
+      c(
+        "!" = "You requested {n_cores} cores but only {avail_cores} are available.",
+        " " = "Resetting `n_cores` to {.val {avail_cores-1}}."
+      ),
+      verbose = TRUE
+    )
+    n_cores <- as.integer(avail_cores - 1)
   }
 
   if (n_cores > avail_connections) {
-    vw_message(c("!" = "{n_cores} cores exceeds R limit of {avail_connections} free connections for user operations.", 
-                 " " = "Reducing the number of parallel processes to {.val {avail_connections-1}}."), verbose = TRUE)
+    vw_message(
+      c(
+        "!" = "{n_cores} cores exceeds R limit of {avail_connections} free connections for user operations.",
+        " " = "Reducing the number of parallel processes to {.val {avail_connections-1}}."
+      ),
+      verbose = TRUE
+    )
     n_cores <- as.integer(min(n_cores, parallelly::freeConnections() - 1))
   }
 
@@ -315,9 +403,13 @@ check_cores <- function(n_cores){
 }
 
 
-check_numeric_param <- function(param, lower = -Inf, upper = Inf,
-  integer = FALSE, set = NULL) {
-  
+check_numeric_param <- function(
+  param,
+  lower = -Inf,
+  upper = Inf,
+  integer = FALSE,
+  set = NULL
+) {
   param_name <- deparse(substitute(param))
 
   if (!is.numeric(param) || length(param) != 1 || is.na(param)) {
@@ -327,8 +419,10 @@ check_numeric_param <- function(param, lower = -Inf, upper = Inf,
     cli::cli_abort("{.strong {param_name}} must be an integer.")
   }
   if (param < lower || param > upper) {
-    cli::cli_abort("{.strong {param_name}} must be between:
-       {.val {lower}} and {.val {upper}}.")
+    cli::cli_abort(
+      "{.strong {param_name}} must be between:
+       {.val {lower}} and {.val {upper}}."
+    )
   }
   if (!is.null(set) && !param %in% set) {
     cli::cli_abort("{.strong {param_name}} must be one of: {.or {.val {set}}}.")
@@ -418,17 +512,20 @@ check_numeric_param <- function(param, lower = -Inf, upper = Inf,
 #' @keywords internal
 #'
 check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
-
   if (!is.character(mtc) || !length(mtc)) {
-    vw_error(c("x" = "{.arg mtc} must be a character vector.",
-               "i" = "Choose one or more of: {.or {.val {MTC_METHODS}}}."))
+    vw_error(c(
+      "x" = "{.arg mtc} must be a character vector.",
+      "i" = "Choose one or more of: {.or {.val {MTC_METHODS}}}."
+    ))
   }
 
   unknown <- setdiff(mtc, MTC_METHODS)
 
   if (length(unknown)) {
-    vw_error(c("x" = "Unknown multiple testing correction: {.or {.val {unknown}}}.",
-               "i" = "Choose one or more of: {.or {.val {MTC_METHODS}}}."))
+    vw_error(c(
+      "x" = "Unknown multiple testing correction: {.or {.val {unknown}}}.",
+      "i" = "Choose one or more of: {.or {.val {MTC_METHODS}}}."
+    ))
   }
 
   # Keep the canonical order rather than the order the user typed them in, so
@@ -444,16 +541,17 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
       "x" = "{.fn {call_fn}} is not registered in {.var MTC_TFCE_SUPPORT}.",
       "i" = "Whether a pipeline accepts {.val tfce} is recorded there, so that
              the decision is not spelled out at each call site.",
-      ">" = "Add an entry for it, see {.file R/mtc_correct.R}."))
+      ">" = "Add an entry for it, see {.file R/mtc_correct.R}."
+    ))
   }
 
   if ("tfce" %in% mtc && tfce_support != "yes") {
-
     # The two refusals need different messages. Saying "not affordable" to
     # someone using a closed-form pipeline that simply has no data to permute
     # is actively misleading: they would reasonably go looking for a faster
     # model, which cannot help.
-    why <- switch(tfce_support,
+    why <- switch(
+      tfce_support,
       "cost" = c(
         "i" = "Threshold-free cluster enhancement needs a permutation null,
                which is only affordable for models solved in closed form.
@@ -462,7 +560,8 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
                permutation.",
         ">" = "Use {.fn run_vw_lm} for single-level models or
                {.fn run_vw_fastlmm} for a single random intercept, or choose
-               {.or {.val {setdiff(MTC_METHODS, 'tfce')}}} here."),
+               {.or {.val {setdiff(MTC_METHODS, 'tfce')}}} here."
+      ),
       "nodata" = c(
         "i" = "Threshold-free cluster enhancement needs a permutation null,
                i.e. the model refitted under many relabellings of the
@@ -471,7 +570,9 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
                price.",
         ">" = "Choose {.or {.val {setdiff(MTC_METHODS, 'tfce')}}} here, or run
                each site's own data through {.fn run_vw_fastlmm}, which
-               permutes within exchangeability blocks."))
+               permutes within exchangeability blocks."
+      )
+    )
 
     vw_error(c("x" = "{.val tfce} is not available in {.fn {call_fn}}.", why))
   }
@@ -502,27 +603,34 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
 #'
 #' @keywords internal
 #'
-check_tfce_control <- function(tfce_control, fs_template, hemi,
-                               FS_HOME = Sys.getenv("FREESURFER_HOME"),
-                               verbose = TRUE) {
-
+check_tfce_control <- function(
+  tfce_control,
+  fs_template,
+  hemi,
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  verbose = TRUE
+) {
   if (is.null(tfce_control)) {
     vw_error(c(
       "x" = "{.code mtc} includes {.val tfce}, but no {.arg tfce_control} was given.",
       ">" = "TFCE needs a permutation run per term, so the term(s) to correct
-             must be named: {.code tfce_control = tfce_control(terms = \"age\")}."))
+             must be named: {.code tfce_control = tfce_control(terms = \"age\")}."
+    ))
   }
 
   if (!inherits(tfce_control, "tfce_control")) {
-    vw_error(c("x" = "{.arg tfce_control} must be built with {.fn tfce_control}.",
-               "i" = "Got {.cls {class(tfce_control)}}."))
+    vw_error(c(
+      "x" = "{.arg tfce_control} must be built with {.fn tfce_control}.",
+      "i" = "Got {.cls {class(tfce_control)}}."
+    ))
   }
 
   if (is.null(tfce_control$terms)) {
     vw_error(c(
       "x" = "{.arg tfce_control} does not name any term to correct.",
       ">" = "Set {.code tfce_control(terms = ...)} using the names in the
-             {.file stack_names.txt} output file."))
+             {.file stack_names.txt} output file."
+    ))
   }
 
   # Both are suggested dependencies, so check up front rather than mid-run
@@ -530,15 +638,18 @@ check_tfce_control <- function(tfce_control, fs_template, hemi,
 
   # Confirm the mesh is readable (and cache it, so the workers do not each
   # parse the surface file)
-  get_mesh_edges(fs_template = fs_template, hemi = hemi, FS_HOME = FS_HOME,
-                verbose = verbose)
+  get_mesh_edges(
+    fs_template = fs_template,
+    hemi = hemi,
+    FS_HOME = FS_HOME,
+    verbose = verbose
+  )
 
   tfce_control
 }
 
 
 check_lambda_grid <- function(lambda_grid) {
-
   # The default grid is written once, in the signature of `lambda_search_control()`,
   # where `?lambda_search_control` and `args()` show it. Read it from there rather
   # than keeping a second copy here that could drift.
@@ -546,10 +657,15 @@ check_lambda_grid <- function(lambda_grid) {
     lambda_grid <- eval(formals(lambda_search_control)$grid)
   } else {
     lambda_grid <- as.numeric(lambda_grid)
-    if (!length(lambda_grid) || any(!is.finite(lambda_grid)) ||
-        any(lambda_grid < 0)) {
-      vw_error(c("x" = "{.arg grid} must be finite and non-negative.",
-                 "i" = "See {.fn lambda_search_control}."))
+    if (
+      !length(lambda_grid) ||
+        any(!is.finite(lambda_grid)) ||
+        any(lambda_grid < 0)
+    ) {
+      vw_error(c(
+        "x" = "{.arg grid} must be finite and non-negative.",
+        "i" = "See {.fn lambda_search_control}."
+      ))
     }
     lambda_grid <- sort(unique(lambda_grid))
   }
@@ -580,10 +696,13 @@ check_lambda_grid <- function(lambda_grid) {
 #' @keywords internal
 #'
 check_lambda_search <- function(lambda_search) {
+  if (is.null(lambda_search)) {
+    return(lambda_search_control())
+  }
 
-  if (is.null(lambda_search)) return(lambda_search_control())
-
-  if (inherits(lambda_search, "lambda_search_control")) return(lambda_search)
+  if (inherits(lambda_search, "lambda_search_control")) {
+    return(lambda_search)
+  }
 
   if (!is.list(lambda_search)) {
     vw_error(c(
@@ -591,15 +710,18 @@ check_lambda_search <- function(lambda_search) {
              or be a named list of its arguments.",
       "i" = "Got {.cls {class(lambda_search)}}.",
       ">" = "A bare grid now goes in the {.field grid} element:
-             {.code lambda_search = list(grid = ...)}."))
+             {.code lambda_search = list(grid = ...)}."
+    ))
   }
 
   known <- names(formals(lambda_search_control))
   given <- names(lambda_search)
 
   if (is.null(given) || any(!nzchar(given))) {
-    vw_error(c("x" = "Every element of {.arg lambda_search} must be named.",
-               "i" = "Expected {.or {.field {known}}}."))
+    vw_error(c(
+      "x" = "Every element of {.arg lambda_search} must be named.",
+      "i" = "Expected {.or {.field {known}}}."
+    ))
   }
 
   # Reject rather than ignore: a typo here would silently leave the default in
@@ -607,10 +729,12 @@ check_lambda_search <- function(lambda_search) {
   unknown <- setdiff(given, known)
 
   if (length(unknown)) {
-    vw_error(c("x" = "Unknown {.arg lambda_search} element{?s}:
+    vw_error(c(
+      "x" = "Unknown {.arg lambda_search} element{?s}:
                       {.field {unknown}}.",
-               "i" = "Expected {.or {.field {known}}}.",
-               ">" = "See {.fn lambda_search_control}."))
+      "i" = "Expected {.or {.field {known}}}.",
+      ">" = "See {.fn lambda_search_control}."
+    ))
   }
 
   do.call(lambda_search_control, lambda_search)
@@ -620,39 +744,57 @@ check_lambda_search <- function(lambda_search) {
 #' Validate and load hemisphere data
 #'
 #' @description
-#' Checks if the input is a valid file path or numeric vector. If a `.mgh` file 
-#' path is provided, it automatically loads it. Validates that the number of 
+#' Checks if the input is a valid file path or numeric vector. If a `.mgh` file
+#' path is provided, it automatically loads it. Validates that the number of
 #' vertices matches the specified FreeSurfer template.
 #'
-#' @param hemi A numeric vector, a character string representing a file path 
+#' @param hemi A numeric vector, a character string representing a file path
 #'   (e.g., `.mgh`, `.gii`), or `NULL`.
-#' @param fs_template A character string specifying the FreeSurfer template 
+#' @param fs_template A character string specifying the FreeSurfer template
 #'   (e.g., `"fsaverage5"`, `"fsaverage"`).
 #'
 #' @return A numeric vector representing the surface data, or `NULL` if the input is `NULL`.
-#' 
+#'
 check_hemi <- function(hemi, fs_template) {
-  
-  if (is.null(hemi)) return(hemi)  # empty or file path: skip check
-  
+  if (is.null(hemi)) {
+    return(hemi)
+  } # empty or file path: skip check
+
   hemi_name <- deparse(substitute(hemi))
-  
+
   if (is.character(hemi)) {
-    if (!file.exists(hemi)) vw_error("{hemi_name} file not found: {.file {hemi}}")
-    
+    if (!file.exists(hemi)) {
+      vw_error("{hemi_name} file not found: {.file {hemi}}")
+    }
+
     if (grepl('\\.mgh$', hemi, ignore.case = TRUE)) {
       hemi <- load_mgh(hemi)
     } else {
       # nilearn.surface.load_surf_data()
-      nilearn_surf_ext <- c("\\.mgz$", "\\.gii$", "\\.nii$",
-                            "\\.nii\\.gz$", "\\.npy$", "\\.txt$", "\\.csv$")
-    
-      if (!any(grepl(paste(nilearn_surf_ext, collapse = "|"), hemi, ignore.case = TRUE)))
-          vw_message(c("!" = "{hemi_name}: unrecognised file extension in {.file {basename(hemi)}}.",
-                      " " = "nilearn will attempt to load it anyway but things may get weird.",
-                      ">" = "try reading it in yourself and providing a vector instead, or using 
+      nilearn_surf_ext <- c(
+        "\\.mgz$",
+        "\\.gii$",
+        "\\.nii$",
+        "\\.nii\\.gz$",
+        "\\.npy$",
+        "\\.txt$",
+        "\\.csv$"
+      )
+
+      if (
+        !any(grepl(
+          paste(nilearn_surf_ext, collapse = "|"),
+          hemi,
+          ignore.case = TRUE
+        ))
+      ) {
+        vw_message(c(
+          "!" = "{hemi_name}: unrecognised file extension in {.file {basename(hemi)}}.",
+          " " = "nilearn will attempt to load it anyway but things may get weird.",
+          ">" = "try reading it in yourself and providing a vector instead, or using 
                       one of the supported extensions (e.g. .mgh, .mgz, .csv... see `nilearn.surface.load_surf_data()`)"
-      ))
+        ))
+      }
 
       return(hemi)
     }
@@ -663,13 +805,17 @@ check_hemi <- function(hemi, fs_template) {
   n_vert <- count_vertices(fs_template)
 
   if (length(hemi) < n_vert) {
-    vw_error("{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
-      {fs_template} template ({n_vert}), set `fs_template` to the correct resolution.")
+    vw_error(
+      "{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
+      {fs_template} template ({n_vert}), set `fs_template` to the correct resolution."
+    )
   }
 
   if (length(hemi) > n_vert) {
-      vw_message("!" = "{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
-      {fs_template} template ({n_vert}), I will try to subset it.")
+    vw_message(
+      "!" = "{hemi_name} vector length ({.warn {length(hemi)}}) does not match 
+      {fs_template} template ({n_vert}), I will try to subset it."
+    )
   }
 
   hemi
@@ -679,29 +825,32 @@ check_hemi <- function(hemi, fs_template) {
 #' Validate a logical surface mask
 #'
 #' @description
-#' Ensures the provided mask is a logical vector and matches the vertex 
+#' Ensures the provided mask is a logical vector and matches the vertex
 #' resolution of the specified FreeSurfer template.
 #'
 #' @param mask A logical vector used for thresholding, or `NULL`.
 #' @param fs_template A character string specifying the FreeSurfer template.
 #'
 #' @return A logical vector, or `NULL` if the input is `NULL`.
-#' 
+#'
 check_mask <- function(mask, fs_template) {
-  
-  if (is.null(mask)) return(mask)  # empty or file path: skip check
-  
+  if (is.null(mask)) {
+    return(mask)
+  } # empty or file path: skip check
+
   mask_name <- deparse(substitute(mask))
 
   if (!is.logical(mask)) {
-     vw_error("{.arg {mask_name}} must be a logical vector or NULL.")
+    vw_error("{.arg {mask_name}} must be a logical vector or NULL.")
   }
 
   n_vert <- count_vertices(fs_template)
 
   if (length(mask) != n_vert) {
-      vw_message("!" = "{mask_name} vector length ({.warn {length(mask)}}) does not match 
-      {fs_template} template ({n_vert}), I will try to subset it.")
+    vw_message(
+      "!" = "{mask_name} vector length ({.warn {length(mask)}}) does not match 
+      {fs_template} template ({n_vert}), I will try to subset it."
+    )
   }
 
   mask

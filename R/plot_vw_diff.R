@@ -28,7 +28,7 @@
 #' @param rh_a,rh_b Right-hemisphere map: same as above for the right
 #'   hemisphere. Pass `NULL` to omit the right hemisphere.
 #' @param label_a,label_b Short character labels used in the default figure
-#'   title (e.g. `"group A"`, `"group B"`). Ignored when `title` is supplied via 
+#'   title (e.g. `"group A"`, `"group B"`). Ignored when `title` is supplied via
 #'   `...`.
 #' @param cutoffs Numeric vector or cutoffs for counting positive and negative differences.
 #'   Passed to [vw_diff()] for difference summary. Default = 0.
@@ -37,7 +37,7 @@
 #'   `colorbar`, `colorbar_label`, `title`, `to_file`, `dpi`, `fs_home`,
 #'   `fs_template`.
 #'
-#' @return Invisibly: the output of [plot_vw_surf()] - the temp HTML file path (interactive 
+#' @return Invisibly: the output of [plot_vw_surf()] - the temp HTML file path (interactive
 #'   mode) or `to_file` path (static PNG mode).
 #'   Called primarily for its side-effect of opening or saving the figure.
 #'
@@ -61,36 +61,50 @@
 #' )
 #'
 #' @export
-#' 
-plot_vw_diff <- function(lh_a = NULL, lh_b = NULL,
-                         rh_a = NULL, rh_b = NULL,
-                         label_a = "a", label_b = "b",
-                         cutoffs = 0, 
-                         ...) {
-  
+#'
+plot_vw_diff <- function(
+  lh_a = NULL,
+  lh_b = NULL,
+  rh_a = NULL,
+  rh_b = NULL,
+  label_a = "a",
+  label_b = "b",
+  cutoffs = 0,
+  ...
+) {
   require_packages('reticulate', call_fn = 'plot_vw_diff')
 
   # helper: load from file path or return numeric vector as-is
-  diff_map <- vw_diff(lh_a = lh_a, lh_b = lh_b, rh_a = rh_a, rh_b = rh_b,
-                      label_a = label_a, label_b = label_b, cutoffs = cutoffs)
+  diff_map <- vw_diff(
+    lh_a = lh_a,
+    lh_b = lh_b,
+    rh_a = rh_a,
+    rh_b = rh_b,
+    label_a = label_a,
+    label_b = label_b,
+    cutoffs = cutoffs
+  )
 
   dots <- list(...)
 
-  dots$title  <- dots$title %||% paste0("Difference: ", label_a, " \u2212 ", label_b)
+  dots$title <- dots$title %||%
+    paste0("Difference: ", label_a, " \u2212 ", label_b)
 
-  do.call(plot_vw_surf, c(
-    list(lh = diff_map[['lh']], rh = diff_map[['rh']]),
-    dots
-  ))
-
+  do.call(
+    plot_vw_surf,
+    c(
+      list(lh = diff_map[['lh']], rh = diff_map[['rh']]),
+      dots
+    )
+  )
 }
 
 
 #' Compute vertex-wise differences between two maps
 #'
 #' @description
-#' Calculates the absolute difference (`a - b`) between two cortical surface maps 
-#' for both the left and right hemispheres. Prints statistical summaries of the 
+#' Calculates the absolute difference (`a - b`) between two cortical surface maps
+#' for both the left and right hemispheres. Prints statistical summaries of the
 #' difference distribution.
 #'
 #' @param lh_a,lh_b Left hemisphere data maps (numeric vectors or file paths) to contrast.
@@ -105,28 +119,42 @@ plot_vw_diff <- function(lh_a = NULL, lh_b = NULL,
 #' @param digits Integer, number of decimal places for the summary statistics
 #'   row. Default: `3`.
 #'
-#' @return A named list containing `lh` and `rh` numeric vectors representing 
+#' @return A named list containing `lh` and `rh` numeric vectors representing
 #'   the calculated differences (`a - b`).
 #' @export
-#' 
-vw_diff <- function(lh_a = NULL, lh_b = NULL,
-                    rh_a = NULL, rh_b = NULL,
-                    label_a = "a", label_b = "b", 
-                    cutoffs = 0, digits = 3) {
-  
+#'
+vw_diff <- function(
+  lh_a = NULL,
+  lh_b = NULL,
+  rh_a = NULL,
+  rh_b = NULL,
+  label_a = "a",
+  label_b = "b",
+  cutoffs = 0,
+  digits = 3
+) {
   lh_diff <- compute_hemi_diff(resolve_map(lh_a), resolve_map(lh_b), "lh")
   rh_diff <- compute_hemi_diff(resolve_map(rh_a), resolve_map(rh_b), "rh")
 
   all_diff <- c(lh_diff, rh_diff)
 
-  diff_summary <- print_diff_stats(all_diff, label_a = label_a, label_b = label_b,
-                                    digits = digits)
-  
+  diff_summary <- print_diff_stats(
+    all_diff,
+    label_a = label_a,
+    label_b = label_b,
+    digits = digits
+  )
+
   cutoffs <- sort(unique(c(0, cutoffs)))
 
   for (cutoff in cutoffs) {
-    print_diff_cutoff(all_diff, cutoff = cutoff, label_a = label_a, label_b = label_b,
-                        n_finite = diff_summary$n_finite)
+    print_diff_cutoff(
+      all_diff,
+      cutoff = cutoff,
+      label_a = label_a,
+      label_b = label_b,
+      n_finite = diff_summary$n_finite
+    )
   }
 
   return(list('lh' = lh_diff, 'rh' = rh_diff))
@@ -140,48 +168,70 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
 #' @keywords internal
 #' @noRd
 compute_hemi_diff <- function(a, b, hemi) {
-    if (is.null(a) && is.null(b)) return(NULL)
+  if (is.null(a) && is.null(b)) {
+    return(NULL)
+  }
 
-    if (is.null(a) || is.null(b)) {
-      which_null <- if (is.null(a)) "a" else "b"
-      vw_error(c("{hemi}_{which_null} is NULL", 
-      "i" = "You must supply both {hemi}_a and {hemi}_b, for a diff to be calculated."))
-    }
-    
-    if (length(a) != length(b)) {
-      vw_error(c("{hemi}_a and {hemi}_b have different lengths ({length(a)} vs {length(b)}).",
-        "i" = "Both maps must be on the same surface template."
-      ))
-    }
+  if (is.null(a) || is.null(b)) {
+    which_null <- if (is.null(a)) "a" else "b"
+    vw_error(c(
+      "{hemi}_{which_null} is NULL",
+      "i" = "You must supply both {hemi}_a and {hemi}_b, for a diff to be calculated."
+    ))
+  }
 
-    a - b
+  if (length(a) != length(b)) {
+    vw_error(c(
+      "{hemi}_a and {hemi}_b have different lengths ({length(a)} vs {length(b)}).",
+      "i" = "Both maps must be on the same surface template."
+    ))
+  }
+
+  a - b
 }
 
 
 #' Resolve map input to numeric vector
 #'
-#' Internal helper to load an MGH file if a character path is provided, 
+#' Internal helper to load an MGH file if a character path is provided,
 #' or return the object directly if it's already a numeric vector.
 #'
 #' @keywords internal
 #' @noRd
 resolve_map <- function(x) {
-  if (is.character(x)) return(load_mgh(x))
-  if (is.null(x) || is.numeric(x)) return(x)
-  vw_error("{.arg {deparse(substitute(x))}} must be a numeric vector or a file path, not {.cls {class(x)}}.")
+  if (is.character(x)) {
+    return(load_mgh(x))
+  }
+  if (is.null(x) || is.numeric(x)) {
+    return(x)
+  }
+  vw_error(
+    "{.arg {deparse(substitute(x))}} must be a numeric vector or a file path, not {.cls {class(x)}}."
+  )
 }
 
 
 #' @title Print difference map summary statistics
 #' @keywords internal
 print_diff_stats <- function(all_diff, label_a, label_b, digits = 3, pad = 8) {
-
-  qs <- stats::quantile(all_diff, probs = c(0, 0.25, 0.5, 0.75, 1), na.rm = TRUE)
+  qs <- stats::quantile(
+    all_diff,
+    probs = c(0, 0.25, 0.5, 0.75, 1),
+    na.rm = TRUE
+  )
 
   stat_vals <- round(
-    c(Min = qs[[1]], Q1 = qs[[2]], Median = qs[[3]],
-      Mean = mean(all_diff, na.rm = TRUE), Q3 = qs[[4]], Max = qs[[5]]), digits)
-  
+    c(
+      Min = qs[[1]],
+      Q1 = qs[[2]],
+      Median = qs[[3]],
+      Mean = mean(all_diff, na.rm = TRUE),
+      Q3 = qs[[4]],
+      Max = qs[[5]]
+    ),
+    digits
+  )
+
   stat_length <- max(pad, max(nchar(stat_vals)) + 2L)
 
   n_finite <- sum(is.finite(all_diff))
@@ -189,21 +239,33 @@ print_diff_stats <- function(all_diff, label_a, label_b, digits = 3, pad = 8) {
   # Pad to a fixed width with non-breaking spaces (regular spaces get
   # collapsed/trimmed by cli's bullet rendering -- see print_median_range()
   # and the filler <- strrep('\u00a0', ...) convention of the .print_* helpers in helpers_summarize.R)
-  filler <- function(x, pad=stat_length) {
+  filler <- function(x, pad = stat_length) {
     n_space <- pad - cli::ansi_nchar(x, type = 'width')
     strrep('\u00a0', max(n_space, 1))
   }
 
-  header <- paste(vapply(names(stat_vals), 
-    function(nm) paste0(filler(nm), nm), character(1)), collapse = '')
-  
+  header <- paste(
+    vapply(names(stat_vals), function(nm) paste0(filler(nm), nm), character(1)),
+    collapse = ''
+  )
+
   values <- paste(
-    vapply(names(stat_vals), function(nm) {
-      plain <- cli::cli_format(cli_round(stat_vals[[nm]], digits))
-      paste0(filler(plain), "{.val {cli_round(stat_vals[['", nm, "']], digits)}}")
-    }, character(1)),
-    collapse = '')
-  
+    vapply(
+      names(stat_vals),
+      function(nm) {
+        plain <- cli::cli_format(cli_round(stat_vals[[nm]], digits))
+        paste0(
+          filler(plain),
+          "{.val {cli_round(stat_vals[['",
+          nm,
+          "']], digits)}}"
+        )
+      },
+      character(1)
+    ),
+    collapse = ''
+  )
+
   vw_message(c(
     'i' = 'Difference map: {.strong {label_a}} - {.strong {label_b}} ({.val {n_finite}} vertices)',
     ' ' = '{header}',
@@ -217,7 +279,6 @@ print_diff_stats <- function(all_diff, label_a, label_b, digits = 3, pad = 8) {
 #' @title Print one cutoff line (or pair of lines) for a difference map
 #' @keywords internal
 print_diff_cutoff <- function(all_diff, cutoff, label_a, label_b, n_finite) {
-
   if (cutoff == 0) {
     n_neg <- sum(all_diff < 0, na.rm = TRUE)
     n_pos <- sum(all_diff > 0, na.rm = TRUE)

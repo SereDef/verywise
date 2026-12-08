@@ -43,7 +43,6 @@
 #   summarize_lambda_search()
 # =============================================================================
 
-
 #' @title Settings for the variance-ratio search
 #'
 #' @description
@@ -127,18 +126,22 @@
 #'
 #' @export
 #'
-lambda_search_control <- function(grid = c(0, 10^seq(-6, 2, length.out = 40)),
-                             n_refine = 8L,
-                             n_refine_rounds = 2L) {
-
+lambda_search_control <- function(
+  grid = c(0, 10^seq(-6, 2, length.out = 40)),
+  n_refine = 8L,
+  n_refine_rounds = 2L
+) {
   check_numeric_param(n_refine, integer = TRUE, lower = 0, upper = 1000)
   check_numeric_param(n_refine_rounds, integer = TRUE, lower = 0, upper = 20)
 
   structure(
-    list(grid = check_lambda_grid(grid),
-         n_refine = as.integer(n_refine),
-         n_refine_rounds = as.integer(n_refine_rounds)),
-    class = "lambda_search_control")
+    list(
+      grid = check_lambda_grid(grid),
+      n_refine = as.integer(n_refine),
+      n_refine_rounds = as.integer(n_refine_rounds)
+    ),
+    class = "lambda_search_control"
+  )
 }
 
 
@@ -156,21 +159,31 @@ lambda_search_control <- function(grid = c(0, 10^seq(-6, 2, length.out = 40)),
 #' @export
 #'
 print.lambda_search_control <- function(x, ...) {
-
   refining <- x$n_refine > 0L && x$n_refine_rounds > 0L
 
   cli::cli_text("{.cls lambda_search_control}")
   cli::cli_bullets(c(
-    "*" = paste0("grid:            ", length(x$grid), " values in [",
-                 signif(min(x$grid), 3), ", ", signif(max(x$grid), 3), "]"),
+    "*" = paste0(
+      "grid:            ",
+      length(x$grid),
+      " values in [",
+      signif(min(x$grid), 3),
+      ", ",
+      signif(max(x$grid), 3),
+      "]"
+    ),
     "*" = paste0("n_refine:        ", x$n_refine),
     "*" = paste0("n_refine_rounds: ", x$n_refine_rounds),
     "i" = if (refining) {
-      paste0("Narrows the grid bracket by about ",
-             signif((x$n_refine + 1)^x$n_refine_rounds, 3), "x.")
+      paste0(
+        "Narrows the grid bracket by about ",
+        signif((x$n_refine + 1)^x$n_refine_rounds, 3),
+        "x."
+      )
     } else {
       "No refinement: lambda is taken from the grid."
-    }))
+    }
+  ))
 
   invisible(x)
 }
@@ -197,9 +210,14 @@ print.lambda_search_control <- function(x, ...) {
 #'
 #' @keywords internal
 #' @noRd
-compute_lambda_profile <- function(lambda, XtX, G, n_per_group,
-                                    ridge = 0, chol_tol = 1e-12) {
-
+compute_lambda_profile <- function(
+  lambda,
+  XtX,
+  G,
+  n_per_group,
+  ridge = 0,
+  chol_tol = 1e-12
+) {
   p <- nrow(XtX)
 
   # Per-group shrinkage weight
@@ -208,20 +226,26 @@ compute_lambda_profile <- function(lambda, XtX, G, n_per_group,
   # A(lambda) = X'X - sum_k w_k G[,k] G[,k]'
   Amat <- XtX - tcrossprod(G * rep(w, each = p), G)
 
-  if (ridge > 0) Amat <- Amat + diag(ridge, p)
+  if (ridge > 0) {
+    Amat <- Amat + diag(ridge, p)
+  }
 
   Rmat <- compute_chol(Amat, tol = chol_tol)
 
-  if (is.null(Rmat)) return(NULL)
+  if (is.null(Rmat)) {
+    return(NULL)
+  }
 
-  list(lambda = lambda,
-       w = w,
-       R = Rmat,
-       # G scaled by the group weights, so the per-chunk solve is one product
-       GW = G * rep(w, each = p),
-       Ainv_diag = diag(chol2inv(Rmat)),
-       logdetA = 2 * sum(log(diag(Rmat))),
-       logdetV = sum(log1p(n_per_group * lambda)))
+  list(
+    lambda = lambda,
+    w = w,
+    R = Rmat,
+    # G scaled by the group weights, so the per-chunk solve is one product
+    GW = G * rep(w, each = p),
+    Ainv_diag = diag(chol2inv(Rmat)),
+    logdetA = 2 * sum(log(diag(Rmat))),
+    logdetV = sum(log1p(n_per_group * lambda))
+  )
 }
 
 
@@ -236,11 +260,23 @@ compute_lambda_profile <- function(lambda, XtX, G, n_per_group,
 #' @returns A `list` of profiles, possibly empty.
 #'
 #' @noRd
-compute_lambda_profiles <- function(grid, XtX, G, n_per_group, ridge = 0,
-                                    chol_tol = 1e-12) {
-  profiles <- lapply(grid, compute_lambda_profile, XtX = XtX, G = G,
-                     n_per_group = n_per_group, ridge = ridge,
-                     chol_tol = chol_tol)
+compute_lambda_profiles <- function(
+  grid,
+  XtX,
+  G,
+  n_per_group,
+  ridge = 0,
+  chol_tol = 1e-12
+) {
+  profiles <- lapply(
+    grid,
+    compute_lambda_profile,
+    XtX = XtX,
+    G = G,
+    n_per_group = n_per_group,
+    ridge = ridge,
+    chol_tol = chol_tol
+  )
   Filter(Negate(is.null), profiles)
 }
 
@@ -259,24 +295,27 @@ compute_lambda_profiles <- function(grid, XtX, G, n_per_group, ridge = 0,
 #' @keywords internal
 #' @noRd
 eval_fastlmm <- function(lp, XtY, S, YtY, REML, df) {
-
   p <- nrow(XtY)
   w <- lp$w
 
   # B(lambda) = X'Y - sum_k w_k G[,k] (1'Y_k) ... G is folded into the caller's
   # XtY offset below, so this takes the already-scaled group sums
-  Bmat <- XtY - lp$GW %*% S                             # p x V
+  Bmat <- XtY - lp$GW %*% S # p x V
 
   # C(lambda) = Y'Y - sum_k w_k (1'Y_k)^2
-  Cvec <- YtY - colSums(w * S * S)                      # V
+  Cvec <- YtY - colSums(w * S * S) # V
 
-  beta <- solve_chol(lp$R, Bmat)                     # p x V
+  beta <- solve_chol(lp$R, Bmat) # p x V
 
   Q <- Cvec - colSums(beta * Bmat)
   Q[Q <= 0 | !is.finite(Q)] <- NA_real_
 
-  list(beta = beta, Q = Q, Bmat = Bmat,
-       logLL = compute_loglik(REML = REML, df = df, Q = Q, lp$logdetV, lp$logdetA))
+  list(
+    beta = beta,
+    Q = Q,
+    Bmat = Bmat,
+    logLL = compute_loglik(REML = REML, df = df, Q = Q, lp$logdetV, lp$logdetA)
+  )
 }
 
 
@@ -315,20 +354,18 @@ eval_fastlmm <- function(lp, XtY, S, YtY, REML, df) {
 #'   \code{NA} in \code{Q} propagate \code{NA}.
 #'
 #' @keywords internal
-#' 
+#'
 compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
-    
-    if (REML) {
-      # REML: -0.5 * [ (N-p)*log(Q/(N-p)) + sum log(1+n_i*lam) + log|A| ]
+  if (REML) {
+    # REML: -0.5 * [ (N-p)*log(Q/(N-p)) + sum log(1+n_i*lam) + log|A| ]
 
-      logLL <- -0.5 * (df * log(Q / df) + logdetV + logdetA)
+    logLL <- -0.5 * (df * log(Q / df) + logdetV + logdetA)
+  } else {
+    # ML: -0.5 * [ N*log(Q/N) + sum log(1+n_i*lam) ]
 
-    } else {
-      # ML: -0.5 * [ N*log(Q/N) + sum log(1+n_i*lam) ]
+    logLL <- -0.5 * (df * log(Q / df) + logdetV)
+  }
 
-      logLL <- -0.5 * (df * log(Q / df) + logdetV) 
-    }
-  
   logLL
 }
 
@@ -386,11 +423,21 @@ compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #'
 #' @keywords internal
 #'
-search_lambda <- function(XtY, S, YtY, lambda_prof, XtX, G, n_per_group,
-                           REML = TRUE, df,
-                           n_refine = 8L, n_refine_rounds = 2L,
-                           ridge = 0, chol_tol = 1e-12) {
-
+search_lambda <- function(
+  XtY,
+  S,
+  YtY,
+  lambda_prof,
+  XtX,
+  G,
+  n_per_group,
+  REML = TRUE,
+  df,
+  n_refine = 8L,
+  n_refine_rounds = 2L,
+  ridge = 0,
+  chol_tol = 1e-12
+) {
   p <- nrow(XtY)
   n_vert <- ncol(XtY)
 
@@ -402,7 +449,9 @@ search_lambda <- function(XtY, S, YtY, lambda_prof, XtX, G, n_per_group,
   # Fold one evaluation into the running best, for the vertices in `sel`
   take_better <- function(ev, lambda, sel) {
     better <- which(is.finite(ev$logLL) & ev$logLL > ll_best[sel])
-    if (!length(better)) return(invisible(NULL))
+    if (!length(better)) {
+      return(invisible(NULL))
+    }
     idx <- sel[better]
     ll_best[idx] <<- ev$logLL[better]
     lam_best[idx] <<- lambda
@@ -417,29 +466,36 @@ search_lambda <- function(XtY, S, YtY, lambda_prof, XtX, G, n_per_group,
 
   # ---- Stage 1: the coarse grid --------------------------------------------
   for (j in seq_len(n_grid)) {
-    ev <- eval_fastlmm(lambda_prof[[j]], XtY = XtY, S = S, YtY = YtY,
-                        REML = REML, df = df)
+    ev <- eval_fastlmm(
+      lambda_prof[[j]],
+      XtY = XtY,
+      S = S,
+      YtY = YtY,
+      REML = REML,
+      df = df
+    )
     take_better(ev, grid_lambda[j], all_verts)
   }
 
   # ---- Stage 2: narrow the bracket -----------------------------------------
   if (n_refine > 0L && n_refine_rounds > 0L) {
-
     pos <- match(lam_best, grid_lambda)
     lo_v <- grid_lambda[pmax(pos - 1L, 1L)]
     hi_v <- grid_lambda[pmin(pos + 1L, n_grid)]
 
     for (round in seq_len(n_refine_rounds)) {
-
       # Vertices sharing a best lambda also share a bracket
       for (lam in sort(unique(stats::na.omit(lam_best)))) {
-
         sel <- which(lam_best == lam)
-        if (!length(sel)) next
+        if (!length(sel)) {
+          next
+        }
 
         lo <- lo_v[sel[1]]
         hi <- hi_v[sel[1]]
-        if (!is.finite(lo) || !is.finite(hi) || !(hi > lo)) next
+        if (!is.finite(lo) || !is.finite(hi) || !(hi > lo)) {
+          next
+        }
 
         # Log-spaced inside the bracket, except where it touches lambda = 0
         cand <- if (lo <= 0) {
@@ -448,21 +504,33 @@ search_lambda <- function(XtY, S, YtY, lambda_prof, XtX, G, n_per_group,
           exp(seq(log(lo), log(hi), length.out = n_refine + 2L))
         }
 
-        fine <- cand[-c(1L, length(cand))]   # endpoints already evaluated
+        fine <- cand[-c(1L, length(cand))] # endpoints already evaluated
 
         XtY_s <- XtY[, sel, drop = FALSE]
         S_s <- S[, sel, drop = FALSE]
         YtY_s <- YtY[sel]
 
         for (lam_f in fine) {
+          lp_f <- compute_lambda_profile(
+            lam_f,
+            XtX = XtX,
+            G = G,
+            n_per_group = n_per_group,
+            ridge = ridge,
+            chol_tol = chol_tol
+          )
+          if (is.null(lp_f)) {
+            next
+          }
 
-          lp_f <- compute_lambda_profile(lam_f, XtX = XtX, G = G,
-                                          n_per_group = n_per_group,
-                                          ridge = ridge, chol_tol = chol_tol)
-          if (is.null(lp_f)) next
-
-          ev <- eval_fastlmm(lp_f, XtY = XtY_s, S = S_s, YtY = YtY_s,
-                              REML = REML, df = df)
+          ev <- eval_fastlmm(
+            lp_f,
+            XtY = XtY_s,
+            S = S_s,
+            YtY = YtY_s,
+            REML = REML,
+            df = df
+          )
           take_better(ev, lam_f, sel)
         }
 
@@ -500,11 +568,12 @@ search_lambda <- function(XtY, S, YtY, lambda_prof, XtX, G, n_per_group,
 #' @keywords internal
 #'
 summarize_lambda_search <- function(lambda_search) {
-
   grid <- lambda_search$grid
 
-  list('n_grid' = length(grid),
-       'grid_range' = c(min(grid), max(grid)),
-       'n_refine' = lambda_search$n_refine,
-       'n_refine_rounds' = lambda_search$n_refine_rounds)
+  list(
+    'n_grid' = length(grid),
+    'grid_range' = c(min(grid), max(grid)),
+    'n_refine' = lambda_search$n_refine,
+    'n_refine_rounds' = lambda_search$n_refine_rounds
+  )
 }

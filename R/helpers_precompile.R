@@ -79,27 +79,38 @@
 #'
 #' @author Serena Defina, 2026.
 #' @noRd
-precompile_lm <- function(formula,
-                          data_list,
-                          weights = NULL,
-                          brain_role = get_brain_role(formula),
-                          verbose = TRUE) {
-
-  if (verbose) cli::cli_progress_step('Pre-compute design matrices', spinner = TRUE)
+precompile_lm <- function(
+  formula,
+  data_list,
+  weights = NULL,
+  brain_role = get_brain_role(formula),
+  verbose = TRUE
+) {
+  if (verbose) {
+    cli::cli_progress_step('Pre-compute design matrices', spinner = TRUE)
+  }
 
   if (!is.null(reformulas::findbars(formula))) {
-    vw_error(c("x" = "`formula` contains random-effect terms.",
-               ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."))
+    vw_error(c(
+      "x" = "`formula` contains random-effect terms.",
+      ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."
+    ))
   }
 
   template <- if (brain_role$role == "exposure") {
-    precompile_lm_predictor(formula, data_list = data_list, weights = weights,
-                            brain_var = brain_role$var)
+    precompile_lm_predictor(
+      formula,
+      data_list = data_list,
+      weights = weights,
+      brain_var = brain_role$var
+    )
   } else {
     precompile_lm_outcome(formula, data_list = data_list, weights = weights)
   }
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   template
 }
@@ -117,16 +128,23 @@ precompile_lm <- function(formula,
 #'   [precompile_lm()].
 #'
 #' @noRd
-precompile_lm_outcome <- function(formula, data_list, weights = NULL,
-                                  call = rlang::caller_env()) {
-
+precompile_lm_outcome <- function(
+  formula,
+  data_list,
+  weights = NULL,
+  call = rlang::caller_env()
+) {
   # Right-hand side only: the outcome is supplied vertex by vertex
   rhs_terms <- stats::delete.response(stats::terms(formula))
 
   m <- length(data_list)
 
   # 1. Model frames (observations with missing data are dropped) --------------
-  frames <- build_model_frames(rhs_terms, data_list = data_list, weights = weights)
+  frames <- build_model_frames(
+    rhs_terms,
+    data_list = data_list,
+    weights = weights
+  )
 
   keep <- frames$keep
   n_obs <- length(keep)
@@ -139,29 +157,36 @@ precompile_lm_outcome <- function(formula, data_list, weights = NULL,
   n_terms <- length(term_names)
   df <- check_residual_df(n_obs - n_terms, n_obs = n_obs, n_terms = n_terms)
 
-  proj <- Map(function(Xi, wi) {
-    check_full_rank(Xi, wi, term_names = term_names, call = call)
-    compute_wls_proj(Xi, wi)
-  }, X, w_list)
+  proj <- Map(
+    function(Xi, wi) {
+      check_full_rank(Xi, wi, term_names = term_names, call = call)
+      compute_wls_proj(Xi, wi)
+    },
+    X,
+    w_list
+  )
 
   XtX_inv <- lapply(proj, `[[`, "XtX_inv")
 
   structure(
-    list(X = X,
-         H = lapply(proj, `[[`, "H"),
-         XtX_inv = XtX_inv,
-         dXtX = lapply(XtX_inv, diag),
-         w = w_list,
-         sw = lapply(w_list, function(w) if (is.null(w)) n_obs else sum(w)),
-         slogw = lapply(w_list, function(w) if (is.null(w)) 0 else sum(log(w))),
-         keep = keep,
-         n_obs = n_obs,
-         n_terms = n_terms,
-         df = df,
-         terms = term_names,
-         has_intercept = attr(rhs_terms, "intercept") == 1L,
-         m = m),
-    class = c("vw_lm_outcome", "vw_lm_template"))
+    list(
+      X = X,
+      H = lapply(proj, `[[`, "H"),
+      XtX_inv = XtX_inv,
+      dXtX = lapply(XtX_inv, diag),
+      w = w_list,
+      sw = lapply(w_list, function(w) if (is.null(w)) n_obs else sum(w)),
+      slogw = lapply(w_list, function(w) if (is.null(w)) 0 else sum(log(w))),
+      keep = keep,
+      n_obs = n_obs,
+      n_terms = n_terms,
+      df = df,
+      terms = term_names,
+      has_intercept = attr(rhs_terms, "intercept") == 1L,
+      m = m
+    ),
+    class = c("vw_lm_outcome", "vw_lm_template")
+  )
 }
 
 
@@ -187,14 +212,20 @@ precompile_lm_outcome <- function(formula, data_list, weights = NULL,
 #'
 #' @keywords internal
 #' @noRd
-build_model_frames <- function(tt, data_list, weights = NULL,
-                               group_var = NULL, call = rlang::caller_env()) {
-
+build_model_frames <- function(
+  tt,
+  data_list,
+  weights = NULL,
+  group_var = NULL,
+  call = rlang::caller_env()
+) {
   frames <- lapply(data_list, function(imp) {
-
     if (!is.null(group_var) && !group_var %in% names(imp)) {
-      vw_error("Grouping variable {.val {group_var}} is not in the phenotype
-                data.", call = call)
+      vw_error(
+        "Grouping variable {.val {group_var}} is not in the phenotype
+                data.",
+        call = call
+      )
     }
 
     mf <- stats::model.frame(tt, data = imp, na.action = stats::na.pass)
@@ -202,13 +233,19 @@ build_model_frames <- function(tt, data_list, weights = NULL,
     w <- if (is.character(weights)) imp[[weights]] else weights
 
     complete <- stats::complete.cases(mf)
-    if (!is.null(w)) complete <- complete & !is.na(w)
-    if (!is.null(group_var)) complete <- complete & !is.na(imp[[group_var]])
+    if (!is.null(w)) {
+      complete <- complete & !is.na(w)
+    }
+    if (!is.null(group_var)) {
+      complete <- complete & !is.na(imp[[group_var]])
+    }
 
-    list(mf = mf[complete, , drop = FALSE],
-         keep = which(complete),
-         w = if (is.null(w)) NULL else as.numeric(w[complete]),
-         group = if (!is.null(group_var)) imp[[group_var]][complete])
+    list(
+      mf = mf[complete, , drop = FALSE],
+      keep = which(complete),
+      w = if (is.null(w)) NULL else as.numeric(w[complete]),
+      group = if (!is.null(group_var)) imp[[group_var]][complete]
+    )
   })
 
   keep <- frames[[1]]$keep
@@ -217,7 +254,9 @@ build_model_frames <- function(tt, data_list, weights = NULL,
     vw_error("Missing pattern is inconsistent across imputations.")
   }
 
-  if (length(keep) == 0L) vw_error("No complete observations left to fit the model.")
+  if (length(keep) == 0L) {
+    vw_error("No complete observations left to fit the model.")
+  }
 
   w_list <- lapply(frames, `[[`, "w")
 
@@ -228,8 +267,12 @@ build_model_frames <- function(tt, data_list, weights = NULL,
     }
   }
 
-  list(mf = lapply(frames, `[[`, "mf"), keep = keep, w = w_list,
-       group = lapply(frames, `[[`, "group"))
+  list(
+    mf = lapply(frames, `[[`, "mf"),
+    keep = keep,
+    w = w_list,
+    group = lapply(frames, `[[`, "group")
+  )
 }
 
 
@@ -247,9 +290,14 @@ check_design_consistency <- function(X_list, call = rlang::caller_env()) {
   term_names <- colnames(X_list[[1]])
   same <- vapply(X_list, \(x) identical(colnames(x), term_names), logical(1))
   if (!all(same)) {
-    vw_error(c("x" = "The design matrix is not the same across imputations.",
-               "i" = "This usually means a factor has different levels in
-                      different imputed datasets."), call = call)
+    vw_error(
+      c(
+        "x" = "The design matrix is not the same across imputations.",
+        "i" = "This usually means a factor has different levels in
+                      different imputed datasets."
+      ),
+      call = call
+    )
   }
   term_names
 }
@@ -258,23 +306,36 @@ check_design_consistency <- function(X_list, call = rlang::caller_env()) {
 #' @noRd
 check_residual_df <- function(df, n_obs, n_terms, call = rlang::caller_env()) {
   if (df <= 0L) {
-    vw_error(c("x" = "The model has no residual degrees of freedom
-                      ({.val {n_obs}} observations, {.val {n_terms}} terms)."),
-             call = call)
+    vw_error(
+      c(
+        "x" = "The model has no residual degrees of freedom
+                      ({.val {n_obs}} observations, {.val {n_terms}} terms)."
+      ),
+      call = call
+    )
   }
   df
 }
 
 #' @rdname check_design_consistency
 #' @noRd
-check_full_rank <- function(X, w = NULL, term_names = colnames(X),
-                            call = rlang::caller_env()) {
+check_full_rank <- function(
+  X,
+  w = NULL,
+  term_names = colnames(X),
+  call = rlang::caller_env()
+) {
   rank <- qr(if (is.null(w)) X else X * sqrt(w))$rank
   if (rank < ncol(X)) {
-    vw_error(c("x" = "The design matrix is rank deficient
+    vw_error(
+      c(
+        "x" = "The design matrix is rank deficient
                       (rank {.val {rank}} < {.val {ncol(X)}} terms).",
-               ">" = "Check for collinear or constant predictors in your model:
-                      {.or {.val {term_names}}}."), call = call)
+        ">" = "Check for collinear or constant predictors in your model:
+                      {.or {.val {term_names}}}."
+      ),
+      call = call
+    )
   }
   invisible(rank)
 }
@@ -314,8 +375,12 @@ check_full_rank <- function(X, w = NULL, term_names = colnames(X),
 #'
 #' @keywords internal
 #' @noRd
-precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_var) {
-
+precompile_lm_predictor <- function(
+  formula,
+  data_list,
+  weights = NULL,
+  brain_var
+) {
   tt <- stats::terms(formula)
   rhs_terms <- stats::delete.response(tt)
 
@@ -340,9 +405,11 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
   y_list <- lapply(frames$mf, function(mf) {
     y <- stats::model.response(mf)
     if (!is.numeric(y) || !is.null(dim(y))) {
-      vw_error(c("x" = "The outcome in `formula` must be a single numeric
+      vw_error(c(
+        "x" = "The outcome in `formula` must be a single numeric
                         variable.",
-                 "i" = "Got {.cls {class(y)}}."))
+        "i" = "Got {.cls {class(y)}}."
+      ))
     }
     as.numeric(y)
   })
@@ -357,21 +424,26 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
   }
 
   not_linear <- function() {
-    vw_error(c("x" = "The brain measure {.val {brain_var}} must enter `formula`
+    vw_error(
+      c(
+        "x" = "The brain measure {.val {brain_var}} must enter `formula`
                       linearly.",
-               "i" = "Main effects and interactions (e.g.
+        "i" = "Main effects and interactions (e.g.
                       {.code {brain_var} * sex}) are supported; transformations
                       such as {.code log()}, {.code poly()}, {.code I(x^2)} or
                       {.code scale()} are not.",
-               ">" = "Transform the brain data before the analysis instead."),
-             call = NULL)
+        ">" = "Transform the brain data before the analysis instead."
+      ),
+      call = NULL
+    )
   }
 
   # A transformation can also fail outright on a constant placeholder (e.g.
   # `poly()` needs several unique values)
   X_list <- tryCatch(
     lapply(c(0, 1, 2), function(value) lapply(data_list, X_at, value = value)),
-    error = function(e) not_linear())
+    error = function(e) not_linear()
+  )
 
   X0 <- X_list[[1]]
   X1 <- X_list[[2]]
@@ -384,18 +456,26 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
 
   # The brain enters linearly only if the columns at brain = 2 are exactly
   # twice those at brain = 1 (relative to brain = 0)
-  is_linear <- vapply(seq_len(m), function(i) {
-    dev <- X2[[i]] - X0[[i]] - 2 * D_full[[i]]
-    all(is.finite(dev)) && max(abs(dev)) <= 1e-8 * max(1, abs(D_full[[i]]))
-  }, logical(1))
+  is_linear <- vapply(
+    seq_len(m),
+    function(i) {
+      dev <- X2[[i]] - X0[[i]] - 2 * D_full[[i]]
+      all(is.finite(dev)) && max(abs(dev)) <= 1e-8 * max(1, abs(D_full[[i]]))
+    },
+    logical(1)
+  )
 
-  if (!all(is_linear)) not_linear()
+  if (!all(is_linear)) {
+    not_linear()
+  }
 
   is_brain <- Reduce(`|`, lapply(D_full, function(d) colSums(abs(d)) > 0))
 
   if (!any(is_brain)) {
-    vw_error("The brain measure {.val {brain_var}} does not enter the design
-              matrix of `formula`.")
+    vw_error(
+      "The brain measure {.val {brain_var}} does not enter the design
+              matrix of `formula`."
+    )
   }
 
   brain_cols <- which(is_brain)
@@ -416,20 +496,17 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
   yWy <- tss <- numeric(m)
 
   for (i in seq_len(m)) {
-
     Zi <- Z[[i]]
     wi <- w_list[[i]]
     yi <- y_list[[i]]
 
     if (p_z > 0L) {
-
       check_full_rank(Zi, wi, term_names = term_names[z_cols])
 
       # H_Z = (Z'WZ)^-1 Z'W  (p_z x n_obs)
       proj <- compute_wls_proj(Zi, wi)
       ZtZ_inv[[i]] <- proj$XtX_inv
       Hi <- proj$H
-
     } else {
       # No covariates at all (e.g. `y ~ 0 + vw_thickness`)
       ZtZ_inv[[i]] <- matrix(0, 0L, 0L)
@@ -454,46 +531,49 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
   }
 
   structure(
-    list(Z = Z,
-         H = H,
-         ZtZ_inv = ZtZ_inv,
-         dZ = lapply(ZtZ_inv, diag),
-         D = D,
-         ytil = ytil,
-         gy = gy,
-         yWy = yWy,
-         tss = tss,
-         w = w_list,
-         sw = lapply(w_list, function(w) if (is.null(w)) n_obs else sum(w)),
-         slogw = lapply(w_list, function(w) if (is.null(w)) 0 else sum(log(w))),
-         keep = keep,
-         n_obs = n_obs,
-         n_terms = n_terms,
-         q = q,
-         df = df,
-         terms = term_names,
-         brain_var = brain_var,
-         brain_cols = brain_cols,
-         z_cols = z_cols,
-         has_intercept = has_intercept,
-         m = m),
-    class = c("vw_lm_predictor", "vw_lm_template"))
+    list(
+      Z = Z,
+      H = H,
+      ZtZ_inv = ZtZ_inv,
+      dZ = lapply(ZtZ_inv, diag),
+      D = D,
+      ytil = ytil,
+      gy = gy,
+      yWy = yWy,
+      tss = tss,
+      w = w_list,
+      sw = lapply(w_list, function(w) if (is.null(w)) n_obs else sum(w)),
+      slogw = lapply(w_list, function(w) if (is.null(w)) 0 else sum(log(w))),
+      keep = keep,
+      n_obs = n_obs,
+      n_terms = n_terms,
+      q = q,
+      df = df,
+      terms = term_names,
+      brain_var = brain_var,
+      brain_cols = brain_cols,
+      z_cols = z_cols,
+      has_intercept = has_intercept,
+      m = m
+    ),
+    class = c("vw_lm_predictor", "vw_lm_template")
+  )
 }
 
 
 #' @title Pre-compile a linear mixed model template
 #'
-#' @description 
+#' @description
 #' Fits a `lme4::lmer` model (on each imputed dataset) using a dummy outcome
 #' variable. It produces a list of fitted model templates that can be updated
-#' with vertex outcome data, avoiding the overhead of re-specifying the 
+#' with vertex outcome data, avoiding the overhead of re-specifying the
 #' random-effects structure for every vertex/surface measure.
 #'
 #' @param formula A two-sided `formula` object passed to [lme4::lmer()].
 #'   The left-hand side is replaced by a dummy outcome column named
 #'   `vw_<measure>` before fitting.
 #' @param data_list A `list` of `data.frame` objects, typically constructed
-#'   by [imp2list()] Each element must contain all variables referenced by 
+#'   by [imp2list()] Each element must contain all variables referenced by
 #'   `formula`.
 #' @param tmp_y A numeric vector used as the dummy outcome. Must have the
 #'   same length as the number of rows in each element of `data_list`.
@@ -517,39 +597,50 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
 #'   dataset with the dummy outcome. These objects are intended for use
 #'   with [lme4::refit()] or equivalent downstream functions in the
 #'   `verywise` pipeline.
-#' 
+#'
 #' @author Serena Defina, 2026
-#' 
-precompile_lmm <- function(formula,
-                             data_list,
-                             tmp_y,
-                             measure,
-                             weights = NULL,
-                             REML = TRUE,
-                             lmm_control = lme4::lmerControl(calc.derivs=FALSE),
-                             verbose) {
-  
-  if (verbose) cli::cli_progress_step('Construct model template', spinner=TRUE)
+#'
+precompile_lmm <- function(
+  formula,
+  data_list,
+  tmp_y,
+  measure,
+  weights = NULL,
+  REML = TRUE,
+  lmm_control = lme4::lmerControl(calc.derivs = FALSE),
+  verbose
+) {
+  if (verbose) {
+    cli::cli_progress_step('Construct model template', spinner = TRUE)
+  }
 
   # Fit model template (once per imputed dataset)
   model_template <- lapply(data_list, function(imp) {
+    imp[paste0("vw_", measure)] <- tmp_y # dummy outcome
 
-    imp[paste0("vw_", measure)] <- tmp_y  # dummy outcome
-    
     weight_vec <- if (is.character(weights)) imp[[weights]] else weights
-   
-    tmp_fit <- suppressMessages(do.call(lme4::lmer, 
-      list(formula = formula, data = imp, REML = REML, 
-           control = lmm_control, weights = weight_vec)))
 
-    # Embed the control settings into the call so update() can access them ?  
+    tmp_fit <- suppressMessages(do.call(
+      lme4::lmer,
+      list(
+        formula = formula,
+        data = imp,
+        REML = REML,
+        control = lmm_control,
+        weights = weight_vec
+      )
+    ))
+
+    # Embed the control settings into the call so update() can access them ?
     # tmp_fit@call$control <- lmm_control
     # mp_fit@call$REML <- REML
 
     return(tmp_fit)
   })
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
   model_template
 }
 
@@ -593,16 +684,21 @@ precompile_lmm <- function(formula,
 #'
 #' @keywords internal
 #'
-precompile_fastlmm <- function(formula,
-                               data_list,
-                               REML = TRUE,
-                               lambda_search = NULL,
-                               ridge = 0,
-                               chol_tol = 1e-12,
-                               verbose = TRUE) {
-
-  if (verbose) cli::cli_progress_step('Pre-compute design and variance profile',
-                                      spinner = TRUE)
+precompile_fastlmm <- function(
+  formula,
+  data_list,
+  REML = TRUE,
+  lambda_search = NULL,
+  ridge = 0,
+  chol_tol = 1e-12,
+  verbose = TRUE
+) {
+  if (verbose) {
+    cli::cli_progress_step(
+      'Pre-compute design and variance profile',
+      spinner = TRUE
+    )
+  }
 
   parts <- unpack_fastlmm_formula(formula)
   group_var <- parts$group
@@ -615,8 +711,11 @@ precompile_fastlmm <- function(formula,
   lambda_grid <- lambda_search$grid
 
   # 1. Model frames: drop observations missing any model variable --------------
-  frames <- build_model_frames(rhs_terms, data_list = data_list,
-                               group_var = group_var)
+  frames <- build_model_frames(
+    rhs_terms,
+    data_list = data_list,
+    group_var = group_var
+  )
 
   keep <- frames$keep
   n_obs <- length(keep)
@@ -624,12 +723,18 @@ precompile_fastlmm <- function(formula,
   # The grouping is structural, so it must not differ between imputations
   group_raw <- frames$group[[1]]
 
-  if (!all(vapply(frames$group, \(g) identical(as.character(g),
-                                                as.character(group_raw)),
-                  logical(1)))) {
-    vw_error(c("x" = "The grouping variable {.val {group_var}} differs across
+  if (
+    !all(vapply(
+      frames$group,
+      \(g) identical(as.character(g), as.character(group_raw)),
+      logical(1)
+    ))
+  ) {
+    vw_error(c(
+      "x" = "The grouping variable {.val {group_var}} differs across
                       imputed datasets.",
-               "i" = "Random-effect groupings should not be imputed."))
+      "i" = "Random-effect groupings should not be imputed."
+    ))
   }
 
   # Recode to a contiguous 1..K integer index, which is what the group sums below
@@ -639,17 +744,23 @@ precompile_fastlmm <- function(formula,
   n_groups <- length(group_levels)
 
   if (n_groups < 2L) {
-    vw_error(c("x" = "{.val {group_var}} has only {.val {n_groups}} level.",
-               ">" = "A random intercept needs at least 2 groups; use
-                      {.fn run_vw_lm} if there is no clustering."))
+    vw_error(c(
+      "x" = "{.val {group_var}} has only {.val {n_groups}} level.",
+      ">" = "A random intercept needs at least 2 groups; use
+                      {.fn run_vw_lm} if there is no clustering."
+    ))
   }
 
   if (n_groups == n_obs) {
-    vw_message(c("!" = "{.val {group_var}} has exactly one observation per group
+    vw_message(
+      c(
+        "!" = "{.val {group_var}} has exactly one observation per group
                         ({.val {n_groups}}).",
-                 "i" = "The random intercept is then not separable from the
-                        residual; consider {.fn run_vw_lm}."),
-               verbose = verbose)
+        "i" = "The random intercept is then not separable from the
+                        residual; consider {.fn run_vw_lm}."
+      ),
+      verbose = verbose
+    )
   }
 
   n_per_group <- tabulate(group, nbins = n_groups)
@@ -660,13 +771,15 @@ precompile_fastlmm <- function(formula,
   term_names <- check_design_consistency(X_list)
   n_terms <- length(term_names)
 
-  df <- check_residual_df(if (REML) n_obs - n_terms else n_obs,
-                          n_obs = n_obs, n_terms = n_terms)
+  df <- check_residual_df(
+    if (REML) n_obs - n_terms else n_obs,
+    n_obs = n_obs,
+    n_terms = n_terms
+  )
 
   fits <- vector("list", m)
 
   for (i in seq_len(m)) {
-
     X <- X_list[[i]]
 
     check_full_rank(X, term_names = term_names)
@@ -677,41 +790,52 @@ precompile_fastlmm <- function(formula,
     XtX <- crossprod(X)
 
     # Profile over lambda: everything here is vertex-independent
-    lambda_prof <- compute_lambda_profiles(lambda_grid, XtX = XtX, G = G,
-                                           n_per_group = n_per_group,
-                                           ridge = ridge, chol_tol = chol_tol)
+    lambda_prof <- compute_lambda_profiles(
+      lambda_grid,
+      XtX = XtX,
+      G = G,
+      n_per_group = n_per_group,
+      ridge = ridge,
+      chol_tol = chol_tol
+    )
 
     if (!length(lambda_prof)) {
       vw_error(c(
         "x" = "The design matrix is not positive-definite at any
                {.arg lambda_search} grid value.",
         ">" = "Check for collinear predictors, or pass a small
-               {.arg ridge} (e.g. {.val {1e-6}})."))
+               {.arg ridge} (e.g. {.val {1e-6}})."
+      ))
     }
 
     fits[[i]] <- list(X = X, G = G, XtX = XtX, lambda_prof = lambda_prof)
   }
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   structure(
-    list(fits = fits,
-         terms = term_names,
-         group = group,
-         group_levels = group_levels,
-         n_per_group = n_per_group,
-         keep = keep,
-         n_obs = n_obs,
-         n_groups = n_groups,
-         n_terms = n_terms,
-         df = df,
-         REML = REML,
-         n_lambda = length(lambda_prof),
-         lambda_search = lambda_search,
-         n_refine = lambda_search$n_refine,
-         n_refine_rounds = lambda_search$n_refine_rounds,
-         ridge = ridge,
-         chol_tol = chol_tol,
-         m = m),
-    class = "vw_fastlmm_template")
+    list(
+      fits = fits,
+      terms = term_names,
+      group = group,
+      group_levels = group_levels,
+      n_per_group = n_per_group,
+      keep = keep,
+      n_obs = n_obs,
+      n_groups = n_groups,
+      n_terms = n_terms,
+      df = df,
+      REML = REML,
+      n_lambda = length(lambda_prof),
+      lambda_search = lambda_search,
+      n_refine = lambda_search$n_refine,
+      n_refine_rounds = lambda_search$n_refine_rounds,
+      ridge = ridge,
+      chol_tol = chol_tol,
+      m = m
+    ),
+    class = "vw_fastlmm_template"
+  )
 }

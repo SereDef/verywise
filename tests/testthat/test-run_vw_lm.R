@@ -23,9 +23,15 @@ test_that("run_vw_lm runs with the brain as exposure", {
     verbose = FALSE
   )
 
-  stacks <- utils::read.table(file.path(outp_dir, "stack_names.txt"),
-                              header = TRUE, sep = "\t")
-  expect_identical(stacks$stack_name, c("(Intercept)", "vw_area", "age", "sexMale"))
+  stacks <- utils::read.table(
+    file.path(outp_dir, "stack_names.txt"),
+    header = TRUE,
+    sep = "\t"
+  )
+  expect_identical(
+    stacks$stack_name,
+    c("(Intercept)", "vw_area", "age", "sexMale")
+  )
 
   expect_file_exists(file.path(outp_dir, "lh.area.stack2.coef.mgh"))
   expect_file_exists(file.path(outp_dir, "lh.area.stack2.tfce_p.mgh"))
@@ -36,10 +42,17 @@ test_that("run_vw_lm runs with the brain as exposure", {
   expect_equal(smry$residual_df, nrow(fs3_pheno) - 4L)
 
   # Same numbers as a per-vertex lm (FBMs are single precision)
-  ss <- build_supersubject(subj_dir = fs3_dir, folder_ids = fs3_pheno$folder_id,
-                           supsubj_dir = withr::local_tempdir(), measure = "area",
-                           hemi = "lh", fs_template = "fsaverage3", n_cores = 1,
-                           save_rds = FALSE, verbose = FALSE)
+  ss <- build_supersubject(
+    subj_dir = fs3_dir,
+    folder_ids = fs3_pheno$folder_id,
+    supsubj_dir = withr::local_tempdir(),
+    measure = "area",
+    hemi = "lh",
+    fs_template = "fsaverage3",
+    n_cores = 1,
+    save_rds = FALSE,
+    verbose = FALSE
+  )
 
   modeled <- which(!is.na(result$coef[1, ]))
   expect_gt(length(modeled), 0)
@@ -66,16 +79,30 @@ test_that("RFT cluster correction works with the brain as exposure", {
     path = sim_dir,
     data_structure = list(site1 = list(sessions = "01", n_subjects = 80)),
     roi_associations = list(precentral = c(age = 2.0)),
-    hemi = "lh", measure = "area", fs_template = "fsaverage5",
-    fwhmc = "fwhm10", vw_mean = 6.5, vw_sd = 0.5, verbose = FALSE))
+    hemi = "lh",
+    measure = "area",
+    fs_template = "fsaverage5",
+    fwhmc = "fwhm10",
+    vw_mean = 6.5,
+    vw_sd = 0.5,
+    verbose = FALSE
+  ))
 
   pheno <- read.csv(file.path(sim_dir, "phenotype.csv"))
   outp_dir <- withr::local_tempdir()
 
-  result <- run_vw_lm(age ~ vw_area + sex, pheno = pheno, subj_dir = sim_dir,
-                      outp_dir = outp_dir, hemi = "lh",
-                      fs_template = "fsaverage5", mtc = "rft",
-                      FS_HOME = fs_home, cwp_thr = 0.05, verbose = FALSE)
+  result <- run_vw_lm(
+    age ~ vw_area + sex,
+    pheno = pheno,
+    subj_dir = sim_dir,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = "fsaverage5",
+    mtc = "rft",
+    FS_HOME = fs_home,
+    cwp_thr = 0.05,
+    verbose = FALSE
+  )
 
   expect_in("rft_clust", names(result))
 
@@ -95,7 +122,10 @@ test_that("run_vw_lm refuses TFCE on covariates with the brain as exposure", {
 
   skip_if_not_installed("igraph")
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
       formula = wisdom ~ vw_area + age + sex,
       pheno = fs3_pheno,
       subj_dir = fs3_dir,
@@ -106,7 +136,8 @@ test_that("run_vw_lm refuses TFCE on covariates with the brain as exposure", {
       tfce_control = tfce_control(terms = "age", nperm = 20),
       FS_HOME = "",
       verbose = FALSE
-    ))
+    )
+  )
 })
 
 # Example data
@@ -115,14 +146,18 @@ test_that("run_vw_lm rejects mixed model formulas", {
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
       formula = vw_area ~ sex + age + (1 | id),
       pheno = pheno,
       subj_dir = subj_dir,
       outp_dir = withr::local_tempdir(),
       hemi = "lh",
       verbose = FALSE
-    ))
+    )
+  )
 })
 
 # ==============================================================================
@@ -178,7 +213,10 @@ test_that("run_vw_lm runs end-to-end with simulated data", {
 
   expect_file_exists(file.path(outp_dir, 'lh.area.stack1.coef.mgh'))
   expect_file_exists(file.path(outp_dir, 'lh.area.stack2.p.mgh'))
-  expect_file_exists(file.path(outp_dir, 'lh.area.stack3.cache.th30.abs.sig.ocn.mgh'))
+  expect_file_exists(file.path(
+    outp_dir,
+    'lh.area.stack3.cache.th30.abs.sig.ocn.mgh'
+  ))
 
   # Model fit maps are named after the linear model statistics
   for (stat in c("r2", "r2adj", "sigma", "aic")) {
@@ -200,8 +238,12 @@ test_that("run_vw_lm runs end-to-end with simulated data", {
   # Residuals should NOT be persisted to disk when save_residuals = FALSE
   expect_no_file(result$resid$rds)
 
-  mgh_resid_files <- list.files(outp_dir, pattern = "residuals\\.mgh$",
-                                recursive = TRUE, full.names = TRUE)
+  mgh_resid_files <- list.files(
+    outp_dir,
+    pattern = "residuals\\.mgh$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   expect_length(mgh_resid_files, 0)
 })
 
@@ -262,12 +304,19 @@ test_that("run_vw_lm estimates match a vertex-by-vertex stats::lm", {
     expect_equal(result$p[, v], unname(smry[, 4]), tolerance = 1e-5)
 
     expect_equal(result$mfit[1, v], summary(fit)$r.squared, tolerance = 1e-5)
-    expect_equal(result$mfit[2, v], summary(fit)$adj.r.squared, tolerance = 1e-5)
+    expect_equal(
+      result$mfit[2, v],
+      summary(fit)$adj.r.squared,
+      tolerance = 1e-5
+    )
     expect_equal(result$mfit[3, v], summary(fit)$sigma, tolerance = 1e-5)
     expect_equal(result$mfit[4, v], stats::AIC(fit), tolerance = 1e-5)
 
-    expect_equal(result$resid[, v], unname(stats::residuals(fit)),
-                 tolerance = 1e-5)
+    expect_equal(
+      result$resid[, v],
+      unname(stats::residuals(fit)),
+      tolerance = 1e-5
+    )
   }
 })
 
@@ -291,10 +340,14 @@ test_that("run_vw_lm gives the same results in parallel", {
     verbose = FALSE
   )
 
-  seq_res <- do.call(run_vw_lm,
-    c(args, list(outp_dir = withr::local_tempdir(), n_cores = 1)))
-  par_res <- do.call(run_vw_lm,
-    c(args, list(outp_dir = withr::local_tempdir(), n_cores = 2)))
+  seq_res <- do.call(
+    run_vw_lm,
+    c(args, list(outp_dir = withr::local_tempdir(), n_cores = 1))
+  )
+  par_res <- do.call(
+    run_vw_lm,
+    c(args, list(outp_dir = withr::local_tempdir(), n_cores = 2))
+  )
 
   expect_equal(seq_res$coef[], par_res$coef[])
   expect_equal(seq_res$se[], par_res$se[])
@@ -313,7 +366,10 @@ test_that("run_vw_lm rejects save_cov with non-existent or wrong number of terms
 
   outp_dir <- withr::local_tempdir()
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
       formula = test_formula,
       pheno = pheno,
       subj_dir = subj_dir,
@@ -321,9 +377,13 @@ test_that("run_vw_lm rejects save_cov with non-existent or wrong number of terms
       hemi = "lh",
       save_cov = "age", # only one term, should error before any modeling starts
       verbose = FALSE
-    ))
+    )
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
       formula = test_formula,
       pheno = pheno,
       subj_dir = subj_dir,
@@ -331,7 +391,8 @@ test_that("run_vw_lm rejects save_cov with non-existent or wrong number of terms
       hemi = "lh",
       save_cov = c("age", "not_a_real_term"),
       verbose = FALSE
-    ))
+    )
+  )
 })
 
 test_that("run_vw_lm returns and saves extracted term covariance when save_cov is set", {
@@ -359,8 +420,12 @@ test_that("run_vw_lm returns and saves extracted term covariance when save_cov i
   expect_in("cov", names(result))
   expect_s4_class(result$cov, "FBM")
 
-  cov_mgh_files <- list.files(outp_dir, pattern = "\\.cov\\.mgh$",
-                              recursive = TRUE, full.names = TRUE)
+  cov_mgh_files <- list.files(
+    outp_dir,
+    pattern = "\\.cov\\.mgh$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   expect_gte(length(cov_mgh_files), 1)
 })
 
@@ -394,8 +459,12 @@ test_that("run_vw_lm persists residuals matrix to disk when save_residuals = TRU
   expect_file_exists(result$resid$backingfile)
 
   # residuals.mgh should still not be written
-  mgh_resid_files <- list.files(outp_dir, pattern = "residuals\\.mgh$",
-                                recursive = TRUE, full.names = TRUE)
+  mgh_resid_files <- list.files(
+    outp_dir,
+    pattern = "residuals\\.mgh$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
   expect_length(mgh_resid_files, 0)
 
   # The saved FBM should be re-loadable and match the in-memory matrix
@@ -434,7 +503,10 @@ test_that("run_vw_lm applies RFT cluster correction at fsaverage", {
   expect_disjoint(names(result), "mcz_clust")
 
   # RFT output files carry the `grf` infix, so they cannot collide with `mcz`
-  expect_file_exists(file.path(outp_dir, "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"))
+  expect_file_exists(file.path(
+    outp_dir,
+    "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"
+  ))
   # `fdr` was requested too, so its map is there as well
   expect_file_exists(file.path(outp_dir, "lh.area.stack3.fdr.mgh"))
 
@@ -472,14 +544,22 @@ test_that("run_vw_lm can apply mcz and rft in the same run", {
   expect_s4_class(result$rft_clust, "FBM")
 
   # Both sets of cluster files coexist in one output directory
-  expect_file_exists(file.path(outp_dir, "lh.area.stack3.cache.th30.abs.sig.ocn.mgh"))
-  expect_file_exists(file.path(outp_dir, "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"))
+  expect_file_exists(file.path(
+    outp_dir,
+    "lh.area.stack3.cache.th30.abs.sig.ocn.mgh"
+  ))
+  expect_file_exists(file.path(
+    outp_dir,
+    "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"
+  ))
 
   smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
   expect_setequal(names(smry$cluster_correction), c("mcz", "rft"))
   # The smoothness is estimated once and shared by both methods
-  expect_equal(smry$cluster_correction$mcz$fwhm,
-               smry$cluster_correction$rft$fwhm)
+  expect_equal(
+    smry$cluster_correction$mcz$fwhm,
+    smry$cluster_correction$rft$fwhm
+  )
 })
 
 test_that("RFT corrects clusters at templates that have no CSD tables", {
@@ -492,8 +572,10 @@ test_that("RFT corrects clusters at templates that have no CSD tables", {
   # `mcz` cannot correct a lower-resolution run, while `rft` can.
   fs_home <- skip_if_no_freesurfer()
 
-  skip_if(dir.exists(file.path(fs_home, "average", "mult-comp-cor", "fsaverage5")),
-          "This FreeSurfer install does have fsaverage5 CSD tables")
+  skip_if(
+    dir.exists(file.path(fs_home, "average", "mult-comp-cor", "fsaverage5")),
+    "This FreeSurfer install does have fsaverage5 CSD tables"
+  )
 
   outp_dir <- withr::local_tempdir()
 
@@ -514,7 +596,10 @@ test_that("RFT corrects clusters at templates that have no CSD tables", {
 
   expect_s4_class(result$rft_clust, "FBM")
   expect_equal(ncol(result$rft_clust), count_vertices("fsaverage5"))
-  expect_file_exists(file.path(outp_dir, "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"))
+  expect_file_exists(file.path(
+    outp_dir,
+    "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"
+  ))
 
   # Cluster numbers are 0 (not in a cluster) or a positive label - never NA,
   # which is what the container would be initialised to if `build_output_fbm()`
@@ -529,8 +614,18 @@ test_that("run_vw_lm rejects unknown corrections", {
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
   test_formula <- vw_area ~ sex + age + wisdom
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(formula = test_formula, pheno = pheno, subj_dir = subj_dir,
-              outp_dir = withr::local_tempdir(), mtc = "bogus", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
+      formula = test_formula,
+      pheno = pheno,
+      subj_dir = subj_dir,
+      outp_dir = withr::local_tempdir(),
+      mtc = "bogus",
+      verbose = FALSE
+    )
+  )
 })
 
 test_that("tfce is accepted here but rejected by the lme4-based pipelines", {
@@ -540,12 +635,26 @@ test_that("tfce is accepted here but rejected by the lme4-based pipelines", {
 
   # `run_vw_lm` solves the model in closed form, so a permutation null is
   # affordable: it asks for settings rather than refusing.
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(formula = test_formula, pheno = pheno, subj_dir = subj_dir,
-              outp_dir = withr::local_tempdir(), mtc = "tfce", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
+      formula = test_formula,
+      pheno = pheno,
+      subj_dir = subj_dir,
+      outp_dir = withr::local_tempdir(),
+      mtc = "tfce",
+      verbose = FALSE
+    )
+  )
 
   # The mixed-model pipelines fit one lmer() per vertex, so they refuse and
   # point at the pipeline that can do it
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, check_mtc("tfce", call_fn = "run_vw_lmm"))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    check_mtc("tfce", call_fn = "run_vw_lmm")
+  )
 })
 
 # ==============================================================================
@@ -570,8 +679,12 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = "tfce",
-    tfce_control = tfce_control(terms = "age", nperm = 30, n_steps = 25,
-                                   p = 0.5),
+    tfce_control = tfce_control(
+      terms = "age",
+      nperm = 30,
+      n_steps = 25,
+      p = 0.5
+    ),
     FS_HOME = "",
     n_cores = 1,
     verbose = FALSE
@@ -589,16 +702,26 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
   # No cluster-wise correction was requested
   expect_all_false(c("mcz_clust", "rft_clust") %in% names(result))
 
-  stacks <- utils::read.table(file.path(outp_dir, "stack_names.txt"),
-                              header = TRUE, sep = "\t")
+  stacks <- utils::read.table(
+    file.path(outp_dir, "stack_names.txt"),
+    header = TRUE,
+    sep = "\t"
+  )
   k <- stacks$stack_number[stacks$stack_name == "age"]
   stack <- paste0("stack", k)
 
   # Output maps
-  for (suffix in c("tfce.mgh", "tfce_p.mgh", "tfce_-log10p.mgh",
-                   "maxt_p.mgh", "tfce.sig.ocn.mgh", "tfce.perm.rds")) {
+  for (suffix in c(
+    "tfce.mgh",
+    "tfce_p.mgh",
+    "tfce_-log10p.mgh",
+    "maxt_p.mgh",
+    "tfce.sig.ocn.mgh",
+    "tfce.perm.rds"
+  )) {
     expect_file_exists(
-      file.path(outp_dir, paste("lh.area", stack, suffix, sep = ".")))
+      file.path(outp_dir, paste("lh.area", stack, suffix, sep = "."))
+    )
   }
 
   # p-values are bounded by what 30 permutations can resolve
@@ -616,8 +739,10 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
   expect_all_true(clust >= 0)
 
   # The saved null has one entry per permutation, for later re-thresholding
-  saved <- readRDS(file.path(outp_dir, paste("lh.area", stack, "tfce.perm.rds",
-                                             sep = ".")))
+  saved <- readRDS(file.path(
+    outp_dir,
+    paste("lh.area", stack, "tfce.perm.rds", sep = ".")
+  ))
   expect_length(saved$null_tfce, 30L)
   expect_length(saved$null_maxt, 30L)
   expect_equal(saved$term, "age")
@@ -643,11 +768,18 @@ test_that("TFCE detects a planted association", {
   set.seed(1)
   suppressMessages(simulate_longit_dataset(
     path = sim_dir,
-    data_structure = list(site1 = list(sessions = c("01", "02"),
-                                       n_subjects = 25)),
+    data_structure = list(
+      site1 = list(sessions = c("01", "02"), n_subjects = 25)
+    ),
     roi_associations = list(precentral = c(age = 2.0)),
-    hemi = "lh", measure = "area", fs_template = "fsaverage3",
-    fwhmc = "fwhm10", vw_mean = 6.5, vw_sd = 0.5, verbose = FALSE))
+    hemi = "lh",
+    measure = "area",
+    fs_template = "fsaverage3",
+    fwhmc = "fwhm10",
+    vw_mean = 6.5,
+    vw_sd = 0.5,
+    verbose = FALSE
+  ))
 
   pheno <- read.csv(file.path(sim_dir, "phenotype.csv"))
 
@@ -667,8 +799,11 @@ test_that("TFCE detects a planted association", {
     verbose = FALSE
   )
 
-  stacks <- utils::read.table(file.path(outp_dir, "stack_names.txt"),
-                              header = TRUE, sep = "\t")
+  stacks <- utils::read.table(
+    file.path(outp_dir, "stack_names.txt"),
+    header = TRUE,
+    sep = "\t"
+  )
   k <- stacks$stack_number[stacks$stack_name == "age"]
 
   p <- result$tfce_p[k, ]
@@ -700,22 +835,40 @@ test_that("vw_tfce_threshold re-thresholds without re-permuting", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = "tfce",
-    tfce_control = tfce_control(terms = "age", nperm = 30, n_steps = 25,
-                                   p = 0.5),
+    tfce_control = tfce_control(
+      terms = "age",
+      nperm = 30,
+      n_steps = 25,
+      p = 0.5
+    ),
     FS_HOME = "",
     n_cores = 1,
     verbose = FALSE
   )
 
-  strict <- vw_tfce_threshold(outp_dir, hemi = "lh", measure = "area",
-                             term = "age", p = 0.05,
-                             fs_template = "fsaverage3", FS_HOME = "",
-                             write = FALSE, verbose = FALSE)
+  strict <- vw_tfce_threshold(
+    outp_dir,
+    hemi = "lh",
+    measure = "area",
+    term = "age",
+    p = 0.05,
+    fs_template = "fsaverage3",
+    FS_HOME = "",
+    write = FALSE,
+    verbose = FALSE
+  )
 
-  loose <- vw_tfce_threshold(outp_dir, hemi = "lh", measure = "area",
-                             term = "age", p = 0.9,
-                             fs_template = "fsaverage3", FS_HOME = "",
-                             write = FALSE, verbose = FALSE)
+  loose <- vw_tfce_threshold(
+    outp_dir,
+    hemi = "lh",
+    measure = "area",
+    term = "age",
+    p = 0.9,
+    fs_template = "fsaverage3",
+    FS_HOME = "",
+    write = FALSE,
+    verbose = FALSE
+  )
 
   # A looser threshold can only ever keep more vertices
   expect_gte(sum(loose$label > 0), sum(strict$label > 0))
@@ -724,10 +877,17 @@ test_that("vw_tfce_threshold re-thresholds without re-permuting", {
   ocn_file <- file.path(outp_dir, "lh.area.stack3.tfce.sig.ocn.mgh")
   before <- load_mgh(ocn_file)
 
-  invisible(vw_tfce_threshold(outp_dir, hemi = "lh", measure = "area",
-                              term = "age", p = 0.9,
-                              fs_template = "fsaverage3", FS_HOME = "",
-                              write = TRUE, verbose = FALSE))
+  invisible(vw_tfce_threshold(
+    outp_dir,
+    hemi = "lh",
+    measure = "area",
+    term = "age",
+    p = 0.9,
+    fs_template = "fsaverage3",
+    FS_HOME = "",
+    write = TRUE,
+    verbose = FALSE
+  ))
 
   after <- load_mgh(ocn_file)
   expect_equal(sum(after > 0), sum(loose$label > 0))
@@ -743,20 +903,61 @@ test_that("vw_tfce_threshold errors informatively on bad input", {
   empty <- withr::local_tempdir()
 
   # No stack_names.txt at all
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, vw_tfce_threshold(empty, "lh", "area", "age", fs_template = "fsaverage3",
-                      FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    vw_tfce_threshold(
+      empty,
+      "lh",
+      "area",
+      "age",
+      fs_template = "fsaverage3",
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 
   # A results directory without a TFCE run in it
   outp_dir <- withr::local_tempdir()
-  run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
-            outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
-            mtc = "fdr", FS_HOME = "", verbose = FALSE)
+  run_vw_lm(
+    vw_area ~ sex + age,
+    fs3_pheno,
+    subj_dir = fs3_dir,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    fs_template = "fsaverage3",
+    mtc = "fdr",
+    FS_HOME = "",
+    verbose = FALSE
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, vw_tfce_threshold(outp_dir, "lh", "area", "age",
-                      fs_template = "fsaverage3", FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    vw_tfce_threshold(
+      outp_dir,
+      "lh",
+      "area",
+      "age",
+      fs_template = "fsaverage3",
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, vw_tfce_threshold(outp_dir, "lh", "area", "nonexistent_term",
-                      fs_template = "fsaverage3", FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    vw_tfce_threshold(
+      outp_dir,
+      "lh",
+      "area",
+      "nonexistent_term",
+      fs_template = "fsaverage3",
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 })
 
 test_that("TFCE requires tfce_control naming valid terms", {
@@ -766,22 +967,58 @@ test_that("TFCE requires tfce_control naming valid terms", {
   outp_dir <- withr::local_tempdir()
 
   # `mtc` asks for tfce but no settings were given
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
-              outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
-              mtc = "tfce", FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
+      vw_area ~ sex + age,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
+      mtc = "tfce",
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 
   # Settings given, but no terms named
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
-              outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
-              mtc = "tfce", tfce_control = tfce_control(),
-              FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
+      vw_area ~ sex + age,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
+      mtc = "tfce",
+      tfce_control = tfce_control(),
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 
   # A term that is not in this model
   skip_if_not_installed("igraph")
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
-              outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
-              mtc = "tfce", tfce_control = tfce_control(terms = "iq"),
-              FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_lm(
+      vw_area ~ sex + age,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
+      mtc = "tfce",
+      tfce_control = tfce_control(terms = "iq"),
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 })
 
 test_that("TFCE is reproducible for a given seed", {
@@ -792,13 +1029,26 @@ test_that("TFCE is reproducible for a given seed", {
 
   run_once <- function(seed, n_cores = 1) {
     outp_dir <- withr::local_tempdir()
-    res <- run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
-      outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
+    res <- run_vw_lm(
+      vw_area ~ sex + age,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = tfce_control(terms = "age", nperm = 25, n_steps = 20,
-                                     p = 0.5),
-      FS_HOME = "", seed = seed, n_cores = n_cores, chunk_size = 200,
-      verbose = FALSE)
+      tfce_control = tfce_control(
+        terms = "age",
+        nperm = 25,
+        n_steps = 20,
+        p = 0.5
+      ),
+      FS_HOME = "",
+      seed = seed,
+      n_cores = n_cores,
+      chunk_size = 200,
+      verbose = FALSE
+    )
     res$tfce_p[3, ]
   }
 
@@ -823,8 +1073,10 @@ test_that("mcz falls back to rft when no simulation table exists", {
 
   # FreeSurfer only ships Monte Carlo tables for fsaverage, so asking for "mcz"
   # at a lower resolution used to produce *no* cluster correction at all.
-  skip_if(dir.exists(file.path(fs_home, "average", "mult-comp-cor", "fsaverage5")),
-          "This FreeSurfer install does have fsaverage5 CSD tables")
+  skip_if(
+    dir.exists(file.path(fs_home, "average", "mult-comp-cor", "fsaverage5")),
+    "This FreeSurfer install does have fsaverage5 CSD tables"
+  )
 
   outp_dir <- withr::local_tempdir()
 
@@ -837,7 +1089,8 @@ test_that("mcz falls back to rft when no simulation table exists", {
     fs_template = "fsaverage5",
     mtc = "mcz",
     FS_HOME = fs_home,
-    verbose = FALSE))
+    verbose = FALSE
+  ))
 
   # RFT ran in its place, so there IS a cluster correction
   expect_in("rft_clust", names(result))
@@ -846,8 +1099,14 @@ test_that("mcz falls back to rft when no simulation table exists", {
   expect_disjoint(names(result), "mcz_clust")
 
   # The files say which method actually ran
-  expect_file_exists(file.path(outp_dir, "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"))
-  expect_no_file(file.path(outp_dir, "lh.area.stack3.cache.th30.abs.sig.ocn.mgh"))
+  expect_file_exists(file.path(
+    outp_dir,
+    "lh.area.stack3.grf.th30.abs.sig.ocn.mgh"
+  ))
+  expect_no_file(file.path(
+    outp_dir,
+    "lh.area.stack3.cache.th30.abs.sig.ocn.mgh"
+  ))
 
   # The summary lists the corrections that were actually applied, so it says
   # `rft` -- not the `mcz` that was asked for
@@ -874,7 +1133,8 @@ test_that("the fallback does not fire when the table does exist", {
     fs_template = "fsaverage",
     mtc = "mcz",
     FS_HOME = fs_home,
-    verbose = FALSE)
+    verbose = FALSE
+  )
 
   # At fsaverage the tables are there, so MCZ must run as asked
   expect_in("mcz_clust", names(result))
@@ -884,4 +1144,3 @@ test_that("the fallback does not fire when the table does exist", {
   expect_equal(smry$multiple_testing_correction, "mcz")
   expect_named(smry$cluster_correction, "mcz")
 })
-

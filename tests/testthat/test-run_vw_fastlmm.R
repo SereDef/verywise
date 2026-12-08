@@ -7,19 +7,43 @@ test_that("run_vw_fastlmm rejects formulas it cannot solve in closed form", {
   outp_dir <- withr::local_tempdir()
 
   bad <- function(fml) {
-    run_vw_fastlmm(fml, fs3_pheno, subj_dir = fs3_dir, outp_dir = outp_dir,
-                   hemi = "lh", fs_template = "fsaverage3", mtc = "fdr",
-                   FS_HOME = "", verbose = FALSE)
+    run_vw_fastlmm(
+      fml,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
+      mtc = "fdr",
+      FS_HOME = "",
+      verbose = FALSE
+    )
   }
 
   # No random effect at all
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ sex + age))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    bad(vw_area ~ sex + age)
+  )
   # Random slope
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ age + (age | id)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    bad(vw_area ~ age + (age | id))
+  )
   # Crossed
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ age + (1 | id) + (1 | site)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    bad(vw_area ~ age + (1 | id) + (1 | site))
+  )
   # Interaction grouping
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ age + (1 | site:id)))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    bad(vw_area ~ age + (1 | site:id))
+  )
 })
 
 test_that("run_vw_fastlmm runs end-to-end", {
@@ -96,11 +120,18 @@ test_that("run_vw_fastlmm agrees with run_vw_lmm", {
   set.seed(808)
   suppressMessages(simulate_longit_dataset(
     path = sim_dir,
-    data_structure = list(site1 = list(sessions = c("01", "02", "03"),
-                                       n_subjects = 25)),
+    data_structure = list(
+      site1 = list(sessions = c("01", "02", "03"), n_subjects = 25)
+    ),
     roi_associations = list(precentral = c(age = 1.0)),
-    hemi = "lh", measure = "area", fs_template = "fsaverage3",
-    fwhmc = "fwhm10", vw_mean = 6.5, vw_sd = 0.5, verbose = FALSE))
+    hemi = "lh",
+    measure = "area",
+    fs_template = "fsaverage3",
+    fwhmc = "fwhm10",
+    vw_mean = 6.5,
+    vw_sd = 0.5,
+    verbose = FALSE
+  ))
 
   pheno <- read.csv(file.path(sim_dir, "phenotype.csv"))
   fml <- vw_area ~ age + sex + (1 | id)
@@ -108,17 +139,35 @@ test_that("run_vw_fastlmm agrees with run_vw_lmm", {
   d_fast <- withr::local_tempdir()
   d_lmer <- withr::local_tempdir()
 
-  fast <- run_vw_fastlmm(fml, pheno, subj_dir = sim_dir, outp_dir = d_fast,
-    hemi = "lh", fs_template = "fsaverage3", mtc = "fdr", FS_HOME = "",
-    verbose = FALSE)
+  fast <- run_vw_fastlmm(
+    fml,
+    pheno,
+    subj_dir = sim_dir,
+    outp_dir = d_fast,
+    hemi = "lh",
+    fs_template = "fsaverage3",
+    mtc = "fdr",
+    FS_HOME = "",
+    verbose = FALSE
+  )
 
-  lmm <- run_vw_lmm(fml, pheno, subj_dir = sim_dir, outp_dir = d_lmer,
-    hemi = "lh", fs_template = "fsaverage3", mtc = "fdr", FS_HOME = "",
-    verbose = FALSE)
+  lmm <- run_vw_lmm(
+    fml,
+    pheno,
+    subj_dir = sim_dir,
+    outp_dir = d_lmer,
+    hemi = "lh",
+    fs_template = "fsaverage3",
+    mtc = "fdr",
+    FS_HOME = "",
+    verbose = FALSE
+  )
 
   for (j in 1:3) {
-    a <- fast$coef[j, ]; b <- lmm$coef[j, ]
-    sa <- fast$se[j, ]; sb <- lmm$se[j, ]
+    a <- fast$coef[j, ]
+    b <- lmm$coef[j, ]
+    sa <- fast$se[j, ]
+    sb <- lmm$se[j, ]
     ok <- is.finite(a) & is.finite(b) & is.finite(sb) & sb > 0
 
     # Judge the coefficient difference in units of its own standard error:
@@ -129,13 +178,15 @@ test_that("run_vw_fastlmm agrees with run_vw_lmm", {
   }
 
   # p-values, and the decisions they lead to
-  pa <- fast$p[2, ]; pb <- lmm$p[2, ]
+  pa <- fast$p[2, ]
+  pb <- lmm$p[2, ]
   ok <- is.finite(pa) & is.finite(pb)
   expect_gt(cor(pa[ok], pb[ok]), 0.999)
   expect_gt(mean((pa[ok] < 0.05) == (pb[ok] < 0.05)), 0.98)
 
   # The ICC: row 2 here, row 5 of run_vw_lmm's mfit
-  ia <- fast$mfit[2, ]; ib <- lmm$mfit[5, ]
+  ia <- fast$mfit[2, ]
+  ib <- lmm$mfit[5, ]
   ok <- is.finite(ia) & is.finite(ib)
   expect_lt(median(abs(ia[ok] - ib[ok])), 0.02)
 })
@@ -157,17 +208,27 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = "tfce",
-    tfce_control = tfce_control(terms = "age", nperm = 30, n_steps = 25,
-                                   p = 0.5, perm_type = "within_between"),
+    tfce_control = tfce_control(
+      terms = "age",
+      nperm = 30,
+      n_steps = 25,
+      p = 0.5,
+      perm_type = "within_between"
+    ),
     FS_HOME = "",
     n_cores = 1,
     verbose = FALSE
   )
 
-  expect_all_true(c("tfce", "tfce_p", "maxt_p", "tfce_clust") %in% names(result))
+  expect_all_true(
+    c("tfce", "tfce_p", "maxt_p", "tfce_clust") %in% names(result)
+  )
 
-  stacks <- utils::read.table(file.path(outp_dir, "stack_names.txt"),
-                              header = TRUE, sep = "\t")
+  stacks <- utils::read.table(
+    file.path(outp_dir, "stack_names.txt"),
+    header = TRUE,
+    sep = "\t"
+  )
   k <- stacks$stack_number[stacks$stack_name == "age"]
 
   p <- result$tfce_p[k, ]
@@ -178,11 +239,16 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
   other <- setdiff(seq_len(3L), k)[1]
   expect_all_true(result$tfce_p[other, ] == 1)
 
-  expect_file_exists(file.path(outp_dir, paste0("lh.area.stack", k, ".tfce.mgh")))
+  expect_file_exists(file.path(
+    outp_dir,
+    paste0("lh.area.stack", k, ".tfce.mgh")
+  ))
 
   # The saved null records the permutation scheme that produced it
-  saved <- readRDS(file.path(outp_dir,
-                             paste0("lh.area.stack", k, ".tfce.perm.rds")))
+  saved <- readRDS(file.path(
+    outp_dir,
+    paste0("lh.area.stack", k, ".tfce.perm.rds")
+  ))
   expect_length(saved$null_tfce, 30L)
   expect_equal(saved$control$perm_type, "within_between")
 
@@ -200,12 +266,23 @@ test_that("every permutation scheme runs in the pipeline", {
   for (ty in c("within", "between", "within_between")) {
     outp_dir <- withr::local_tempdir()
     res <- suppressMessages(run_vw_fastlmm(
-      formula = test_formula, pheno = fs3_pheno, subj_dir = fs3_dir,
-      outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
+      formula = test_formula,
+      pheno = fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = tfce_control(terms = "age", nperm = 10, n_steps = 10,
-                                     p = 0.5, perm_type = ty),
-      FS_HOME = "", verbose = FALSE))
+      tfce_control = tfce_control(
+        terms = "age",
+        nperm = 10,
+        n_steps = 10,
+        p = 0.5,
+        perm_type = ty
+      ),
+      FS_HOME = "",
+      verbose = FALSE
+    ))
 
     p <- res$tfce_p[3, ]
     expect_true(all(p >= 1 / 11 & p <= 1), info = ty)
@@ -221,24 +298,59 @@ test_that("run_vw_fastlmm is reproducible and rejects bad input", {
 
   run_once <- function(seed) {
     outp_dir <- withr::local_tempdir()
-    res <- run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
-      outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
+    res <- run_vw_fastlmm(
+      test_formula,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = tfce_control(terms = "age", nperm = 20, n_steps = 10,
-                                     p = 0.5),
-      FS_HOME = "", seed = seed, verbose = FALSE)
+      tfce_control = tfce_control(
+        terms = "age",
+        nperm = 20,
+        n_steps = 10,
+        p = 0.5
+      ),
+      FS_HOME = "",
+      seed = seed,
+      verbose = FALSE
+    )
     res$tfce_p[3, ]
   }
 
   expect_equal(run_once(42), run_once(42))
 
   # Unknown correction, and tfce without settings
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
-      outp_dir = withr::local_tempdir(), hemi = "lh",
-      fs_template = "fsaverage3", mtc = "bogus", FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_fastlmm(
+      test_formula,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = withr::local_tempdir(),
+      hemi = "lh",
+      fs_template = "fsaverage3",
+      mtc = "bogus",
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 
-  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
-      outp_dir = withr::local_tempdir(), hemi = "lh",
-      fs_template = "fsaverage3", mtc = "tfce", FS_HOME = "", verbose = FALSE))
+  expect_snapshot(
+    error = TRUE,
+    transform = scrub_snapshot,
+    run_vw_fastlmm(
+      test_formula,
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = withr::local_tempdir(),
+      hemi = "lh",
+      fs_template = "fsaverage3",
+      mtc = "tfce",
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  )
 })
-

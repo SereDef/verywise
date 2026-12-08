@@ -15,7 +15,7 @@
 # == LOCAL SITE ================================================================
 
 #' @title Compute the sum and sum of squares of Y
-#' 
+#'
 #' @description
 #' Calculates the cross-product of the design matrix X with the vertex chunk Y (XtY),
 #' along with the sum (1'Y) and sum of squares (Y'Y) for each vertex in the chunk.
@@ -31,14 +31,15 @@
 #'     the column sums of Y (\eqn{1^T Y}), and the second row contains the column sums
 #'     of squared Y (\eqn{Y^T Y}).}
 #' }
-#' 
+#'
 #' @author Serena Defina, 2026.
-#' 
+#'
 compute_site_moments <- function(X, ss_chunk) {
-
   if (nrow(X) != nrow(ss_chunk)) {
-    vw_error("The design matrix and the brain data have different numbers of
-              rows.")
+    vw_error(
+      "The design matrix and the brain data have different numbers of
+              rows."
+    )
   }
 
   # .vw_assert_no_na(Y_block, "Y_block")
@@ -47,8 +48,10 @@ compute_site_moments <- function(X, ss_chunk) {
   # sum of squared Y
   Ysum2 = colSums(ss_chunk * ss_chunk) # dim: B (YtY)
 
-  list(XtY = crossprod(X, ss_chunk), # dim: p x B
-       psumsY = rbind(Ysum, Ysum2))
+  list(
+    XtY = crossprod(X, ss_chunk), # dim: p x B
+    psumsY = rbind(Ysum, Ysum2)
+  )
 }
 
 
@@ -86,53 +89,65 @@ compute_site_moments <- function(X, ss_chunk) {
 #' }
 #'
 #' @keywords internal
-#' 
+#'
 decompress_site_payloads <- function(site_names, input_dir, hemi, measure) {
-
   # Ensure path is correctly expanded if necessary
   input_dir <- normalizePath(input_dir)
 
   # Step 1: Extract and load each site information
   sites_list <- lapply(stats::setNames(nm = site_names), function(site) {
-
-    site_results <- file.path(input_dir, site, paste(site, hemi, measure, sep = '.'))
+    site_results <- file.path(
+      input_dir,
+      site,
+      paste(site, hemi, measure, sep = '.')
+    )
 
     # Extract archive
-    utils::untar(tarfile = file.path(input_dir, paste0(site, ".tar.gz")), 
-                 exdir = file.path(input_dir, site))
-    
+    utils::untar(
+      tarfile = file.path(input_dir, paste0(site, ".tar.gz")),
+      exdir = file.path(input_dir, site)
+    )
+
     # Load static info
     sinfo <- readRDS(paste0(site_results, ".static.rds"))
-    
+
     sinfo[['XtY']] <- bigstatsr::big_attach(paste0(site_results, ".XtY.rds"))
-    sinfo[['psumsY']] <- bigstatsr::big_attach(paste0(site_results, ".psumsY.rds"))
+    sinfo[['psumsY']] <- bigstatsr::big_attach(paste0(
+      site_results,
+      ".psumsY.rds"
+    ))
 
     sinfo
   })
 
-  # Step 2: Transpose 
+  # Step 2: Transpose
   component_names <- names(sites_list[[1]])
 
-  site_payloads <- lapply(stats::setNames(nm = component_names), function(component) {
-    values <- lapply(sites_list, `[[`, component)
-    if (component %in% c('n_obs', 'n_good_vx', 'date_created', 'verywise_version')) {
-      unlist(values)  # Convert list of "scalars" -> named vector
-    } else if (component  %in% c('terms', 'fs_template')) {
-      # They should all be identical
-      first <- values[[1]]
-      is_identical <- vapply(values[-1], identical, logical(1), y = first)
-      if (!all(is_identical)) {
-        vw_error("{.field {component}} must be the same at every site.")
+  site_payloads <- lapply(
+    stats::setNames(nm = component_names),
+    function(component) {
+      values <- lapply(sites_list, `[[`, component)
+      if (
+        component %in%
+          c('n_obs', 'n_good_vx', 'date_created', 'verywise_version')
+      ) {
+        unlist(values) # Convert list of "scalars" -> named vector
+      } else if (component %in% c('terms', 'fs_template')) {
+        # They should all be identical
+        first <- values[[1]]
+        is_identical <- vapply(values[-1], identical, logical(1), y = first)
+        if (!all(is_identical)) {
+          vw_error("{.field {component}} must be the same at every site.")
+        }
+        first
+      } else {
+        values # Keep as list (e.g., for matrices like XtX)
       }
-      first
-    } else {
-      values # Keep as list (e.g., for matrices like XtX)
     }
-  })
-  
-  # TODO: warn if verywise version is not the same?
-  # if not warn, the matrices have all the same dimensions 
-  
-  site_payloads
+  )
 
+  # TODO: warn if verywise version is not the same?
+  # if not warn, the matrices have all the same dimensions
+
+  site_payloads
 }

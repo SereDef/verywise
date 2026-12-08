@@ -35,7 +35,7 @@ test_that("errors when coef file is missing for requested hemisphere", {
 
   dir <- withr::local_tempdir()
   file.copy(file.path(res_dir, "stack_names.txt"), dir)
-  
+
   expect_snapshot(
     plot_vw_map(dir, term = "age", hemi = "lh", threshold = NULL),
     error = TRUE,
@@ -76,12 +76,12 @@ test_that("successfully generates an interactive plot with CWS masking", {
 
   # This tests the default threshold = 'cws' routing without mocking
   res <- plot_vw_map(
-    res_dir = res_dir, 
-    term = "age", 
+    res_dir = res_dir,
+    term = "age",
     hemi = "lh",
     fs_template = "fsaverage5"
   )
-  
+
   expect_file_exists(res)
   expect_match(basename(res), "\\.html$")
 })
@@ -94,19 +94,18 @@ test_that("successfully generates a static plot with numeric thresholding", {
   res_dir <- file.path(subj_dir, "results")
 
   tmp_png <- withr::local_tempfile(fileext = ".png")
-  
+
   res <- plot_vw_map(
-    res_dir = res_dir, 
-    term = "age", 
-    hemi = "both", 
+    res_dir = res_dir,
+    term = "age",
+    hemi = "both",
     threshold = 0.05,
     to_file = tmp_png,
     cmap = "viridis",
     dpi = 50L
   )
-  
+
   expect_file_exists(res)
   expect_match(basename(res), "\\.png$")
   expect_gt(file.size(res), 0)
 })
-

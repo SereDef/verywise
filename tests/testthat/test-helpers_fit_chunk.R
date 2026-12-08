@@ -16,10 +16,14 @@ test_that("fit_chunk_fastlmm agrees with lme4::lmer", {
 
   # The coefficient difference that matters is the one relative to its own
   # standard error: anything far below 1 is inferentially irrelevant
-  expect_lt(max(abs(got$coef[, 1] - ref_fe[, "Estimate"]) / ref_fe[, "Std. Error"]),
-            0.02)
-  expect_lt(max(abs(got$se[, 1] - ref_fe[, "Std. Error"]) / ref_fe[, "Std. Error"]),
-            0.01)
+  expect_lt(
+    max(abs(got$coef[, 1] - ref_fe[, "Estimate"]) / ref_fe[, "Std. Error"]),
+    0.02
+  )
+  expect_lt(
+    max(abs(got$se[, 1] - ref_fe[, "Std. Error"]) / ref_fe[, "Std. Error"]),
+    0.01
+  )
 
   # Variance components, within the grid refinement's resolution
   vc <- as.data.frame(lme4::VarCorr(ref))
@@ -27,8 +31,7 @@ test_that("fit_chunk_fastlmm agrees with lme4::lmer", {
   expect_equal(got$mfit[3, 1], vc$vcov[vc$grp == "Residual"], tolerance = 0.02)
 
   # ICC is derived from lambda, so it must be internally consistent
-  expect_equal(got$mfit[2, 1],
-               got$mfit[1, 1] / (1 + got$mfit[1, 1]))
+  expect_equal(got$mfit[2, 1], got$mfit[1, 1] / (1 + got$mfit[1, 1]))
 
   # Conditional residuals
   expect_lt(max(abs(got$resid[, 1] - stats::resid(ref))), 0.05)
@@ -48,7 +51,7 @@ test_that("fit_chunk_fastlmm tracks lme4 when there is no true random effect", {
   id <- rep(seq_len(30), each = 3)
   n <- length(id)
   dat <- data.frame(id = paste0("s", id), age = rnorm(n))
-  dat$y <- dat$age * 0.5 + rnorm(n)        # no `u` term at all
+  dat$y <- dat$age * 0.5 + rnorm(n) # no `u` term at all
 
   ref <- lme4::lmer(y ~ age + (1 | id), data = dat, REML = TRUE)
   vc <- as.data.frame(lme4::VarCorr(ref))
@@ -60,8 +63,11 @@ test_that("fit_chunk_fastlmm tracks lme4 when there is no true random effect", {
   expect_equal(got$mfit[3, 1], vc$vcov[vc$grp == "Residual"], tolerance = 0.01)
 
   # Follows the mixed fit, not the least-squares one
-  expect_equal(as.numeric(got$coef[, 1]), as.numeric(lme4::fixef(ref)),
-               tolerance = 1e-3)
+  expect_equal(
+    as.numeric(got$coef[, 1]),
+    as.numeric(lme4::fixef(ref)),
+    tolerance = 1e-3
+  )
 })
 
 test_that("the zero boundary is reachable, i.e. lambda is not clamped", {
@@ -77,9 +83,11 @@ test_that("the zero boundary is reachable, i.e. lambda is not clamped", {
 
   for (r in seq_len(15)) {
     d <- data.frame(id = paste0("s", id), age = rnorm(n))
-    d$y <- d$age * 0.5 + rnorm(n)          # null: no random intercept
+    d$y <- d$age * 0.5 + rnorm(n) # null: no random intercept
     tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(d), verbose = FALSE)
-    if (fit_chunk_fastlmm(cbind(d$y), tmpl)$mfit[4, 1] == 0) hit_zero <- hit_zero + 1L
+    if (fit_chunk_fastlmm(cbind(d$y), tmpl)$mfit[4, 1] == 0) {
+      hit_zero <- hit_zero + 1L
+    }
   }
 
   # Under the null roughly half of the draws should land on the boundary; this
@@ -95,19 +103,32 @@ test_that("a fit at lambda = 0 is exactly ordinary least squares", {
   dat <- data.frame(id = paste0("s", id), age = rnorm(n))
   dat$y <- dat$age * 0.5 + rnorm(n)
 
-  tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(dat), verbose = FALSE,
-                             lambda_search = list(grid = 0,
-                                                  n_refine_rounds = 0L))
+  tmpl <- precompile_fastlmm(
+    y ~ age + (1 | id),
+    list(dat),
+    verbose = FALSE,
+    lambda_search = list(grid = 0, n_refine_rounds = 0L)
+  )
   got <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
   ols <- stats::lm(y ~ age, data = dat)
 
-  expect_equal(as.numeric(got$coef[, 1]), as.numeric(coef(ols)), tolerance = 1e-10)
-  expect_equal(as.numeric(got$se[, 1]),
-               as.numeric(summary(ols)$coefficients[, 2]), tolerance = 1e-10)
+  expect_equal(
+    as.numeric(got$coef[, 1]),
+    as.numeric(coef(ols)),
+    tolerance = 1e-10
+  )
+  expect_equal(
+    as.numeric(got$se[, 1]),
+    as.numeric(summary(ols)$coefficients[, 2]),
+    tolerance = 1e-10
+  )
   # and the residuals are then the plain OLS residuals
-  expect_equal(as.numeric(got$resid[, 1]), as.numeric(resid(ols)),
-               tolerance = 1e-10)
+  expect_equal(
+    as.numeric(got$resid[, 1]),
+    as.numeric(resid(ols)),
+    tolerance = 1e-10
+  )
 })
 
 test_that("one observation per group leaves lambda unidentifiable", {
@@ -121,13 +142,17 @@ test_that("one observation per group leaves lambda unidentifiable", {
 
   expect_message(
     tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(dat), verbose = TRUE),
-    regexp = "one observation per group")
+    regexp = "one observation per group"
+  )
 
   got <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
   ols <- stats::lm(y ~ age, data = dat)
-  expect_equal(as.numeric(got$coef[, 1]), as.numeric(coef(ols)),
-               tolerance = 1e-8)
+  expect_equal(
+    as.numeric(got$coef[, 1]),
+    as.numeric(coef(ols)),
+    tolerance = 1e-8
+  )
 })
 
 test_that("the refined variance components land close to lme4", {
@@ -142,28 +167,41 @@ test_that("the refined variance components land close to lme4", {
   ref <- lme4::lmer(fml, data = dat, REML = TRUE)
   vc <- as.data.frame(lme4::VarCorr(ref))
 
-  got <- fit_chunk_fastlmm(cbind(dat$y),
-                       precompile_fastlmm(fml, list(dat), verbose = FALSE))
+  got <- fit_chunk_fastlmm(
+    cbind(dat$y),
+    precompile_fastlmm(fml, list(dat), verbose = FALSE)
+  )
 
   expect_equal(got$mfit[4, 1], vc$vcov[vc$grp == "id"], tolerance = 0.02)
   expect_equal(got$mfit[3, 1], vc$vcov[vc$grp == "Residual"], tolerance = 0.02)
 
   # ... and turning the refinement off must be no better, so it is demonstrably
   # doing something
-  raw <- fit_chunk_fastlmm(cbind(dat$y),
-                       precompile_fastlmm(fml, list(dat), verbose = FALSE,
-                                          lambda_search = list(n_refine_rounds = 0L)))
+  raw <- fit_chunk_fastlmm(
+    cbind(dat$y),
+    precompile_fastlmm(
+      fml,
+      list(dat),
+      verbose = FALSE,
+      lambda_search = list(n_refine_rounds = 0L)
+    )
+  )
   ref_tau2 <- vc$vcov[vc$grp == "id"]
   expect_lte(abs(got$mfit[4, 1] - ref_tau2), abs(raw$mfit[4, 1] - ref_tau2))
 })
 
 test_that("fit_chunk_fastlmm pools multiple imputed datasets", {
   a <- make_long(n_sub = 30, n_per = 3, seed = 5)
-  b <- a; b$age <- b$age + rnorm(nrow(b), 0, 0.05)
-  c_ <- a; c_$age <- c_$age + rnorm(nrow(c_), 0, 0.05)
+  b <- a
+  b$age <- b$age + rnorm(nrow(b), 0, 0.05)
+  c_ <- a
+  c_$age <- c_$age + rnorm(nrow(c_), 0, 0.05)
 
-  tmpl <- precompile_fastlmm(y ~ age + sex + (1 | id), list(a, b, c_),
-                             verbose = FALSE)
+  tmpl <- precompile_fastlmm(
+    y ~ age + sex + (1 | id),
+    list(a, b, c_),
+    verbose = FALSE
+  )
   expect_equal(tmpl$m, 3L)
 
   got <- fit_chunk_fastlmm(cbind(a$y, a$y), tmpl)
@@ -172,8 +210,14 @@ test_that("fit_chunk_fastlmm pools multiple imputed datasets", {
   expect_all_true(as.vector(is.finite(got$coef)))
 
   # Pooling across imputations inflates the SE relative to any single one
-  single <- fit_chunk_fastlmm(cbind(a$y), precompile_fastlmm(
-    y ~ age + sex + (1 | id), list(a), verbose = FALSE))
+  single <- fit_chunk_fastlmm(
+    cbind(a$y),
+    precompile_fastlmm(
+      y ~ age + sex + (1 | id),
+      list(a),
+      verbose = FALSE
+    )
+  )
   expect_gte(got$se[2, 1], single$se[2, 1] * 0.99)
 })
 
@@ -188,8 +232,11 @@ test_that("... weighted", {
 
 test_that("... with brain interactions (closed-form 2x2 solve)", {
   expect_matches_lm(bmi ~ age + vw_thickness * sex, cov = c(3L, 5L))
-  expect_matches_lm(bmi ~ age + vw_thickness * sex, weights = "w",
-                    cov = c(2L, 3L))
+  expect_matches_lm(
+    bmi ~ age + vw_thickness * sex,
+    weights = "w",
+    cov = c(2L, 3L)
+  )
 })
 
 test_that("... with many brain terms (general solve)", {
@@ -224,7 +271,9 @@ test_that("multiple imputation pools the per-imputation fits", {
 
   refs <- lapply(data_list, function(d) ref_bx_lm(f, d, td$Y))
   qhat <- lapply(refs, function(r) sapply(r, stats::coef))
-  se <- lapply(refs, function(r) sapply(r, function(x) sqrt(diag(stats::vcov(x)))))
+  se <- lapply(refs, function(r) {
+    sapply(r, function(x) sqrt(diag(stats::vcov(x))))
+  })
   pooled <- pool_chunk(qhat, se, m = 3, df_com = tpl$df)
 
   expect_equal(res$coef, pooled$coef, tolerance = 1e-8, ignore_attr = TRUE)
@@ -234,10 +283,14 @@ test_that("multiple imputation pools the per-imputation fits", {
 
 test_that("degenerate vertices are flagged and dropped", {
   td <- make_bx_data()
-  td$Y[, 3] <- 5                 # constant: collinear with the intercept
-  td$Y[, 7] <- 2 * td$pheno$age  # collinear with a covariate
+  td$Y[, 3] <- 5 # constant: collinear with the intercept
+  td$Y[, 7] <- 2 * td$pheno$age # collinear with a covariate
 
-  tpl <- precompile_lm(bmi ~ vw_thickness + age, list(td$pheno), verbose = FALSE)
+  tpl <- precompile_lm(
+    bmi ~ vw_thickness + age,
+    list(td$pheno),
+    verbose = FALSE
+  )
   res <- fit_chunk_lm(td$Y, tpl)
 
   expect_identical(which(!res$ok), c(3L, 7L))
@@ -249,18 +302,26 @@ test_that("degenerate vertices are flagged and dropped", {
 # ==============================================================================
 test_that("fit_chunk_lm reproduces stats::lm (unweighted)", {
   td <- make_lm_data()
-  tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno), verbose = FALSE)
+  tpl <- precompile_lm(
+    vw_thickness ~ age * sex,
+    list(td$pheno),
+    verbose = FALSE
+  )
   out <- fit_chunk_lm(td$Y, tpl)
 
   ref <- ref_lm(td$Y, td$pheno)
 
   expect_equal(out$coef, sapply(ref, stats::coef), ignore_attr = TRUE)
-  expect_equal(out$se,
-               sapply(ref, function(m) summary(m)$coefficients[, 2]),
-               ignore_attr = TRUE)
-  expect_equal(out$p,
-               sapply(ref, function(m) summary(m)$coefficients[, 4]),
-               ignore_attr = TRUE)
+  expect_equal(
+    out$se,
+    sapply(ref, function(m) summary(m)$coefficients[, 2]),
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out$p,
+    sapply(ref, function(m) summary(m)$coefficients[, 4]),
+    ignore_attr = TRUE
+  )
   expect_equal(out$resid, sapply(ref, stats::residuals), ignore_attr = TRUE)
 
   # Model fit statistics: r2, r2adj, sigma, aic (in this order)
@@ -274,16 +335,22 @@ test_that("fit_chunk_lm reproduces stats::lm (unweighted)", {
 
 test_that("fit_chunk_lm reproduces stats::lm (weighted)", {
   td <- make_lm_data()
-  tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno),
-                       weights = "w", verbose = FALSE)
+  tpl <- precompile_lm(
+    vw_thickness ~ age * sex,
+    list(td$pheno),
+    weights = "w",
+    verbose = FALSE
+  )
   out <- fit_chunk_lm(td$Y, tpl)
 
   ref <- ref_lm(td$Y, td$pheno, weights = td$pheno$w)
 
   expect_equal(out$coef, sapply(ref, stats::coef), ignore_attr = TRUE)
-  expect_equal(out$se,
-               sapply(ref, function(m) summary(m)$coefficients[, 2]),
-               ignore_attr = TRUE)
+  expect_equal(
+    out$se,
+    sapply(ref, function(m) summary(m)$coefficients[, 2]),
+    ignore_attr = TRUE
+  )
   expect_equal(out$resid, sapply(ref, stats::residuals), ignore_attr = TRUE)
   expect_equal(out$mfit[1, ], sapply(ref, function(m) summary(m)$r.squared))
   expect_equal(out$mfit[2, ], sapply(ref, function(m) summary(m)$adj.r.squared))
@@ -291,15 +358,22 @@ test_that("fit_chunk_lm reproduces stats::lm (weighted)", {
   expect_equal(out$mfit[4, ], sapply(ref, stats::AIC))
 
   # A numeric weights vector should give the same answer as the column name
-  tpl2 <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno),
-                        weights = td$pheno$w, verbose = FALSE)
+  tpl2 <- precompile_lm(
+    vw_thickness ~ age * sex,
+    list(td$pheno),
+    weights = td$pheno$w,
+    verbose = FALSE
+  )
   expect_equal(fit_chunk_lm(td$Y, tpl2)$coef, out$coef)
 })
 
 test_that("fit_chunk_lm reproduces stats::lm without an intercept", {
   td <- make_lm_data()
-  tpl <- precompile_lm(vw_thickness ~ 0 + age + sex, list(td$pheno),
-                       verbose = FALSE)
+  tpl <- precompile_lm(
+    vw_thickness ~ 0 + age + sex,
+    list(td$pheno),
+    verbose = FALSE
+  )
   out <- fit_chunk_lm(td$Y, tpl)
 
   ref <- ref_lm(td$Y, td$pheno, rhs = "0 + age + sex")
@@ -314,7 +388,11 @@ test_that("fit_chunk_lm reproduces stats::lm without an intercept", {
 
 test_that("fit_chunk_lm extracts the covariance between two terms", {
   td <- make_lm_data()
-  tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno), verbose = FALSE)
+  tpl <- precompile_lm(
+    vw_thickness ~ age * sex,
+    list(td$pheno),
+    verbose = FALSE
+  )
   out <- fit_chunk_lm(td$Y, tpl, cov_eff = c(2, 3))
 
   ref <- ref_lm(td$Y, td$pheno)
@@ -325,7 +403,11 @@ test_that("fit_chunk_lm extracts the covariance between two terms", {
 
 test_that("fit_chunk_lm p-values follow the requested method", {
   td <- make_lm_data()
-  tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno), verbose = FALSE)
+  tpl <- precompile_lm(
+    vw_thickness ~ age * sex,
+    list(td$pheno),
+    verbose = FALSE
+  )
 
   out_t <- fit_chunk_lm(td$Y, tpl, pvalue_method = "t")
   out_z <- fit_chunk_lm(td$Y, tpl, pvalue_method = "t-as-z")
@@ -392,7 +474,11 @@ test_that("fit_chunk_fed matches fit_chunk_fastlmm on the same model", {
   dat$y <- 1 + .4 * dat$age - .3 * dat$sex + u[site] + rnorm(n)
 
   # fast LMM, sites as the grouping factor
-  tmpl <- precompile_fastlmm(y ~ age + sex + (1 | site), list(dat), verbose = FALSE)
+  tmpl <- precompile_fastlmm(
+    y ~ age + sex + (1 | site),
+    list(dat),
+    verbose = FALSE
+  )
   fast <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
   # federated, the same model via per-site sufficient statistics
@@ -402,25 +488,49 @@ test_that("fit_chunk_fed matches fit_chunk_fastlmm on the same model", {
   per_site <- function(f) lapply(seq_len(K), function(k) f(site == k))
 
   X1 <- per_site(function(i) matrix(colSums(X[i, , drop = FALSE]), p, 1))
-  XtY <- per_site(function(i) crossprod(X[i, , drop = FALSE], Y[i, , drop = FALSE]))
+  XtY <- per_site(function(i) {
+    crossprod(X[i, , drop = FALSE], Y[i, , drop = FALSE])
+  })
   sumY <- per_site(function(i) colSums(Y[i, , drop = FALSE]))
   YtY <- per_site(function(i) colSums(Y[i, , drop = FALSE]^2))
 
   XtX <- crossprod(X)
   G <- do.call(cbind, X1)
-  prof <- Filter(Negate(is.null), lapply(check_lambda_grid(NULL), function(l) {
-    verywise:::compute_lambda_profile(l, XtX = XtX, G = G, n_per_group = n_k)
-  }))
+  prof <- Filter(
+    Negate(is.null),
+    lapply(check_lambda_grid(NULL), function(l) {
+      verywise:::compute_lambda_profile(l, XtX = XtX, G = G, n_per_group = n_k)
+    })
+  )
 
-  fed <- fit_chunk_fed(prof, X1, XtY, sumY, YtY, n_terms = p, chunk_size = 1,
-                    n_sites = K, REML = TRUE, df = n - p,
-                    XtX = XtX, n_per_group = n_k)
+  fed <- fit_chunk_fed(
+    prof,
+    X1,
+    XtY,
+    sumY,
+    YtY,
+    n_terms = p,
+    chunk_size = 1,
+    n_sites = K,
+    REML = TRUE,
+    df = n - p,
+    XtX = XtX,
+    n_per_group = n_k
+  )
 
-  expect_equal(as.numeric(fed$coef[, 1]), as.numeric(fast$coef[, 1]),
-               tolerance = 1e-10)
-  expect_equal(as.numeric(fed$se[, 1]), as.numeric(fast$se[, 1]),
-               tolerance = 1e-10)
-  expect_equal(as.numeric(fed$mfit[, 1]), as.numeric(fast$mfit[, 1]),
-               tolerance = 1e-8)
+  expect_equal(
+    as.numeric(fed$coef[, 1]),
+    as.numeric(fast$coef[, 1]),
+    tolerance = 1e-10
+  )
+  expect_equal(
+    as.numeric(fed$se[, 1]),
+    as.numeric(fast$se[, 1]),
+    tolerance = 1e-10
+  )
+  expect_equal(
+    as.numeric(fed$mfit[, 1]),
+    as.numeric(fast$mfit[, 1]),
+    tolerance = 1e-8
+  )
 })
-

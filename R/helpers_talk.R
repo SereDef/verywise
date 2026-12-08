@@ -16,12 +16,12 @@
 # =============================================================================
 
 VW_THEME <- list(
-  ".val"  = list(color = "blue", "font-weight" = "bold"),
+  ".val" = list(color = "blue", "font-weight" = "bold"),
   ".val2" = list(color = "blue"),
   ".val3" = list(color = "cyan"),
-  
+
   ".warn" = list(color = "orange"),
-  ".err"  = list(color = "red"),
+  ".err" = list(color = "red"),
   ".time" = list(color = "silver", "font-style" = "italic")
   # '.file' = list() use default
 )
@@ -30,8 +30,10 @@ VW_THEME <- list(
 #' @title Print pipeline title with verywise version noted
 #' @keywords internal
 vw_init_message <- function(model_type, verbose = TRUE) {
-  cli::cli_rule(left=model_type, 
-    right=paste0('verywise v', utils::packageVersion('verywise')))
+  cli::cli_rule(
+    left = model_type,
+    right = paste0('verywise v', utils::packageVersion('verywise'))
+  )
 }
 
 
@@ -56,7 +58,9 @@ vw_init_message <- function(model_type, verbose = TRUE) {
 #'   `"warning"`, `"success"`, `"note"`, `"sub"`.
 #' @noRd
 vw_message <- function(..., verbose = TRUE, type = NULL) {
-  if (!verbose) return(invisible(NULL))
+  if (!verbose) {
+    return(invisible(NULL))
+  }
 
   # caller environment for inline `{}` evaluation
   env <- parent.frame()
@@ -71,10 +75,11 @@ vw_message <- function(..., verbose = TRUE, type = NULL) {
   # -- msg is a named vector: forward directly to cli_bullets / cli_warn -----
   if (length(msg) > 1 || !is.null(names(msg))) {
     if (!is.null(type)) {
-      switch(type,
+      switch(
+        type,
         warning = cli::cli_warn(msg, .envir = env),
-        danger  = cli::cli_abort(msg, .envir = env),
-        note    = cli::cli_inform(msg, .envir = env),
+        danger = cli::cli_abort(msg, .envir = env),
+        note = cli::cli_inform(msg, .envir = env),
         cli::cli_inform(msg, .envir = env)
       )
     } else {
@@ -142,16 +147,18 @@ vw_error <- function(msg, ..., call = rlang::caller_env()) {
 format_cli_message <- function(type, msg, .envir) {
   switch(
     type,
-    step    = {cli::cli_text("") # one blank line before the rule
-               cli::cli_rule(msg)},  # rules don't use inline markup
+    step = {
+      cli::cli_text("") # one blank line before the rule
+      cli::cli_rule(msg)
+    }, # rules don't use inline markup
     success = cli::cli_alert_success(msg, .envir = .envir),
     warning = cli::cli_alert_warning(msg, .envir = .envir),
-    danger  = cli::cli_alert_danger(msg, .envir = .envir),
-    note    = cli::cli_alert_info(msg, .envir = .envir),
-    table   = print_cli_table(msg),
-    bullet  = cli::cli_bullets(c("*" = msg), .envir = .envir),
-    sub     = cli::cli_bullets(c(" " = msg), .envir = .envir),
-    info    = cli::cli_text(msg, .envir = .envir)
+    danger = cli::cli_alert_danger(msg, .envir = .envir),
+    note = cli::cli_alert_info(msg, .envir = .envir),
+    table = print_cli_table(msg),
+    bullet = cli::cli_bullets(c("*" = msg), .envir = .envir),
+    sub = cli::cli_bullets(c(" " = msg), .envir = .envir),
+    info = cli::cli_text(msg, .envir = .envir)
   )
   invisible(NULL)
 }

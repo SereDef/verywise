@@ -44,16 +44,17 @@
 #' count_vertices("fsmicro")     # 100
 #'
 #' @export
-#' 
+#'
 count_vertices <- function(fs_template) {
-
-  n_verts <- switch(fs_template,
-                    fsmicro = 100,
-                    fsaverage = 163842,
-                    fsaverage6 = 40962,
-                    fsaverage5 = 10242,
-                    fsaverage4 = 2562,
-                    fsaverage3 = 642)
+  n_verts <- switch(
+    fs_template,
+    fsmicro = 100,
+    fsaverage = 163842,
+    fsaverage6 = 40962,
+    fsaverage5 = 10242,
+    fsaverage4 = 2562,
+    fsaverage3 = 642
+  )
   return(n_verts)
 }
 
@@ -103,7 +104,12 @@ count_vertices <- function(fs_template) {
 #'
 #' @export
 #'
-locate_roi <- function(rois = NULL, n_verts = 163842, hemi = c('lh','rh'), verbose = TRUE) {
+locate_roi <- function(
+  rois = NULL,
+  n_verts = 163842,
+  hemi = c('lh', 'rh'),
+  verbose = TRUE
+) {
   # using Desikan-Killiany 36 regions
 
   hemi <- match.arg(hemi)
@@ -112,74 +118,103 @@ locate_roi <- function(rois = NULL, n_verts = 163842, hemi = c('lh','rh'), verbo
   all_rois <- annot$label_codes[1:n_verts]
   roi_counts <- as.data.frame(table(all_rois))
   names(roi_counts) <- c('roi_id', 'vw_count')
-  roi_counts['vw_prop'] <- round(roi_counts[,'vw_count']/n_verts, 3)
+  roi_counts['vw_prop'] <- round(roi_counts[, 'vw_count'] / n_verts, 3)
 
-  notations <- annot$colortable_df[, c('struct_name', 'code', 'hex_color_string_rgb')]
+  notations <- annot$colortable_df[, c(
+    'struct_name',
+    'code',
+    'hex_color_string_rgb'
+  )]
   names(notations) <- c('roi_label', 'roi_id', 'roi_color')
 
-  roi_lookup <- merge(notations, roi_counts, by = 'roi_id',
-                      all.x = FALSE, all.y = TRUE)
+  roi_lookup <- merge(
+    notations,
+    roi_counts,
+    by = 'roi_id',
+    all.x = FALSE,
+    all.y = TRUE
+  )
   roi_lookup <- roi_lookup[order(-roi_lookup$vw_prop), ]
 
   # Group by lobe (vertex count noted next to each region)
   lobe_map <- list(
-    frontal = c('superiorfrontal',      # 12.179
-                'precentral',           # 10.740
-                'rostralmiddlefrontal', #  7.243
-                'lateralorbitofrontal', #  4.188
-                'caudalmiddlefrontal',  #  3.736
-                'paracentral',          #  3.294
-                'parsopercularis',      #  3.119
-                'medialorbitofrontal',  #  2.653
-                'parstriangularis',     #  2.046
-                'parsorbitalis',        #    956
-                'frontalpole'),         #    272
-    parietal = c('superiorparietal', # 10.456
-                'postcentral',       #  9.519
-                'supramarginal',     #  8.600
-                'inferiorparietal',  #  7.871
-                'precuneus'),        #  7.308
-    temporal = c('superiortemporal',  # 7.271
-                'fusiform',           # 4.714
-                'middletemporal',     # 4.452
-                'inferiortemporal',   # 4.415
-                'bankssts',           # 2.137
-                'parahippocampal',    # 1.838
-                'entorhinal',         # 1.102
-                'transversetemporal', # 1.064
-                'temporalpole'),      #   839
-    occipital = c('lateraloccipital', # 6.379
-                'lingual',            # 4.205
-                'pericalcarine',      # 1.912
-                'cuneus'),            # 1.630
-    cingulate = c('posteriorcingulate',      # 3.266  # (Parietal)
-                'isthmuscingulate',          # 2.531  # (Parietal)
-                'caudalanteriorcingulate',   # 1.439  # (Frontal)
-                'rostralanteriorcingulate'), # 1.350. # (Frontal)
+    frontal = c(
+      'superiorfrontal', # 12.179
+      'precentral', # 10.740
+      'rostralmiddlefrontal', #  7.243
+      'lateralorbitofrontal', #  4.188
+      'caudalmiddlefrontal', #  3.736
+      'paracentral', #  3.294
+      'parsopercularis', #  3.119
+      'medialorbitofrontal', #  2.653
+      'parstriangularis', #  2.046
+      'parsorbitalis', #    956
+      'frontalpole'
+    ), #    272
+    parietal = c(
+      'superiorparietal', # 10.456
+      'postcentral', #  9.519
+      'supramarginal', #  8.600
+      'inferiorparietal', #  7.871
+      'precuneus'
+    ), #  7.308
+    temporal = c(
+      'superiortemporal', # 7.271
+      'fusiform', # 4.714
+      'middletemporal', # 4.452
+      'inferiortemporal', # 4.415
+      'bankssts', # 2.137
+      'parahippocampal', # 1.838
+      'entorhinal', # 1.102
+      'transversetemporal', # 1.064
+      'temporalpole'
+    ), #   839
+    occipital = c(
+      'lateraloccipital', # 6.379
+      'lingual', # 4.205
+      'pericalcarine', # 1.912
+      'cuneus'
+    ), # 1.630
+    cingulate = c(
+      'posteriorcingulate', # 3.266  # (Parietal)
+      'isthmuscingulate', # 2.531  # (Parietal)
+      'caudalanteriorcingulate', # 1.439  # (Frontal)
+      'rostralanteriorcingulate'
+    ), # 1.350. # (Frontal)
     insula = c("insula") # 5.229
   )
 
   # Named lookup vector: roi_label -> lobe
   roi_to_lobe <- stats::setNames(
-    rep(names(lobe_map), lengths(lobe_map)), unlist(lobe_map, use.names = FALSE))
+    rep(names(lobe_map), lengths(lobe_map)),
+    unlist(lobe_map, use.names = FALSE)
+  )
 
   roi_lookup$roi_lobe <- roi_to_lobe[roi_lookup$roi_label]
   roi_lookup$roi_lobe[is.na(roi_lookup$roi_lobe)] <- "none"
 
   lobe_stats <- stats::aggregate(
-    cbind(lobe_count = vw_count, lobe_prop = vw_prop) ~ roi_lobe, data = roi_lookup, FUN = sum)
+    cbind(lobe_count = vw_count, lobe_prop = vw_prop) ~ roi_lobe,
+    data = roi_lookup,
+    FUN = sum
+  )
 
   # If no input ROIs are provided just return the entire lookup
-  if (is.null(rois)) return(roi_lookup)
+  if (is.null(rois)) {
+    return(roi_lookup)
+  }
 
   # If only one ROI is provided make sure this is a vector
   rois <- as.vector(rois, mode = "character")
 
-  selected_rois <- roi_lookup[roi_lookup[,'roi_label'] %in% rois, ]
+  selected_rois <- roi_lookup[roi_lookup[, 'roi_label'] %in% rois, ]
   vw_message(
-    c("i" = "Selected {.val {sum(selected_rois$vw_count)}} vertices ({sum(selected_rois$vw_prop)*100}%) 
-      from {length(rois)} region{?s}: {.val2 {selected_rois$roi_label}}"), 
-    verbose = verbose)
+    c(
+      "i" = "Selected {.val {sum(selected_rois$vw_count)}} vertices ({sum(selected_rois$vw_prop)*100}%) 
+      from {length(rois)} region{?s}: {.val2 {selected_rois$roi_label}}"
+    ),
+    verbose = verbose
+  )
 
   roi_ids <- selected_rois[, 'roi_id']
 
@@ -243,11 +278,11 @@ locate_roi <- function(rois = NULL, n_verts = 163842, hemi = c('lh','rh'), verbo
 #' get_outcome_name("rh", "sulc", sep = ": ")
 #' # "Right hemisphere: Sulcal depth"
 #' @noRd
-get_outcome_name <- function(hemi, measure, sep =' - ') {
-
+get_outcome_name <- function(hemi, measure, sep = ' - ') {
   hemi_name <- if (hemi == "lh") "Left" else "Right"
 
-  meas_name <- switch(measure,
+  meas_name <- switch(
+    measure,
     thickness = 'Cortical thickness',
     area = 'Cortical surface area (white surface)',
     area.pial = 'Cortical surface area (pial surface)',
@@ -263,7 +298,6 @@ get_outcome_name <- function(hemi, measure, sep =' - ') {
   )
 
   paste0(hemi_name, ' hemisphere', sep, meas_name)
-
 }
 
 
@@ -282,7 +316,8 @@ get_outcome_name <- function(hemi, measure, sep =' - ') {
 mask_cortex <- function(hemi = "lh", fs_template = "fsaverage") {
   # Load mask file
   mask_file <- file.path(
-    system.file("extdata", package = "verywise"), "cortex_mask",
+    system.file("extdata", package = "verywise"),
+    "cortex_mask",
     # paste0(hemi, ".", fs_template, ".cortex.mask.mgh")
     paste0(hemi, ".", fs_template, ".cortex.mask.rds")
   )
@@ -299,41 +334,61 @@ mask_cortex <- function(hemi = "lh", fs_template = "fsaverage") {
 #' @param hemi : "lh" of "rh"
 #' @param outp_path : path where to save the logical mask
 #'
-create_cortex_mask <- function(freesurfer_home='',
-                               fsaverage_template='fsaverage',
-                               hemi='lh', outp_path=getwd()) {
-
+create_cortex_mask <- function(
+  freesurfer_home = '',
+  fsaverage_template = 'fsaverage',
+  hemi = 'lh',
+  outp_path = getwd()
+) {
   # Expecting FreeSurfer subject folder structure
-  label_file <- file.path(freesurfer_home, 'subjects', fsaverage_template, 'label',
-                          paste0(hemi, '.cortex.label'))
+  label_file <- file.path(
+    freesurfer_home,
+    'subjects',
+    fsaverage_template,
+    'label',
+    paste0(hemi, '.cortex.label')
+  )
 
-  tot_verts <- switch(fsaverage_template,
-                      fsaverage = 163842,
-                      fsaverage6 = 40962,
-                      fsaverage5 = 10242,
-                      fsaverage4 = 2562,
-                      fsaverage3 = 642,
-                      vw_error("Unknown template {.val {fsaverage_template}}."))
+  tot_verts <- switch(
+    fsaverage_template,
+    fsaverage = 163842,
+    fsaverage6 = 40962,
+    fsaverage5 = 10242,
+    fsaverage4 = 2562,
+    fsaverage3 = 642,
+    vw_error("Unknown template {.val {fsaverage_template}}.")
+  )
 
   # The first line is a comment, and the 2nd one contains a single number: the number of vertex lines following.
-  n_cortex_verts = utils::read.table(label_file, skip=1L, nrows=1L,
-                                     col.names = c('num_verts'),
-                                     colClasses = c("integer"))$num_verts[1]
+  n_cortex_verts = utils::read.table(
+    label_file,
+    skip = 1L,
+    nrows = 1L,
+    col.names = c('num_verts'),
+    colClasses = c("integer")
+  )$num_verts[1]
 
-  cortex_verts = utils::read.table(label_file, skip=2L,
-                                   col.names = c('vertex_index', 'coord1', 'coord2', 'coord3', 'value'),
-                                   colClasses = c("integer", "numeric", "numeric", "numeric", "numeric"))
+  cortex_verts = utils::read.table(
+    label_file,
+    skip = 2L,
+    col.names = c('vertex_index', 'coord1', 'coord2', 'coord3', 'value'),
+    colClasses = c("integer", "numeric", "numeric", "numeric", "numeric")
+  )
 
   cortex_verts_idx = cortex_verts$vertex_index
 
   # Check input
-  if(length(cortex_verts_idx) != n_cortex_verts) {
-    vw_error("{.file {label_file}} should have {.val {n_cortex_verts}} vertex
-              rows (from its header), not {.val {length(cortex_verts_idx)}}.")
+  if (length(cortex_verts_idx) != n_cortex_verts) {
+    vw_error(
+      "{.file {label_file}} should have {.val {n_cortex_verts}} vertex
+              rows (from its header), not {.val {length(cortex_verts_idx)}}."
+    )
   }
   if (n_cortex_verts > tot_verts) {
-    vw_error("{.val {fsaverage_template}} has {.val {tot_verts}} vertices, but
-              the label file lists {.val {n_cortex_verts}}.")
+    vw_error(
+      "{.val {fsaverage_template}} has {.val {tot_verts}} vertices, but
+              the label file lists {.val {n_cortex_verts}}."
+    )
   }
 
   # Create the binary mask
@@ -343,8 +398,13 @@ create_cortex_mask <- function(freesurfer_home='',
 
   print(stats::addmargins(table(cortex_mask)))
 
-  saveRDS(cortex_mask, file.path(outp_path,
-                                 paste0(hemi,'.', fsaverage_template,'.cortex.mask.rds')))
+  saveRDS(
+    cortex_mask,
+    file.path(
+      outp_path,
+      paste0(hemi, '.', fsaverage_template, '.cortex.mask.rds')
+    )
+  )
 
   NULL
 }
@@ -359,7 +419,6 @@ create_cortex_mask <- function(freesurfer_home='',
 # derived from the FreeSurfer surface files (and cached, because parsing the
 # full `fsaverage` mesh is not free).
 # =============================================================================
-
 
 #' @title Vertex adjacency (edge list) of a FreeSurfer surface template
 #'
@@ -428,57 +487,76 @@ create_cortex_mask <- function(freesurfer_home='',
 #'
 #' @author Serena Defina, 2026.
 #' @export
-get_mesh_edges <- function(fs_template = "fsaverage",
-                          hemi = c("lh", "rh"),
-                          FS_HOME = Sys.getenv("FREESURFER_HOME"),
-                          surf = "white",
-                          cache_dir = tools::R_user_dir("verywise", "cache"),
-                          verbose = TRUE) {
-
+get_mesh_edges <- function(
+  fs_template = "fsaverage",
+  hemi = c("lh", "rh"),
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  surf = "white",
+  cache_dir = tools::R_user_dir("verywise", "cache"),
+  verbose = TRUE
+) {
   hemi <- match.arg(hemi)
 
   n_verts <- count_vertices(fs_template)
 
   if (is.null(n_verts)) {
-    vw_error(c("x" = "Unknown FreeSurfer template: {.val {fs_template}}.",
-               "i" = "See {.fn count_vertices} for the supported templates."))
+    vw_error(c(
+      "x" = "Unknown FreeSurfer template: {.val {fs_template}}.",
+      "i" = "See {.fn count_vertices} for the supported templates."
+    ))
   }
 
   file_name <- paste(hemi, fs_template, "edges.rds", sep = ".")
 
   # 1. Edge lists shipped with the package (small templates only) -------------
-  shipped <- file.path(system.file("extdata", package = "verywise"),
-                       "mesh_edges", file_name)
+  shipped <- file.path(
+    system.file("extdata", package = "verywise"),
+    "mesh_edges",
+    file_name
+  )
 
-  if (file.exists(shipped)) return(readRDS(shipped))
+  if (file.exists(shipped)) {
+    return(readRDS(shipped))
+  }
 
   # 2. Previously cached ------------------------------------------------------
   cached <- if (is.null(cache_dir)) NULL else file.path(cache_dir, file_name)
 
   if (!is.null(cached) && file.exists(cached)) {
     edges <- readRDS(cached)
-    vw_message("Using cached {fs_template} {hemi} mesh: {.file {cached}}",
-               type = "note", verbose = verbose)
+    vw_message(
+      "Using cached {fs_template} {hemi} mesh: {.file {cached}}",
+      type = "note",
+      verbose = verbose
+    )
     return(edges)
   }
 
   # 3. Parse the FreeSurfer surface -------------------------------------------
   require_packages('freesurferformats', call_fn = 'get_mesh_edges')
 
-  surf_file <- file.path(FS_HOME, "subjects", fs_template, "surf",
-                         paste(hemi, surf, sep = "."))
+  surf_file <- file.path(
+    FS_HOME,
+    "subjects",
+    fs_template,
+    "surf",
+    paste(hemi, surf, sep = ".")
+  )
 
   if (!file.exists(surf_file)) {
     vw_error(c(
       "x" = "Could not find the {.field {fs_template}} {.field {hemi}} surface.",
       "i" = "Looked for {.file {surf_file}}.",
       ">" = "Check that FreeSurfer is installed and {.envvar FREESURFER_HOME}
-             is set, or pass {.arg FS_HOME} explicitly."))
+             is set, or pass {.arg FS_HOME} explicitly."
+    ))
   }
 
   if (verbose) {
-    cli::cli_progress_step("Read {fs_template} {hemi} mesh topology",
-                           spinner = TRUE)
+    cli::cli_progress_step(
+      "Read {fs_template} {hemi} mesh topology",
+      spinner = TRUE
+    )
   }
 
   mesh <- freesurferformats::read.fs.surface(surf_file)
@@ -492,29 +570,46 @@ get_mesh_edges <- function(fs_template = "fsaverage",
       "x" = "{.file {basename(surf_file)}} has {.val {nrow(mesh$vertices)}}
              vertices, but {.field {fs_template}} should have
              {.val {as.integer(n_verts)}}.",
-      ">" = "Is {.arg fs_template} correct?"))
+      ">" = "Is {.arg fs_template} correct?"
+    ))
   }
 
   edges <- convert_faces_to_edges(faces)
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
-  vw_message(" * {.val {nrow(edges)}} edges between {.val {as.integer(n_verts)}} vertices",
-             verbose = verbose)
+  vw_message(
+    " * {.val {nrow(edges)}} edges between {.val {as.integer(n_verts)}} vertices",
+    verbose = verbose
+  )
 
   # 4. Cache for next time ----------------------------------------------------
   if (!is.null(cached)) {
-    ok <- tryCatch({
-      dir.create(dirname(cached), recursive = TRUE, showWarnings = FALSE)
-      saveRDS(edges, cached)
-      TRUE
-    }, error = function(e) FALSE)
+    ok <- tryCatch(
+      {
+        dir.create(dirname(cached), recursive = TRUE, showWarnings = FALSE)
+        saveRDS(edges, cached)
+        TRUE
+      },
+      error = function(e) FALSE
+    )
 
     if (ok) {
-      vw_message("Mesh cached in {.file {cached}}", type = "note", verbose = verbose)
+      vw_message(
+        "Mesh cached in {.file {cached}}",
+        type = "note",
+        verbose = verbose
+      )
     } else {
-      vw_message(c("!" = "Could not write the mesh cache to {.file {cached}}.",
-                   "i" = "The mesh will be re-read next time."), verbose = verbose)
+      vw_message(
+        c(
+          "!" = "Could not write the mesh cache to {.file {cached}}.",
+          "i" = "The mesh will be re-read next time."
+        ),
+        verbose = verbose
+      )
     }
   }
 
@@ -532,16 +627,12 @@ get_mesh_edges <- function(fs_template = "fsaverage",
 #' @keywords internal
 #' @noRd
 convert_faces_to_edges <- function(faces) {
-
   # Every triangle (a, b, c) contributes the edges a-b, b-c and c-a
-  e <- rbind(faces[, c(1L, 2L)],
-             faces[, c(2L, 3L)],
-             faces[, c(3L, 1L)])
+  e <- rbind(faces[, c(1L, 2L)], faces[, c(2L, 3L)], faces[, c(3L, 1L)])
 
   # Undirected: orient every edge low -> high so that duplicates match, then
   # drop the duplicates (each interior edge is shared by two triangles)
-  edges <- cbind(pmin.int(e[, 1L], e[, 2L]),
-                 pmax.int(e[, 1L], e[, 2L]))
+  edges <- cbind(pmin.int(e[, 1L], e[, 2L]), pmax.int(e[, 1L], e[, 2L]))
 
   edges <- unique(edges)
 
@@ -587,12 +678,13 @@ convert_faces_to_edges <- function(faces) {
 #'
 #' @keywords internal
 #'
-create_mesh_edges <- function(freesurfer_home = '',
-                              fs_template = 'fsaverage3',
-                              hemi = c('lh', 'rh'),
-                              surf = 'white',
-                              outp_path = getwd()) {
-
+create_mesh_edges <- function(
+  freesurfer_home = '',
+  fs_template = 'fsaverage3',
+  hemi = c('lh', 'rh'),
+  surf = 'white',
+  outp_path = getwd()
+) {
   hemi <- match.arg(hemi)
 
   require_packages('freesurferformats', call_fn = 'create_mesh_edges')
@@ -603,20 +695,29 @@ create_mesh_edges <- function(freesurfer_home = '',
     vw_error("Unknown FreeSurfer template: {.val {fs_template}}.")
   }
 
-  surf_file <- file.path(freesurfer_home, 'subjects', fs_template, 'surf',
-                         paste(hemi, surf, sep = '.'))
+  surf_file <- file.path(
+    freesurfer_home,
+    'subjects',
+    fs_template,
+    'surf',
+    paste(hemi, surf, sep = '.')
+  )
 
   if (!file.exists(surf_file)) {
-    vw_error(c("x" = "Surface not found: {.file {surf_file}}",
-               ">" = "Check {.arg freesurfer_home}."))
+    vw_error(c(
+      "x" = "Surface not found: {.file {surf_file}}",
+      ">" = "Check {.arg freesurfer_home}."
+    ))
   }
 
   mesh <- freesurferformats::read.fs.surface(surf_file)
 
   if (nrow(mesh$vertices) != n_verts) {
-    vw_error("{.file {basename(surf_file)}} has {.val {nrow(mesh$vertices)}}
+    vw_error(
+      "{.file {basename(surf_file)}} has {.val {nrow(mesh$vertices)}}
              vertices, but {.field {fs_template}} should have
-             {.val {as.integer(n_verts)}}.")
+             {.val {as.integer(n_verts)}}."
+    )
   }
 
   edges <- convert_faces_to_edges(mesh$faces)
@@ -625,21 +726,27 @@ create_mesh_edges <- function(freesurfer_home = '',
   euler <- nrow(mesh$vertices) - nrow(edges) + nrow(mesh$faces)
 
   if (euler != 2L) {
-    vw_error(c("x" = "Euler characteristic is {.val {euler}}, expected
+    vw_error(c(
+      "x" = "Euler characteristic is {.val {euler}}, expected
                       {.val {2L}}.",
-               "i" = "V = {nrow(mesh$vertices)}, E = {nrow(edges)},
+      "i" = "V = {nrow(mesh$vertices)}, E = {nrow(edges)},
                       F = {nrow(mesh$faces)}",
-               ">" = "The mesh may be non-manifold or mis-parsed."))
+      ">" = "The mesh may be non-manifold or mis-parsed."
+    ))
   }
 
-  out_file <- file.path(outp_path,
-                        paste(hemi, fs_template, 'edges.rds', sep = '.'))
+  out_file <- file.path(
+    outp_path,
+    paste(hemi, fs_template, 'edges.rds', sep = '.')
+  )
 
   saveRDS(edges, out_file)
 
-  vw_message(c("v" = "{nrow(edges)} edges between {nrow(mesh$vertices)}
+  vw_message(c(
+    "v" = "{nrow(edges)} edges between {nrow(mesh$vertices)}
                       vertices (V - E + F = 2 {cli::symbol$tick})",
-               "i" = "Written to {.file {out_file}}"))
+    "i" = "Written to {.file {out_file}}"
+  ))
 
   invisible(out_file)
 }

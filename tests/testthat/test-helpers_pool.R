@@ -9,10 +9,16 @@ test_that("pool_chunk matches pool_vertex on the same input", {
   for (v in 1:4) {
     # Re-shape into the one-vertex-at-a-time format pool_vertex expects
     out_stats <- lapply(1:3, function(i) {
-      list(stats = data.frame(term = c("a", "b"),
-                              qhat = qhat[[i]][, v],
-                              se = se[[i]][, v]),
-           resid = c(0, 0), model_fit = c(0), warning = character(0))
+      list(
+        stats = data.frame(
+          term = c("a", "b"),
+          qhat = qhat[[i]][, v],
+          se = se[[i]][, v]
+        ),
+        resid = c(0, 0),
+        model_fit = c(0),
+        warning = character(0)
+      )
     })
     slow <- pool_vertex(out_stats, m = 3, n_terms = 2)
 
@@ -26,17 +32,21 @@ test_that("pool_chunk matches pool_vertex on the same input", {
 test_that("pool_vertex returns pooled stats for valid input", {
   out_stats <- list(
     list(
-      stats = data.frame(term = c("(intercept)","x1","x2"),
-                         qhat = c(1,2,3),
-                         se = rep(0.5,3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(1, 2, 3),
+        se = rep(0.5, 3)
+      ),
       resid = c(1, 2, 3),
       model_fit = c(0, 1.5, 0, 0.1, 0.1),
       warning = character(0)
     ),
     list(
-      stats = data.frame(term = c("(intercept)","x1","x2"),
-                         qhat = c(0.9, 2.1, 3.4),
-                         se = rep(0.6,3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(0.9, 2.1, 3.4),
+        se = rep(0.6, 3)
+      ),
       resid = c(2, 3, 4),
       model_fit = c(1, 3, 0.1, 0.4, 0.5),
       warning = character(0)
@@ -56,17 +66,21 @@ test_that("pool_vertex returns pooled stats for valid input", {
 test_that("pool_vertex returns warning string if warnings present", {
   out_stats <- list(
     list(
-      stats = data.frame(term = c("(intercept)","x1","x2"),
-                         qhat = c(1,2,3),
-                         se = rep(0.5,3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(1, 2, 3),
+        se = rep(0.5, 3)
+      ),
       resid = c(1, 2, 3),
       model_fit = c(0, 1.5, 0, 0.1, 0.1),
       warning = character(0)
     ),
     list(
-      stats = data.frame(term = c("(intercept)","x1","x2"),
-                         qhat = c(0.9, 2.1, 3.4),
-                         se = rep(0.6,3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(0.9, 2.1, 3.4),
+        se = rep(0.6, 3)
+      ),
       resid = c(2, 3, 4),
       model_fit = c(1, 3, 0.1, 0.4, 0.5),
       warning = character(0)
@@ -83,17 +97,21 @@ test_that("pool_vertex returns warning string if warnings present", {
 test_that("pool_vertex returns error info and empty output if errors present", {
   out_stats <- list(
     list(
-      stats = data.frame(term = c("(intercept)","x1","x2"),
-                         qhat = c(1,2,3),
-                         se = rep(0.5,3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(1, 2, 3),
+        se = rep(0.5, 3)
+      ),
       resid = c(1, 2, 3),
       model_fit = c(0, 1.5, 0, 0.1, 0.1),
       warning = character(0)
     ),
     list(
-      stats = data.frame(term = c("(intercept)","x1","x2"),
-                         qhat = c(0.9, 2.1, 3.4),
-                         se = rep(0.6,3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(0.9, 2.1, 3.4),
+        se = rep(0.6, 3)
+      ),
       resid = c(2, 3, 4),
       model_fit = c(1, 3, 0.1, 0.4, 0.5),
       warning = character(0)
@@ -123,8 +141,11 @@ test_that("compute_barnard_rubin_df handles infinite dfcom", {
 test_that("pool_vertex passes covariance through unchanged when m = 1 (no pooling)", {
   single_out_stats <- list(
     list(
-      stats = data.frame(term = c("(intercept)", "x1", "x2"),
-                          qhat = c(1, 2, 3), se = rep(0.5, 3)),
+      stats = data.frame(
+        term = c("(intercept)", "x1", "x2"),
+        qhat = c(1, 2, 3),
+        se = rep(0.5, 3)
+      ),
       cov = 0.042,
       resid = c(1, 2, 3),
       model_fit = c(0, 1.5, 0, 0.1, 0.1),
@@ -144,7 +165,10 @@ test_that("pool_vertex pools covariance across imputations using Rubin's rules",
   result <- pool_vertex(out_stats_cov, m = 2, n_terms = 3, cov_eff = c(2, 3))
 
   # Manually reproduce the pooling formula used inside pool_vertex()
-  qbar <- matrix(do.call(rbind, lapply(out_stats_cov, `[[`, "stats"))$qhat, nrow = 3)
+  qbar <- matrix(
+    do.call(rbind, lapply(out_stats_cov, `[[`, "stats"))$qhat,
+    nrow = 3
+  )
   ubar_cov <- mean(cov_vals)
   b_cov <- stats::cov(qbar[2, ], qbar[3, ])
   expected_cov <- ubar_cov + (1 + 1 / 2) * b_cov
@@ -171,4 +195,3 @@ test_that("pool_vertex covariance pooling handles NA covariance values gracefull
   # ubar_cov uses na.rm = TRUE internally, so this should not be NA/NaN
   expect_false(is.na(result$cov))
 })
-

@@ -155,51 +155,60 @@
 #' @author Serena Defina, 2026.
 #'
 #' @export
-#' 
-simulate_distrib_dataset <- function(path,
-    site_sizes = c(site1 = 80L, site2 = 120L, site3 = 60L),
-    betas = c(sex = -0.2, age = 0.3),
-    tau2 = 0.01,
-    sigma2 = 0.01,
-    fs_template = "fsaverage",
-    roi_subset = c("temporalpole", "frontalpole", "entorhinal"),
-    location_association = NULL,
-    measure = "thickness",
-    hemi = "lh",
-    fwhmc = "fwhm10",
-    vw_mean = 5,
-    vw_sd = 0.5,
-    overwrite = TRUE,
-    seed = 3108,
-    verbose = TRUE) {
-  
+#'
+simulate_distrib_dataset <- function(
+  path,
+  site_sizes = c(site1 = 80L, site2 = 120L, site3 = 60L),
+  betas = c(sex = -0.2, age = 0.3),
+  tau2 = 0.01,
+  sigma2 = 0.01,
+  fs_template = "fsaverage",
+  roi_subset = c("temporalpole", "frontalpole", "entorhinal"),
+  location_association = NULL,
+  measure = "thickness",
+  hemi = "lh",
+  fwhmc = "fwhm10",
+  vw_mean = 5,
+  vw_sd = 0.5,
+  overwrite = TRUE,
+  seed = 3108,
+  verbose = TRUE
+) {
   vw_init_message('Simulating distributed dataset', verbose = verbose)
 
   # -- Input validation ---------------------------------------------------------
   stopifnot(
-    is.numeric(site_sizes), all(site_sizes > 0), !is.null(names(site_sizes)),
-    is.numeric(betas),      !is.null(names(betas)),
+    is.numeric(site_sizes),
+    all(site_sizes > 0),
+    !is.null(names(site_sizes)),
+    is.numeric(betas),
+    !is.null(names(betas)),
     all(names(betas) %in% c("age", "sex")),
-    is.numeric(tau2),       all(tau2   >= 0),
-    is.numeric(sigma2),     all(sigma2 >  0)
+    is.numeric(tau2),
+    all(tau2 >= 0),
+    is.numeric(sigma2),
+    all(sigma2 > 0)
   )
 
-  K  <- length(site_sizes)
+  K <- length(site_sizes)
   site_names <- names(site_sizes)
-  mgh_fname  <- paste(hemi, measure, fwhmc, fs_template, "mgh", sep = ".")
-  n_verts  <- count_vertices(fs_template)
+  mgh_fname <- paste(hemi, measure, fwhmc, fs_template, "mgh", sep = ".")
+  n_verts <- count_vertices(fs_template)
 
   ensure_dir(path, create_if_not = TRUE)
   set.seed(seed)
 
-  vw_message('* Measure: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message(
+    '* Measure: {.val2 {get_outcome_name(hemi, measure)}}',
+    verbose = verbose
+  )
 
   # -- Locate active vertices from annotation files --------------------------
- 
+
   roi_locs <- locate_roi(
-    rois    = roi_subset,
+    rois = roi_subset,
     n_verts = n_verts,
-    hemi    = hemi,
+    hemi = hemi,
     verbose = verbose
   )
   V_roi <- sum(roi_locs)
@@ -207,9 +216,9 @@ simulate_distrib_dataset <- function(path,
   # Vertices that will carry the fixed-effect signal (may be a strict subset)
   if (!is.null(location_association)) {
     signal_locs <- locate_roi(
-      rois    = location_association,
+      rois = location_association,
       n_verts = n_verts,
-      hemi    = hemi,
+      hemi = hemi,
       verbose = FALSE
     )
     # Signal vertices must lie within roi_subset
@@ -219,9 +228,9 @@ simulate_distrib_dataset <- function(path,
   }
 
   # -- Ground-truth parameters (drawn once, shared across sites) ------------
-  tau2   <- rep_len(tau2,   V_roi)
+  tau2 <- rep_len(tau2, V_roi)
   sigma2 <- rep_len(sigma2, V_roi)
-  icc    <- tau2 / (tau2 + sigma2)
+  icc <- tau2 / (tau2 + sigma2)
 
   # Vertex-specific intercepts μ_v ~ N(vw_mean, vw_sd^2), length V_roi
   beta0 <- stats::rnorm(V_roi, mean = vw_mean, sd = vw_sd)
@@ -229,17 +238,22 @@ simulate_distrib_dataset <- function(path,
   # Site random intercepts u[k, v] ~ N(0, tau2[v]),  dim: K x V_roi
   u <- matrix(
     stats::rnorm(K * V_roi, mean = 0, sd = rep(sqrt(tau2), each = K)),
-    nrow = K, ncol = V_roi
+    nrow = K,
+    ncol = V_roi
   )
 
   # -- Per-site data generation ----------------------------------------------
   for (k in seq_len(K)) {
-    
-    site   <- site_names[k]
-    n_k    <- site_sizes[k]
+    site <- site_names[k]
+    n_k <- site_sizes[k]
 
-    if (verbose) cli::cli_progress_step('[{site}] writing {.val3 { n_k }} surface files', spinner=TRUE)
-    
+    if (verbose) {
+      cli::cli_progress_step(
+        '[{site}] writing {.val3 { n_k }} surface files',
+        spinner = TRUE
+      )
+    }
+
     site_dir <- file.path(path, site)
     ensure_dir(site_dir, create_if_not = TRUE)
 
@@ -248,72 +262,82 @@ simulate_distrib_dataset <- function(path,
     # -- Phenotype ------------------------------------------------------------
     if (!overwrite && file.exists(pheno_path)) {
       vw_message(
-        c("i" = "[{site}] re-using phenotype file from: { format(file.info(pheno_path)[, 'mtime']) }"),
-        verbose = verbose)
+        c(
+          "i" = "[{site}] re-using phenotype file from: { format(file.info(pheno_path)[, 'mtime']) }"
+        ),
+        verbose = verbose
+      )
       pheno <- utils::read.csv(pheno_path)
-
     } else {
       pheno <- simulate_pheno_data(
         site_name = site,
-        n         = n_k,
-        has_age   = "age" %in% names(betas),
-        has_sex   = "sex" %in% names(betas)
+        n = n_k,
+        has_age = "age" %in% names(betas),
+        has_sex = "sex" %in% names(betas)
       )
       utils::write.csv(pheno, pheno_path, row.names = FALSE)
-
     }
 
-    if (verbose) cli::cli_progress_done()
+    if (verbose) {
+      cli::cli_progress_done()
+    }
 
     # Pre-compute fixed-effect contribution for each subject: n_k x V_roi
     # Only non-zero over signal_locs (columns indexed within roi_locs)
-    signal_within_roi <- signal_locs[roi_locs]  # logical length V_roi
+    signal_within_roi <- signal_locs[roi_locs] # logical length V_roi
 
     fe_all <- matrix(0, nrow = n_k, ncol = V_roi)
     for (nm in names(betas)) {
       fe_all[, signal_within_roi] <-
         fe_all[, signal_within_roi] +
-        betas[[nm]] * pheno[[nm]]  # outer product: n_k x sum(signal_within_roi)
+        betas[[nm]] * pheno[[nm]] # outer product: n_k x sum(signal_within_roi)
     }
 
     # -- Write one .mgh per subject -------------------------------------------
     for (i in seq_len(n_k)) {
-
       sub_dir <- file.path(site_dir, pheno$folder_id[i])
-      dir.create(file.path(sub_dir, "surf"), recursive = TRUE,
-                 showWarnings = FALSE)
+      dir.create(
+        file.path(sub_dir, "surf"),
+        recursive = TRUE,
+        showWarnings = FALSE
+      )
 
-      vw_data <- numeric(n_verts)         # full surface, mostly 0
+      vw_data <- numeric(n_verts) # full surface, mostly 0
       eps <- stats::rnorm(V_roi, 0, sqrt(sigma2))
 
-      vw_data[roi_locs] <- beta0 +                 # μ_v
-                           fe_all[i, ] +           # Σ β_j x_ij (0 outside signal)
-                           u[k, ] +                # u_kv
-                           eps                     # ε_ikv
+      vw_data[roi_locs] <- beta0 + # μ_v
+        fe_all[i, ] + # Σ β_j x_ij (0 outside signal)
+        u[k, ] + # u_kv
+        eps # ε_ikv
 
-      vw_data[vw_data < 0] <- 0.01                 # non-negative surface metric
+      vw_data[vw_data < 0] <- 0.01 # non-negative surface metric
 
       write_mgh(as_mgh(vw_data), file.path(sub_dir, "surf", mgh_fname))
     }
   }
 
-  vw_message("Done! :)", type='step', verbose = verbose)
+  vw_message("Done! :)", type = 'step', verbose = verbose)
 
-  invisible(list(beta0 = beta0, betas = betas,
-                 tau2 = tau2, sigma2 = sigma2, u = u, icc = icc,
-                 signal_vertices = signal_locs))
+  invisible(list(
+    beta0 = beta0,
+    betas = betas,
+    tau2 = tau2,
+    sigma2 = sigma2,
+    u = u,
+    icc = icc,
+    signal_vertices = signal_locs
+  ))
 }
 
 
 simulate_pheno_data <- function(site_name, n, has_age, has_sex) {
-
   pheno <- data.frame(
     folder_id = sprintf("sub-%03d", seq_len(n))
   )
 
   if (has_age) {
-    raw_age    <- stats::rnorm(n, mean = 30, sd = 5)
-    pheno$age  <- (raw_age - mean(raw_age)) / stats::sd(raw_age) # z-scored within site
+    raw_age <- stats::rnorm(n, mean = 30, sd = 5)
+    pheno$age <- (raw_age - mean(raw_age)) / stats::sd(raw_age) # z-scored within site
   }
 
   if (has_sex) {

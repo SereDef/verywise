@@ -14,7 +14,7 @@
 #' @title Estimate a single outcome linear mixed model and extract statistics
 #'
 #' @description
-#' Fits a linear mixed model to a single vertex outcome using [lme4::lmer()] and 
+#' Fits a linear mixed model to a single vertex outcome using [lme4::lmer()] and
 #' extracts fixed effects and model fit statistics. This function
 #' is called repeatedly across all cortical vertices during vertex-wise
 #' analysis in the [run_vw_slowlmm()] pipeline.
@@ -29,8 +29,8 @@
 #' @param REML Logical specifying whether to optimize the REML criterion (as opposed to
 #'  the log-likelihood). Default: TRUE. Use `REML = FALSE` if you intend to do model
 #'  comparison (using AIC output).
-#' @param lmm_control Optional list (of correct class, resulting from [lme4::lmerControl()] 
-#'  containing control parameters to be passed to [lme4::lmer()] (e.g. optimizer choice, 
+#' @param lmm_control Optional list (of correct class, resulting from [lme4::lmerControl()]
+#'  containing control parameters to be passed to [lme4::lmer()] (e.g. optimizer choice,
 #'  convergence criteria, see the `?lmerControl` documentation for details.
 #'  Default: (uses default settings).
 #' @param weights Optional string or numeric vector of weights for the linear mixed model.
@@ -53,9 +53,16 @@
 #' @importFrom lme4 lmer fixef isSingular VarCorr
 #' @importFrom stats vcov residuals AIC var predict
 #' @noRd
-fit_lmm <- function(imp, y, y_name, model_formula = NULL,
-    REML, lmm_control, weights = NULL, cov_eff = NULL){
-
+fit_lmm <- function(
+  imp,
+  y,
+  y_name,
+  model_formula = NULL,
+  REML,
+  lmm_control,
+  weights = NULL,
+  cov_eff = NULL
+) {
   if (!is.null(weights) && !is.numeric(weights)) {
     weights <- imp[[weights]]
   }
@@ -63,21 +70,28 @@ fit_lmm <- function(imp, y, y_name, model_formula = NULL,
   fml_env <- environment(model_formula)
   environment(model_formula) <- list2env(
     list(weights = weights),
-    parent = if (is.null(fml_env)) baseenv() else fml_env)
+    parent = if (is.null(fml_env)) baseenv() else fml_env
+  )
 
   # Fit linear mixed model using `lme4::lmer`
   fitted <- fit_quietly({
     # Add (vertex) outcome to (single) dataset
     imp[y_name] <- y
 
-    lmer(formula = model_formula, data = imp,
-         weights = weights, REML = REML, control = lmm_control)
+    lmer(
+      formula = model_formula,
+      data = imp,
+      weights = weights,
+      REML = REML,
+      control = lmm_control
+    )
   })
 
-  if (!is.null(fitted$error)) return(list("error" = fitted$error))
+  if (!is.null(fitted$error)) {
+    return(list("error" = fitted$error))
+  }
 
-  extract_lmm_stats(fitted$fit, cov_eff = cov_eff,
-                    warning_msg = fitted$warning)
+  extract_lmm_stats(fitted$fit, cov_eff = cov_eff, warning_msg = fitted$warning)
 }
 
 
@@ -85,16 +99,16 @@ fit_lmm <- function(imp, y, y_name, model_formula = NULL,
 #'
 #' @description
 #' Refits a linear mixed model with data from a single vertex outcome and extracts fixed
-#' effect and model fit statistics. Errors and warnings are caught and returned in the 
-#' output list rather than signalled to the caller, because the function is designed to be 
+#' effect and model fit statistics. Errors and warnings are caught and returned in the
+#' output list rather than signalled to the caller, because the function is designed to be
 #' used inside parallel loops (over vertices).
 #'
 #' @param model_template_i Pre-compiled model object for (MI) dataset `i`, generated
-#'   using [precompile_lmm()]. The random-effects structure is reused as-is; only 
+#'   using [precompile_lmm()]. The random-effects structure is reused as-is; only
 #'   the response vector is replaced.
 #' @param y A numeric vector of outcome values representing a single vertex from the
 #'   super-subject matrix.
-#' @param cov_eff A vector or fixed effect term indices for which to extract a covariance 
+#' @param cov_eff A vector or fixed effect term indices for which to extract a covariance
 #'   (used in simple slope analyses).
 #'
 #' @returns A named `list` with one of two shapes:
@@ -104,14 +118,14 @@ fit_lmm <- function(imp, y, y_name, model_formula = NULL,
 #' }
 #' **On success:**
 #' \describe{
-#'   \item{`stats`}{A `data.frame` with columns `term` (character), `qhat` (numeric, 
-#'     fixed-effect estimate), and `se` (numeric, standard error), one row per 
+#'   \item{`stats`}{A `data.frame` with columns `term` (character), `qhat` (numeric,
+#'     fixed-effect estimate), and `se` (numeric, standard error), one row per
 #'     fixed-effect term.}
-#'   \item{`resid`}{Named numeric vector of model residuals from [stats::residuals()], 
+#'   \item{`resid`}{Named numeric vector of model residuals from [stats::residuals()],
 #'     used downstream for smoothness estimation.}
-#'   \item{`model_fit`}{Unnamed numeric vector of length 5 containing, in order: 
+#'   \item{`model_fit`}{Unnamed numeric vector of length 5 containing, in order:
 #'    `is_singular` (0/1), `AIC`, `ICC`, `R2_marginal`, `R2_conditional`.}
-#'   \item{`warning`}{`character` vector of any warning or message strings captured 
+#'   \item{`warning`}{`character` vector of any warning or message strings captured
 #'     during refitting. Zero-length if none occurred. Singular-fit boundary warnings
 #'     are suppressed from this vector when singularity is already flagged in `model_fit`.}
 #' }
@@ -149,7 +163,7 @@ fit_lmm <- function(imp, y, y_name, model_formula = NULL,
 #'
 #' Division-by-zero or other numeric edge cases in ICC and R\eqn{^2} are handled
 #' by the internal helper [calc_safely()].
-#' 
+#'
 #' @references
 #' Nakagawa, S., & Schielzeth, H. (2013). A general and simple method for
 #' obtaining R² from generalized linear mixed-effects models.
@@ -162,14 +176,14 @@ fit_lmm <- function(imp, y, y_name, model_formula = NULL,
 #' @importFrom stats vcov residuals AIC var predict
 #' @noRd
 refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
-
   # Refit linear mixed model using `lme4::refit`
   fitted <- fit_quietly(refit(model_template_i, newresp = y))
 
-  if (!is.null(fitted$error)) return(list("error" = fitted$error))
+  if (!is.null(fitted$error)) {
+    return(list("error" = fitted$error))
+  }
 
-  extract_lmm_stats(fitted$fit, cov_eff = cov_eff,
-                    warning_msg = fitted$warning)
+  extract_lmm_stats(fitted$fit, cov_eff = cov_eff, warning_msg = fitted$warning)
 }
 
 
@@ -192,7 +206,6 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 #' @keywords internal
 #'
 fit_quietly <- function(expr) {
-
   error_msg <- NULL
   warning_msg <- character(0)
 
@@ -202,7 +215,8 @@ fit_quietly <- function(expr) {
       error = function(e) {
         error_msg <<- conditionMessage(e)
         NULL
-      }),
+      }
+    ),
     warning = function(w) {
       warning_msg <<- c(warning_msg, conditionMessage(w))
       invokeRestart("muffleWarning")
@@ -239,7 +253,6 @@ fit_quietly <- function(expr) {
 #' @keywords internal
 #'
 extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
-
   coefs <- fixef(fit) # Fixed effects estimates
   vcov_mat <- as.matrix(vcov(fit))
   ses <- sqrt(diag(vcov_mat)) # Their standard errors
@@ -247,9 +260,10 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
   fixed_stats <- data.frame(
     term = names(coefs),
     qhat = as.numeric(coefs),
-    se   = as.numeric(ses),
+    se = as.numeric(ses),
     row.names = NULL,
-    check.names = FALSE)
+    check.names = FALSE
+  )
 
   # Covariance ---------------------------------------------
 
@@ -265,8 +279,9 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 
   # Add singularity to performance grid, but do not print the warning
   if (is_singular) {
-    warning_msg <- warning_msg[!grepl("boundary (singular) fit", warning_msg,
-                                      fixed = TRUE)]
+    warning_msg <- warning_msg[
+      !grepl("boundary (singular) fit", warning_msg, fixed = TRUE)
+    ]
   }
 
   # Extract variance components to calculate
@@ -277,28 +292,32 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
   var_fix <- var(predict(fit, re.form = NA)) # var(as.vector(X %*% beta))
 
   icc <- calc_safely(var_group / var_resid) # calc_safely(var_rand / var_resid)
-  r2_margin <- calc_safely(var_fix  / (var_fix + var_resid))
+  r2_margin <- calc_safely(var_fix / (var_fix + var_resid))
   r2_condit <- calc_safely((var_fix + var_rand) / (var_fix + var_resid))
 
-  list("stats" = fixed_stats,
-       # Extract model residuals for smoothness estimation
-       "resid" = residuals(fit),
-       # Add model performance metrics
-       "model_fit" = c(is_singular = is_singular,
-                       aic = AIC(fit),
-                       r2_condit = r2_condit,
-                       r2_margin = r2_margin,
-                       setNames(icc, paste0("icc_", names(icc)))),
-       "cov" = cov_int,
-       "warning" = warning_msg)
+  list(
+    "stats" = fixed_stats,
+    # Extract model residuals for smoothness estimation
+    "resid" = residuals(fit),
+    # Add model performance metrics
+    "model_fit" = c(
+      is_singular = is_singular,
+      aic = AIC(fit),
+      r2_condit = r2_condit,
+      r2_margin = r2_margin,
+      setNames(icc, paste0("icc_", names(icc)))
+    ),
+    "cov" = cov_int,
+    "warning" = warning_msg
+  )
 }
 
 
 #' @title Safe calculation helper
-#' 
+#'
 #' @description returns NA if any inputs are NULL/invalid
-#' 
-#' @keywords internal 
+#'
+#' @keywords internal
 calc_safely <- function(expr) {
   result <- tryCatch(expr, error = function(e) NA_real_)
   if (is.null(result) || length(result) == 0) NA_real_ else result
@@ -316,7 +335,6 @@ calc_safely <- function(expr) {
 #'
 #' @noRd
 describe_lmm_template <- function(model_template) {
-
   n_groups <- lme4::ngrps(model_template[[1]])
   storage.mode(n_groups) <- "integer"
 

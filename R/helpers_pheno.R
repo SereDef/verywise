@@ -15,12 +15,14 @@
 #' @returns The data read from `path`.
 #' @noRd
 read_pheno_file <- function(path) {
-
-  if (!file.exists(path)) vw_error("{.file {path}} does not exist.")
+  if (!file.exists(path)) {
+    vw_error("{.file {path}} does not exist.")
+  }
 
   ext <- tolower(sub(".*\\.", "", basename(path)))
 
-  switch(ext,
+  switch(
+    ext,
     csv = utils::read.csv(path),
     rds = readRDS(path),
     txt = utils::read.table(path, header = TRUE, sep = "\t"),
@@ -28,10 +30,12 @@ read_pheno_file <- function(path) {
       require_packages("haven", call_fn = "read_pheno_file")
       haven::read_sav(path)
     },
-    vw_error(c("x" = "Cannot read {.file {basename(path)}}: unsupported file
+    vw_error(c(
+      "x" = "Cannot read {.file {basename(path)}}: unsupported file
                       type {.val {ext}}.",
-               "i" = "Use a {.file .rds}, {.file .csv}, {.file .sav} or
-                      {.file .txt} file, or read the data into R yourself."))
+      "i" = "Use a {.file .rds}, {.file .csv}, {.file .sav} or
+                      {.file .txt} file, or read the data into R yourself."
+    ))
   )
 }
 
@@ -59,33 +63,50 @@ read_pheno_file <- function(path) {
 #'
 #' @keywords internal
 #'
-load_pheno <- function(pheno, formula, folder_id = "folder_id",
-                       allow_imputed = TRUE, verbose = TRUE) {
+load_pheno <- function(
+  pheno,
+  formula,
+  folder_id = "folder_id",
+  allow_imputed = TRUE,
+  verbose = TRUE
+) {
+  if (verbose) {
+    cli::cli_progress_step('Load and transform phenotype', spinner = TRUE)
+  }
 
-  if (verbose) cli::cli_progress_step('Load and transform phenotype', spinner = TRUE)
-
-  if (is.character(pheno)) pheno <- read_pheno_file(pheno)
+  if (is.character(pheno)) {
+    pheno <- read_pheno_file(pheno)
+  }
 
   # Transform to list of dataframes (imputed and single datasets alike)
   data_list <- imp2list(pheno)
 
   if (!allow_imputed && length(data_list) > 1L) {
-    vw_error(c("x" = "{.arg pheno} contains {.val {length(data_list)}} (imputed)
+    vw_error(c(
+      "x" = "{.arg pheno} contains {.val {length(data_list)}} (imputed)
                       datasets, but this pipeline takes a single one.",
-               "i" = "Pool or select the imputed datasets before running it."))
+      "i" = "Pool or select the imputed datasets before running it."
+    ))
   }
 
   # Check that the data_list is not empty, it contains data.frames of the same
   # dims, and that `folder_id` and all variables specified in the formula are
   # present in the data
-  if (!is.null(folder_id)) check_data_list(data_list, folder_id, formula)
+  if (!is.null(folder_id)) {
+    check_data_list(data_list, folder_id, formula)
+  }
 
-  if (verbose) cli::cli_progress_done()
+  if (verbose) {
+    cli::cli_progress_done()
+  }
 
   data1 <- data_list[[1]]
 
-  vw_message(" * Phenotype: {.val {length(data_list)}} dataset{?s} of dimensions
-             {.val2 { nrow(data1) }} x {.val2 { ncol(data1) }}.", verbose = verbose)
+  vw_message(
+    " * Phenotype: {.val {length(data_list)}} dataset{?s} of dimensions
+             {.val2 { nrow(data1) }} x {.val2 { ncol(data1) }}.",
+    verbose = verbose
+  )
 
   data_list
 }
