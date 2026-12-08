@@ -9,7 +9,7 @@ e.g. both FDR-adjusted p-values and cluster-wise corrected maps
 ## Usage
 
 ``` r
-check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_lmm")
+check_mtc(mtc, call_fn = "run_vw_lmm")
 ```
 
 ## Arguments
@@ -29,15 +29,14 @@ check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_lmm")
   - `"tfce"` - threshold-free cluster enhancement (vertex-wise FWE,
     permutation based; only available in the single-level pipelines).
 
-- allow_tfce:
-
-  Logical. Whether the calling pipeline supports permutation based TFCE.
-  `TRUE` only for the closed-form pipelines (see Details).
-
 - call_fn:
 
-  Character string naming the calling function, used in the error
-  message.
+  Character string naming the calling function. It selects both the name
+  used in the error message *and* whether `"tfce"` is accepted, looked
+  up in `MTC_TFCE_SUPPORT`. Deriving the two from one argument means
+  they cannot disagree, and that the reason a pipeline refuses `"tfce"`
+  is recorded in one place rather than at each call site. A `call_fn`
+  that is not registered there is an error.
 
 ## Value
 
@@ -55,7 +54,7 @@ Not every pipeline supports every strategy:
 | [`run_vw_lmm()`](https://seredef.github.io/verywise/reference/run_vw_lmm.md) | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | [`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md) | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | [`run_vw_meta()`](https://seredef.github.io/verywise/reference/run_vw_meta.md) | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-| [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md) | federated / distributed linear mixed model | `"fdr"` only | `"fdr"` |
+| [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md) | federated / distributed linear mixed model | `"fdr"`, and `"mcz"`/`"rft"` with a supplied `fwhm` | `"fdr"` |
 | [`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md) | voxel-wise linear mixed model | `"fdr"` only, not configurable | `"fdr"` |
 
 `mtc` accepts a **vector**, so several strategies can be combined in one
@@ -78,14 +77,17 @@ handles that with restricted permutation, shuffling within and between
 the exchangeability blocks its grouping factor induces (see
 [`vw_perm_blocks()`](https://seredef.github.io/verywise/reference/vw_perm_blocks.md)).
 
-**Why the cluster-wise methods are unavailable in two pipelines.**
+**Why the cluster-wise methods are restricted in two pipelines.**
 [`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md)
 works on volumes, while the machinery here is surface-based (`mris_fwhm`
-and `mri_surfcluster`).
+and `mri_surfcluster`), so they are unavailable there.
 [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md)
 only ever sees per-site sufficient statistics, never individual-level
-data, so there are no residuals to estimate a smoothness from and
-nothing to permute.
+data, so it cannot *estimate* a smoothness: no site fits a model
+locally, so the residuals `mris_fwhm` measures are never computed
+anywhere. It accepts one through its `fwhm` argument instead, and then
+corrects clusters normally. Nothing can be permuted there either way,
+which is why `"tfce"` stays out (see `MTC_TFCE_SUPPORT`).
 
 **Why `"mcz"` is not always available in practice.** It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for `fsaverage`. At a

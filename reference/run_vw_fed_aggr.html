@@ -81,6 +81,11 @@ site communication).</p>
 <span>  chunk_size <span class="op">=</span> <span class="fl">1000</span>,</span>
 <span>  REML <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  mtc <span class="op">=</span> <span class="st">"fdr"</span>,</span>
+<span>  fwhm <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  FS_HOME <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"FREESURFER_HOME"</span><span class="op">)</span>,</span>
+<span>  mcz_thr <span class="op">=</span> <span class="fl">30</span>,</span>
+<span>  cwp_thr <span class="op">=</span> <span class="fl">0.025</span>,</span>
+<span>  save_optional_cluster_info <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  lambda_search <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  chol_tol <span class="op">=</span> <span class="fl">1e-12</span>,</span>
 <span>  ridge <span class="op">=</span> <span class="fl">0</span>,</span>
@@ -141,8 +146,37 @@ likelihood (REML); otherwise use ML.</p></dd>
 
 
 <dt id="arg-mtc">mtc<a class="anchor" aria-label="anchor" href="#arg-mtc"></a></dt>
-<dd><p>Character vector: multiple testing correction strategy. Only
-<code>"fdr"</code> (the default) is available here, see Details.</p></dd>
+<dd><p>Character vector: multiple testing correction strategy.
+<code>"fdr"</code> (the default) always works. <code>"mcz"</code> and <code>"rft"</code>
+additionally require <code>fwhm</code>, see Details. <code>"tfce"</code> is never
+available here.</p></dd>
+
+
+<dt id="arg-fwhm">fwhm<a class="anchor" aria-label="anchor" href="#arg-fwhm"></a></dt>
+<dd><p>Numeric or <code>NULL</code>. Smoothness of the model residuals, in
+mm, in [1, 30]. The aggregator cannot estimate this itself (see
+Details), so it has to be supplied to use <code>mtc = "mcz"</code> or
+<code>"rft"</code>. <code>NULL</code> (the default) means no smoothness is available,
+and only <code>"fdr"</code> can run.</p></dd>
+
+
+<dt id="arg-fs-home">FS_HOME<a class="anchor" aria-label="anchor" href="#arg-fs-home"></a></dt>
+<dd><p>Character string: the FreeSurfer home directory. Only needed
+for cluster-wise correction. Defaults to the <code>FREESURFER_HOME</code>
+environment variable.</p></dd>
+
+
+<dt id="arg-mcz-thr">mcz_thr<a class="anchor" aria-label="anchor" href="#arg-mcz-thr"></a></dt>
+<dd><p>Numeric cluster-forming threshold, expressed as
+\(-10 \times \log_{10}(p)\). See <code><a href="run_vw_fastlmm.html">run_vw_fastlmm</a></code>.</p></dd>
+
+
+<dt id="arg-cwp-thr">cwp_thr<a class="anchor" aria-label="anchor" href="#arg-cwp-thr"></a></dt>
+<dd><p>Numeric cluster-wise p-value threshold, in [0, 0.05].</p></dd>
+
+
+<dt id="arg-save-optional-cluster-info">save_optional_cluster_info<a class="anchor" aria-label="anchor" href="#arg-save-optional-cluster-info"></a></dt>
+<dd><p>Logical, see <code><a href="compute_clusters.html">compute_clusters</a></code>.</p></dd>
 
 
 <dt id="arg-lambda-search">lambda_search<a class="anchor" aria-label="anchor" href="#arg-lambda-search"></a></dt>
@@ -188,7 +222,9 @@ are vertices throughout.</p><dl><dt><code>coef</code></dt>
 five statistics <code><a href="run_vw_fastlmm.html">run_vw_fastlmm</a></code> reports.</p></dd>
 
 
-</dl><p>The maps are also written as <code>.mgh</code> files in <code>outp_dir</code>,
+</dl><p>Plus one container per cluster-wise correction that ran, when <code>mtc</code>
+requests one and <code>fwhm</code> is supplied.
+The maps are also written as <code>.mgh</code> files in <code>outp_dir</code>,
 alongside <code>&lt;hemi&gt;.&lt;measure&gt;.model.summary.yml</code>.</p>
     </div>
     <div class="section level2">
@@ -237,6 +273,34 @@ directly and has to be handled numerically.</p>
 <code>chunk_size</code> to keep memory usage bounded regardless of surface
 resolution. Results are written directly to memory-mapped <span class="pkg">bigstatsr</span>
 FBM files on disk.</p>
+<p><strong>Multiple testing correction</strong> <code>"fdr"</code> needs nothing but the p-values, which are computed here, so it
+always works. Cluster-wise correction (<code>"mcz"</code>, <code>"rft"</code>) instead
+needs the smoothness of the model residuals, which <code>mris_fwhm</code>
+estimates from a residual surface map. No such map exists anywhere in the
+federated design: the sites only ever compute per-vertex summary
+statistics (see <code><a href="run_vw_fed_local.html">run_vw_fed_local</a></code>), so the model is never
+fitted where the data lives and residuals are never formed. The aggregator,
+in turn, has the fitted model but not the individual-level data it would
+need to residualise.</p>
+<p>Smoothness is also not recoverable from the payload even in principle: it
+describes how residuals co-vary between <em>neighbouring vertices</em>, and the
+per-vertex sufficient statistics are computed independently at each vertex,
+which discards exactly that spatial structure.</p>
+<p>It can, however, be supplied from outside, which is what <code>fwhm</code> is
+for. The smoothness is a single scalar, so passing it across the privacy
+boundary discloses essentially nothing (considerably less than
+<code><a href="run_vw_meta.html">run_vw_meta</a></code>, which exchanges whole coefficient maps). Once it
+is known, everything else cluster correction needs is already here, since
+the aggregator holds the p-value maps.</p>
+<p>A reasonable value is the (df-weighted) average of per-site estimates,
+obtained by running each site's own data through <code><a href="run_vw_lmm.html">run_vw_lmm</a></code> or
+<code><a href="run_vw_fastlmm.html">run_vw_fastlmm</a></code> and reading the <code>&lt;hemi&gt;.&lt;measure&gt;.fwhm.dat</code>
+each writes. Note that a single global <code>fwhm</code> assumes spatial
+stationarity, which is an assumption <code>"mcz"</code> and <code>"rft"</code> already
+make.</p>
+<p><code>"tfce"</code> stays unavailable regardless: it needs a permutation null,
+which means refitting the model under many relabellings of data the
+aggregator does not have.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

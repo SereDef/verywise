@@ -63,6 +63,10 @@
   [`run_vw_lmm()`](https://seredef.github.io/verywise/reference/run_vw_lmm.md).
   This is also the only mixed-model pipeline that **supports
   `mtc = "tfce"`** via restricted (block) permutation.
+
+**[`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md)
+updates:**
+
 - [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md)
   gains off-grid refinement and a `*.model.summary.yml` output. The
   variance-ratio search is now one shared function used by both
@@ -70,6 +74,12 @@
   and the federated aggregator, so the two agree to machine precision on
   equivalent data, and both report the same five fit statistics
   (`lambda`, `icc`, `sigma2`, `tau2`, `aic`).
+
+- [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md)
+  accepts an `fwhm` argument, enabling cluster-wise correction (with
+  `mtc = "mcz"` and FreeSurfer available). `mtc = "fdr"` is still the
+  default.
+
 - [`vw_lambda_search()`](https://seredef.github.io/verywise/reference/vw_lambda_search.md)
   groups the settings of that search into a single `lambda_search`
   argument of
@@ -82,6 +92,7 @@
   e.g. `lambda_search = list(n_refine_rounds = 0)` for grid-only
   selection (the previous federated behaviour). These settings used are
   recorded in the model summary.
+
 - `run_vw_lmm2()` is renamed
   [`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md).
 
@@ -101,6 +112,10 @@
   truncating it, so a FWHM of 10.9 uses the `fwhm11` table rather than
   `fwhm10`. Only affects non-integer estimates,
   i.e. [`run_vw_meta()`](https://seredef.github.io/verywise/reference/run_vw_meta.md).
+- `mtc = "fdr"` corrects each term separately, instead of ranking all
+  model terms together. (Thanks to Matic for pointing that out!) Note:
+  “bad” vertices are still counted since they are initialized with p =
+  1.
 
 **Other updates**:
 

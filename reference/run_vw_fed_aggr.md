@@ -24,6 +24,11 @@ run_vw_fed_aggr(
   chunk_size = 1000,
   REML = TRUE,
   mtc = "fdr",
+  fwhm = NULL,
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  mcz_thr = 30,
+  cwp_thr = 0.025,
+  save_optional_cluster_info = FALSE,
   lambda_search = NULL,
   chol_tol = 1e-12,
   ridge = 0,
@@ -84,8 +89,37 @@ run_vw_fed_aggr(
 
 - mtc:
 
-  Character vector: multiple testing correction strategy. Only `"fdr"`
-  (the default) is available here, see Details.
+  Character vector: multiple testing correction strategy. `"fdr"` (the
+  default) always works. `"mcz"` and `"rft"` additionally require
+  `fwhm`, see Details. `"tfce"` is never available here.
+
+- fwhm:
+
+  Numeric or `NULL`. Smoothness of the model residuals, in mm, in \[1,
+  30\]. The aggregator cannot estimate this itself (see Details), so it
+  has to be supplied to use `mtc = "mcz"` or `"rft"`. `NULL` (the
+  default) means no smoothness is available, and only `"fdr"` can run.
+
+- FS_HOME:
+
+  Character string: the FreeSurfer home directory. Only needed for
+  cluster-wise correction. Defaults to the `FREESURFER_HOME` environment
+  variable.
+
+- mcz_thr:
+
+  Numeric cluster-forming threshold, expressed as \\-10 \times
+  \log\_{10}(p)\\. See
+  [`run_vw_fastlmm`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md).
+
+- cwp_thr:
+
+  Numeric cluster-wise p-value threshold, in \[0, 0.05\].
+
+- save_optional_cluster_info:
+
+  Logical, see
+  [`compute_clusters`](https://seredef.github.io/verywise/reference/compute_clusters.md).
 
 - lambda_search:
 
@@ -138,8 +172,9 @@ objects. Columns are vertices throughout.
   [`run_vw_fastlmm`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
   reports.
 
-The maps are also written as `.mgh` files in `outp_dir`, alongside
-`<hemi>.<measure>.model.summary.yml`.
+Plus one container per cluster-wise correction that ran, when `mtc`
+requests one and `fwhm` is supplied. The maps are also written as `.mgh`
+files in `outp_dir`, alongside `<hemi>.<measure>.model.summary.yml`.
 
 ## Details
 
@@ -197,6 +232,43 @@ numerically.
 `chunk_size` to keep memory usage bounded regardless of surface
 resolution. Results are written directly to memory-mapped bigstatsr FBM
 files on disk.
+
+**Multiple testing correction** `"fdr"` needs nothing but the p-values,
+which are computed here, so it always works. Cluster-wise correction
+(`"mcz"`, `"rft"`) instead needs the smoothness of the model residuals,
+which `mris_fwhm` estimates from a residual surface map. No such map
+exists anywhere in the federated design: the sites only ever compute
+per-vertex summary statistics (see
+[`run_vw_fed_local`](https://seredef.github.io/verywise/reference/run_vw_fed_local.md)),
+so the model is never fitted where the data lives and residuals are
+never formed. The aggregator, in turn, has the fitted model but not the
+individual-level data it would need to residualise.
+
+Smoothness is also not recoverable from the payload even in principle:
+it describes how residuals co-vary between *neighbouring vertices*, and
+the per-vertex sufficient statistics are computed independently at each
+vertex, which discards exactly that spatial structure.
+
+It can, however, be supplied from outside, which is what `fwhm` is for.
+The smoothness is a single scalar, so passing it across the privacy
+boundary discloses essentially nothing (considerably less than
+[`run_vw_meta`](https://seredef.github.io/verywise/reference/run_vw_meta.md),
+which exchanges whole coefficient maps). Once it is known, everything
+else cluster correction needs is already here, since the aggregator
+holds the p-value maps.
+
+A reasonable value is the (df-weighted) average of per-site estimates,
+obtained by running each site's own data through
+[`run_vw_lmm`](https://seredef.github.io/verywise/reference/run_vw_lmm.md)
+or
+[`run_vw_fastlmm`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+and reading the `<hemi>.<measure>.fwhm.dat` each writes. Note that a
+single global `fwhm` assumes spatial stationarity, which is an
+assumption `"mcz"` and `"rft"` already make.
+
+`"tfce"` stays unavailable regardless: it needs a permutation null,
+which means refitting the model under many relabellings of data the
+aggregator does not have.
 
 ## See also
 
