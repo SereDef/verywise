@@ -43,7 +43,8 @@
       check_formula(bmi ~ vw_banana + age, allow_exposure = TRUE)
     Condition
       Error in `check_measure()`:
-      ! The outcome in `formula` should be a brain surface metric. 'banana' is not a valid metric. See `?run_vw_lmm`
+      x "banana" is not a brain surface measure.
+      i Use one of "thickness", "area", "area.pial", "curv", "jacobian_white", "pial", "pial_lgi", "sulc", "volume", "w_g.pct", "white.H", or "white.K", e.g. `vw_thickness ~ age`.
 
 ---
 
@@ -120,7 +121,7 @@
       check_formula(bad_formula)
     Condition
       Error in `check_formula()`:
-      ! `formula` must be a valid R formula object.
+      ! `formula` must be a formula, e.g. `vw_thickness ~ age`.
 
 ---
 
@@ -128,7 +129,8 @@
       check_formula(bad_metric)
     Condition
       Error in `check_measure()`:
-      ! The outcome in `formula` should be a brain surface metric. 'charliexcx' is not a valid metric. See `?run_vw_lmm`
+      x "charliexcx" is not a brain surface measure.
+      i Use one of "thickness", "area", "area.pial", "curv", "jacobian_white", "pial", "pial_lgi", "sulc", "volume", "w_g.pct", "white.H", or "white.K", e.g. `vw_thickness ~ age`.
 
 # check_measure rejects invalid metrics
 
@@ -136,7 +138,8 @@
       check_measure(invalid_metric)
     Condition
       Error in `check_measure()`:
-      ! The outcome in `formula` should be a brain surface metric. 'charliexcx' is not a valid metric. See `?run_vw_lmm`
+      x "charliexcx" is not a brain surface measure.
+      i Use one of "thickness", "area", "area.pial", "curv", "jacobian_white", "pial", "pial_lgi", "sulc", "volume", "w_g.pct", "white.H", or "white.K", e.g. `vw_thickness ~ age`.
 
 # check_data_list validates structure and contents
 
@@ -144,7 +147,7 @@
       check_data_list(list(), "folder_id", good_formula)
     Condition
       Error in `check_data_list()`:
-      ! `data_list` must be a non-empty list of data.frames.
+      ! `data_list` must be a non-empty list of data frames.
 
 ---
 
@@ -152,7 +155,7 @@
       check_data_list(bad_data_list, "folder_id", good_formula)
     Condition
       Error in `check_data_list()`:
-      ! Each data.frame in `data_list` must have identical dimensions.
+      ! The (imputed) datasets must have the same rows and columns.
 
 ---
 
@@ -160,7 +163,7 @@
       check_data_list(shuffled_data_list, "folder_id", good_formula)
     Condition
       Error in `check_data_list()`:
-      ! Each data.frame in `data_list` must have identical dimensions.
+      ! The (imputed) datasets must have the same rows and columns.
 
 ---
 
@@ -200,7 +203,7 @@
       check_weights("missing_weight", df)
     Condition
       Error in `check_weights()`:
-      ! Weights variable 'missing_weight' not found in data.
+      ! Weights column "missing_weight" is not in the phenotype data.
 
 ---
 
@@ -208,7 +211,7 @@
       check_weights(short_weight_vector, df)
     Condition
       Error in `check_weights()`:
-      ! Weights vector has not the same dimensions as data.
+      ! `weights` must have one value per row of the phenotype data (4), not 2.
 
 ---
 
@@ -216,7 +219,7 @@
       check_weights(bad_weight_format1, df)
     Condition
       Error in `check_weights()`:
-      ! The weights format you provided is not valid.
+      ! `weights` must be a column name or a numeric vector, not <character>.
 
 ---
 
@@ -224,7 +227,7 @@
       check_weights(bad_weight_format2, df)
     Condition
       Error in `check_weights()`:
-      ! The weights format you provided is not valid.
+      ! `weights` must be a column name or a numeric vector, not <list>.
 
 # check_cores adjusts the number of cores and warns
 

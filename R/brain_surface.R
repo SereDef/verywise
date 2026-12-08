@@ -227,8 +227,8 @@ locate_roi <- function(rois = NULL, n_verts = 163842, hemi = c('lh','rh'), verbo
 #'   returning \code{NULL}, coerced by \code{paste0}).
 #'
 #' @details
-#' Hemisphere labels map \code{"lh"} → \code{"Left"} and
-#' \code{"rh"} → \code{"Right"}. Measure labels follow FreeSurfer's
+#' Hemisphere labels map \code{"lh"} -> \code{"Left"} and
+#' \code{"rh"} -> \code{"Right"}. Measure labels follow FreeSurfer's
 #' naming conventions as produced by \code{mris_preproc} and
 #' \code{mrisurf_thickness}. The \code{sep} argument allows flexible
 #' formatting for different output contexts (e.g., \code{sep = ": "}
@@ -313,8 +313,7 @@ create_cortex_mask <- function(freesurfer_home='',
                       fsaverage5 = 10242,
                       fsaverage4 = 2562,
                       fsaverage3 = 642,
-                      stop(sprintf("Unknown fsaverage template '%s'",
-                                   fsaverage_template)))
+                      vw_error("Unknown template {.val {fsaverage_template}}."))
 
   # The first line is a comment, and the 2nd one contains a single number: the number of vertex lines following.
   n_cortex_verts = utils::read.table(label_file, skip=1L, nrows=1L,
@@ -329,13 +328,12 @@ create_cortex_mask <- function(freesurfer_home='',
 
   # Check input
   if(length(cortex_verts_idx) != n_cortex_verts) {
-    stop(sprintf("Expected %d vertex rows in label file '%s' from header, but received %d.\n",
-                 n_cortex_verts, label_file, length(cortex_verts_idx)))
+    vw_error("{.file {label_file}} should have {.val {n_cortex_verts}} vertex
+              rows (from its header), not {.val {length(cortex_verts_idx)}}.")
   }
   if (n_cortex_verts > tot_verts) {
-    stop(sprintf("%s should not contain more than %d vertices (%d found).\n",
-                 fsaverage_template, tot_verts, n_cortex_verts))
-
+    vw_error("{.val {fsaverage_template}} has {.val {tot_verts}} vertices, but
+              the label file lists {.val {n_cortex_verts}}.")
   }
 
   # Create the binary mask

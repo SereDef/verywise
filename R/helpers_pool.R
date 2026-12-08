@@ -88,7 +88,8 @@ pool_vertex <- function(out_stats, m, n_terms,
   if (pvalue_method != "t-as-z") {
     # TODO: https://www.r-bloggers.com/2014/02/three-ways-to-get-parameter-specific-p-values-from-lmer/
     # Wald chi-square tests / Satterthwaite approximation
-    warning("The specified p-value method is currently not supported, a t-as-z approach was used.")
+    cli::cli_warn("p-value method {.val {pvalue_method}} is not supported for
+                   mixed models; {.val t-as-z} was used.")
   }
 
   # Pool estimates and standard errors (Rubin's rules). `pool_chunk()` is the
@@ -136,7 +137,7 @@ pool_vertex <- function(out_stats, m, n_terms,
     qbar <- do.call(cbind, lapply(out_stats, function(o) o$stats$qhat))
 
     # 1. Within-imputation covariance (ubar_cov)
-    cov_vals <- sapply(out_stats, `[[`, "cov")
+    cov_vals <- unlist(lapply(out_stats, `[[`, "cov"))
     ubar_cov <- mean(cov_vals, na.rm = TRUE)
 
     # 2. Between-imputation covariance (b_cov)

@@ -11,7 +11,7 @@
 #' @description
 #' Performs the aggregation step of a privacy-preserving federated linear mixed
 #' model (LMM) on vertex-wise neuroimaging data. This function never sees raw
-#' participant data — it operates entirely on pre-computed sufficient statistics
+#' participant data - it operates entirely on pre-computed sufficient statistics
 #' (site payloads) uploaded by each site. It fits a random-intercept LMM with a
 #' single shared variance component ratio \eqn{\lambda = \sigma_b^2 / \sigma_\varepsilon^2},
 #' selected via a 1-D profile likelihood grid search (rather than iterative
@@ -279,7 +279,7 @@ run_vw_fed_aggr <- function(
   lambda_search <- check_lambda_search(lambda_search)
   lambda_grid <- lambda_search$grid
 
-  # Profile lambda (static): w(λ), A(λ), and the log-determinants.
+  # Profile lambda (static): w(lambda), A(lambda), and the log-determinants.
   #
   # This is exactly the same algebra `run_vw_fastlmm()` uses, where the groups
   # are participants rather than sites, so it lives in one place

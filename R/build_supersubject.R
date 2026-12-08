@@ -84,7 +84,7 @@ build_supersubject <- function(subj_dir,
     log_file = log_file,
     header = "observations specified in phenotype were not found:",
     warn_message = "observations specified in phenotype were not found in `subj_dir`.",
-    error_hint = "\nIs your `folder_id` correctly specified?",
+    error_hint = "Is your `folder_id` correctly specified?",
     error_cutoff = error_cutoff,
     mangle_spaces = TRUE)
 
@@ -113,7 +113,7 @@ build_supersubject <- function(subj_dir,
     header = "files were corrupt or missing:",
     warn_message = "brain surface files were corrupt or missing.",
     error_message = "specified brain surface files were not found in `subj_dir`.",
-    error_hint = "\nAre you sure the FreeSurfer pre-processing ran successfully?",
+    error_hint = "Are you sure the FreeSurfer pre-processing ran successfully?",
     error_cutoff = error_cutoff)
 
   vw_message("{.val { length(files_found) }}/{.val2 { length(folder_ids) }} surf files found.",
@@ -290,7 +290,7 @@ subset_supersubject <- function(supsubj_dir,
                                 save_rds = FALSE,
                                 verbose = TRUE) {
 
-  # ── 1. Read super-subject ─────────────────────────────────────────────────
+  # -- 1. Read super-subject -------------------------------------------------
   if (verbose) cli::cli_progress_step(
     'Read super-subject file from: {.file {supsubj_dir}}', spinner=TRUE)
 
@@ -301,7 +301,7 @@ subset_supersubject <- function(supsubj_dir,
   ss_rownames <- scan(file = rownames_file, what = character(), sep = "\n",
                       quiet = TRUE)
 
-  # ── 2. Validate row IDs ───────────────────────────────────────────────────
+  # -- 2. Validate row IDs ---------------------------------------------------
   # If many observations are missing, the folder id may be misspecified
   subset_log_file <- file.path(new_supsubj_dir,
                                sub('\\.fsaverage\\d*\\.supersubject\\.rds$',
@@ -313,10 +313,10 @@ subset_supersubject <- function(supsubj_dir,
     log_file = subset_log_file,
     header = "observations specified in phenotype were not found:",
     warn_message = "observations specified in phenotype were not found in `subj_dir`.",
-    error_hint = "\nIs your `folder_id` correctly specified?",
+    error_hint = "Is your `folder_id` correctly specified?",
     error_cutoff = error_cutoff)
 
-  # ── 3. Define output FBM ──────────────────────────────────────────────────
+  # -- 3. Define output FBM --------------------------------------------------
   ss <- bigstatsr::big_attach(file.path(supsubj_dir, supsubj_file))
 
   rows_to_keep <- which(ss_rownames %in% folder_ids)
@@ -381,7 +381,7 @@ subset_supersubject <- function(supsubj_dir,
       ncores = n_cores
   )
 
-   # ── 4. Write output ──────────────────────────────────────────────────
+   # -- 4. Write output --------------------------------------------------
   utils::write.table(ss_rownames[rows_to_keep],
                      file = file.path(new_supsubj_dir, basename(rownames_file)),
                      row.names = FALSE, col.names = FALSE, quote = FALSE,
@@ -430,7 +430,7 @@ report_missing_inputs <- function(missing_items,
                                   header,
                                   warn_message,
                                   error_message = warn_message,
-                                  error_hint = "",
+                                  error_hint = NULL,
                                   error_cutoff = 20,
                                   mangle_spaces = FALSE) {
 
@@ -444,13 +444,15 @@ report_missing_inputs <- function(missing_items,
       file = log_file, sep = "\n", append = TRUE)
 
   if (n_missing > error_cutoff) {
-    stop(n_missing, " ", error_message, error_hint,
-         "\nSee issues.log file for details.", call. = FALSE)
+    vw_error(c("x" = "{n_missing} {error_message}",
+               "i" = error_hint,
+               "i" = "See the {.file {basename(log_file)}} file for details."),
+             call = NULL)
   }
 
   # If not many items are missing, notify the user but keep at it
-  warning(" ! ", n_missing, " ", warn_message,
-          "\n   See issues.log file for details.", call. = FALSE)
+  cli::cli_warn(c("!" = "{n_missing} {warn_message}",
+                  "i" = "See the {.file {basename(log_file)}} file for details."))
 
   invisible(n_missing)
 }

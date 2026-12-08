@@ -81,7 +81,7 @@
 #' * `n_refine_rounds` is the *depth*: how many times that narrowing repeats.
 #'
 #' Precision is therefore multiplicative in the rounds —
-#' \eqn{(\texttt{n\_refine}+1)^{\texttt{n\_refine\_rounds}}} — while the cost
+#' \eqn{(\texttt{n\_refine}+1)^{\texttt{n\_refine\_rounds}}} - while the cost
 #' grows only additively. That is the whole reason both are exposed: buying
 #' resolution in several narrow rounds is much cheaper than buying it all in
 #' one wide one. Measured on a 40-group, 200-vertex problem, counting the
@@ -104,8 +104,8 @@
 #'   genuinely only need \eqn{\hat\beta} (the fixed effects are far less
 #'   sensitive to \eqn{\lambda} than \eqn{\hat\tau^2} is).
 #' * There is little point raising them. \eqn{\hat\lambda} has a sampling
-#'   standard error of order \eqn{\sqrt{2/K}} with \eqn{K} groups — tens of
-#'   percent for a typical study — and the default 81-fold narrowing is already
+#'   standard error of order \eqn{\sqrt{2/K}} with \eqn{K} groups - tens of
+#'   percent for a typical study - and the default 81-fold narrowing is already
 #'   orders of magnitude inside that. Refining further resolves noise.
 #' * `grid` is worth widening if `run_vw_*` reports \eqn{\hat\lambda} piling up
 #'   at its first or last value, which means the optimum lies outside the grid
@@ -368,7 +368,7 @@ compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #' whatever the number of brackets. The \eqn{A(\lambda)} factorizations are
 #' not: each candidate \eqn{\lambda} needs its own, once per bracket, so a
 #' round costs `n_refine` times the number of distinct \eqn{\lambda} values
-#' currently in play — and that number grows with every round, since each
+#' currently in play - and that number grows with every round, since each
 #' bracket splits. This is why `n_refine_rounds` is cheap but not free, and why
 #' the two knobs are separate (see [lambda_search_control()]).
 #'

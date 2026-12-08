@@ -63,7 +63,7 @@ make_perm_matrix <- function(n_obs, nperm) {
 }
 
 
-# ── Restricted permutation (exchangeability blocks) ───────────────────────────
+# -- Restricted permutation (exchangeability blocks) ---------------------------
 #
 # Unrestricted permutation assumes every observation is exchangeable under the
 # null, which repeated measures break: two scans of the same participant are
@@ -182,7 +182,7 @@ make_perm_blocks <- function(group, nperm,
 }
 
 
-# ── Per-permutation t-maps, by model type ─────────────────────────────────────
+# -- Per-permutation t-maps, by model type -------------------------------------
 
 #' @title Build the function that produces permuted t-maps for a chunk
 #'

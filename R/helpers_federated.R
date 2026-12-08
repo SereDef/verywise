@@ -12,7 +12,7 @@
 # random intercept, solved by the same `search_lambda()` -- just grouped by
 # study site rather than by participant.
 
-# ══ LOCAL SITE ════════════════════════════════════════════════════════════════
+# == LOCAL SITE ================================================================
 
 #' @title Compute the sum and sum of squares of Y
 #' 
@@ -36,7 +36,10 @@
 #' 
 compute_site_moments <- function(X, ss_chunk) {
 
-  stopifnot(nrow(X) == nrow(ss_chunk))
+  if (nrow(X) != nrow(ss_chunk)) {
+    vw_error("The design matrix and the brain data have different numbers of
+              rows.")
+  }
 
   # .vw_assert_no_na(Y_block, "Y_block")
   # sum of Y
@@ -49,7 +52,7 @@ compute_site_moments <- function(X, ss_chunk) {
 }
 
 
-# ══ AGGREGATOR ════════════════════════════════════════════════════════════════
+# == AGGREGATOR ================================================================
 
 #' @title Load and harmonise site payload archives
 #'
@@ -90,7 +93,7 @@ decompress_site_payloads <- function(site_names, input_dir, hemi, measure) {
   input_dir <- normalizePath(input_dir)
 
   # Step 1: Extract and load each site information
-  sites_list <- sapply(site_names, function(site) {
+  sites_list <- lapply(stats::setNames(nm = site_names), function(site) {
 
     site_results <- file.path(input_dir, site, paste(site, hemi, measure, sep = '.'))
 
@@ -105,13 +108,12 @@ decompress_site_payloads <- function(site_names, input_dir, hemi, measure) {
     sinfo[['psumsY']] <- bigstatsr::big_attach(paste0(site_results, ".psumsY.rds"))
 
     sinfo
-
-  }, USE.NAMES = TRUE, simplify = FALSE)
+  })
 
   # Step 2: Transpose 
   component_names <- names(sites_list[[1]])
 
-  site_payloads <- sapply(component_names, function(component) {
+  site_payloads <- lapply(stats::setNames(nm = component_names), function(component) {
     values <- lapply(sites_list, `[[`, component)
     if (component %in% c('n_obs', 'n_good_vx', 'date_created', 'verywise_version')) {
       unlist(values)  # Convert list of "scalars" -> named vector
@@ -119,12 +121,14 @@ decompress_site_payloads <- function(site_names, input_dir, hemi, measure) {
       # They should all be identical
       first <- values[[1]]
       is_identical <- vapply(values[-1], identical, logical(1), y = first)
-      if (!all(is_identical)) stop(paste(component, "must be consistent across sites"))
+      if (!all(is_identical)) {
+        vw_error("{.field {component}} must be the same at every site.")
+      }
       first
     } else {
       values # Keep as list (e.g., for matrices like XtX)
     }
-  }, USE.NAMES = TRUE, simplify = FALSE)
+  })
   
   # TODO: warn if verywise version is not the same?
   # if not warn, the matrices have all the same dimensions 

@@ -26,7 +26,7 @@
 check_formula <- function(formula, measure_control = TRUE,
                           allow_exposure = FALSE) {
   if (missing(formula) || !inherits(formula, "formula")) {
-    stop("`formula` must be a valid R formula object.")
+    vw_error("{.arg formula} must be a formula, e.g. {.code vw_thickness ~ age}.")
   }
 
   # Voxel-wise pipeline: the outcome is always the first variable and it is not
@@ -77,7 +77,9 @@ check_measure <- function(measure,
                                          "w_g.pct", "white.H", "white.K")) {
   
   if (!measure %in% fs_metrics) {
-    stop(sprintf("The outcome in `formula` should be a brain surface metric. '%s' is not a valid metric. See `?run_vw_lmm`", measure))
+    vw_error(c("x" = "{.val {measure}} is not a brain surface measure.",
+               "i" = "Use one of {.or {.val {fs_metrics}}}, e.g.
+                      {.code vw_thickness ~ age}."))
   }
 
   return(invisible(NULL))
@@ -154,7 +156,7 @@ check_common_args <- function(seed, chunk_size, n_cores,
 check_data_list <- function(data_list, folder_id, formula) {
 
   if (!is.list(data_list) || length(data_list) == 0) {
-    stop("`data_list` must be a non-empty list of data.frames.")
+    vw_error("{.arg data_list} must be a non-empty list of data frames.")
   }
 
   data1 <- data_list[[1]]
@@ -167,7 +169,7 @@ check_data_list <- function(data_list, folder_id, formula) {
   if (!all(vapply(data_list,
                   function(df) { identical(df[,folder_id], data1[,folder_id]) &&
                       identical(names(df), names(data1)) }, logical(1)))) {
-    stop("Each data.frame in `data_list` must have identical dimensions.")
+    vw_error("The (imputed) datasets must have the same rows and columns.")
   }
 
   invisible(NULL)
@@ -229,7 +231,7 @@ check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
   ss_path <- file.path(path, ss_file)
 
   if (file.exists(ss_path)) {
-    # Exact match — validate rownames file too
+    # Exact match - validate rownames file too
     check_rownames_present(path, ss_file)
     return(ss_file)
   }
@@ -238,7 +240,7 @@ check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
   pattern <- paste0("^", hemi, "\\.", measure, "\\.fsaverage[^.]*\\.supersubject\\.rds$")
   hits <- list.files(path, pattern = pattern)
 
-  if (length(hits) == 0L) return(NULL)  # no SS at all → build from scratch
+  if (length(hits) == 0L) return(NULL)  # no SS at all -> build from scratch
 
   if (length(hits) > 1L) {
     # Pick highest resolution available
@@ -257,7 +259,7 @@ check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
 }
 
 
-# Internal helper — avoids repeating the rownames check
+# Internal helper - avoids repeating the rownames check
 check_rownames_present <- function(path, ss_file) {
   rn_file <- sub("\\.fsaverage[^.]*\\.supersubject\\.rds$", ".ss.rownames.csv", ss_file)
   rn_path <- file.path(path, rn_file)
@@ -275,15 +277,17 @@ check_weights <- function(weights, data1) {
 
   if (is.character(weights) && length(weights) == 1) {
     if (weights %in% names(data1)) return(invisible(NULL))
-    stop(sprintf("Weights variable '%s' not found in data.", weights))
+    vw_error("Weights column {.val {weights}} is not in the phenotype data.")
   }
 
   if (is.numeric(weights)) {
     if (length(weights) == nrow(data1)) return(invisible(NULL))
-    stop("Weights vector has not the same dimensions as data.")
+    vw_error("{.arg weights} must have one value per row of the phenotype
+              data ({.val {nrow(data1)}}), not {.val {length(weights)}}.")
   }
 
-  stop("The weights format you provided is not valid.")
+  vw_error("{.arg weights} must be a column name or a numeric vector, not
+            {.cls {class(weights)}}.")
 }
 
 

@@ -47,7 +47,7 @@
 #'   e.g. `roi_outline`, `views`, `cmap`, `vmin`, `vmax`, `colorbar`, `colorbar_label`, `title`, `to_file`,
 #'   `dpi`, `fs_home`, `fs_template.`
 #'
-#' @return Invisibly: the output of [plot_vw_surf()] — the temp HTML file path (interactive 
+#' @return Invisibly: the output of [plot_vw_surf()] - the temp HTML file path (interactive 
 #'   mode) or `to_file` path (static PNG mode).
 #'   Called primarily for its side-effect of opening or saving the figure.
 #'

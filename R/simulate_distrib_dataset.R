@@ -175,7 +175,7 @@ simulate_distrib_dataset <- function(path,
   
   vw_init_message('Simulating distributed dataset', verbose = verbose)
 
-  # ── Input validation ─────────────────────────────────────────────────────────
+  # -- Input validation ---------------------------------------------------------
   stopifnot(
     is.numeric(site_sizes), all(site_sizes > 0), !is.null(names(site_sizes)),
     is.numeric(betas),      !is.null(names(betas)),
@@ -194,7 +194,7 @@ simulate_distrib_dataset <- function(path,
 
   vw_message('* Measure: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
 
-  # ── Locate active vertices from annotation files ──────────────────────────
+  # -- Locate active vertices from annotation files --------------------------
  
   roi_locs <- locate_roi(
     rois    = roi_subset,
@@ -218,7 +218,7 @@ simulate_distrib_dataset <- function(path,
     signal_locs <- roi_locs
   }
 
-  # ── Ground-truth parameters (drawn once, shared across sites) ────────────
+  # -- Ground-truth parameters (drawn once, shared across sites) ------------
   tau2   <- rep_len(tau2,   V_roi)
   sigma2 <- rep_len(sigma2, V_roi)
   icc    <- tau2 / (tau2 + sigma2)
@@ -232,7 +232,7 @@ simulate_distrib_dataset <- function(path,
     nrow = K, ncol = V_roi
   )
 
-  # ── Per-site data generation ──────────────────────────────────────────────
+  # -- Per-site data generation ----------------------------------------------
   for (k in seq_len(K)) {
     
     site   <- site_names[k]
@@ -245,7 +245,7 @@ simulate_distrib_dataset <- function(path,
 
     pheno_path <- file.path(site_dir, "phenotype.csv")
 
-    # ── Phenotype ────────────────────────────────────────────────────────────
+    # -- Phenotype ------------------------------------------------------------
     if (!overwrite && file.exists(pheno_path)) {
       vw_message(
         c("i" = "[{site}] re-using phenotype file from: { format(file.info(pheno_path)[, 'mtime']) }"),
@@ -263,7 +263,7 @@ simulate_distrib_dataset <- function(path,
 
     }
 
-    if (verbose) cli::cli_process_done()
+    if (verbose) cli::cli_progress_done()
 
     # Pre-compute fixed-effect contribution for each subject: n_k x V_roi
     # Only non-zero over signal_locs (columns indexed within roi_locs)
@@ -276,7 +276,7 @@ simulate_distrib_dataset <- function(path,
         betas[[nm]] * pheno[[nm]]  # outer product: n_k x sum(signal_within_roi)
     }
 
-    # ── Write one .mgh per subject ───────────────────────────────────────────
+    # -- Write one .mgh per subject -------------------------------------------
     for (i in seq_len(n_k)) {
 
       sub_dir <- file.path(site_dir, pheno$folder_id[i])

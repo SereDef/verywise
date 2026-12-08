@@ -113,8 +113,10 @@ probe_data_resolution <- function(subj_surf_dir,
   hits <- list.files(subj_surf_dir, pattern = mgh_file_pattern)
 
   if (length(hits) == 0L) {
-    stop("No fsaverage*.mgh surface files found in: ", subj_surf_dir,
-         "\nPlease check your measure, hemi, and fwhm settings.")
+    vw_error(c("x" = "No {.file fsaverage*.mgh} surface files found in
+                      {.path {subj_surf_dir}}.",
+               ">" = "Check your {.arg measure}, {.arg hemi} and {.arg fwhm}
+                      settings."))
   }
 
   # Extract template (fsaverageX) and fwhm tags
@@ -177,8 +179,8 @@ probe_data_resolution <- function(subj_surf_dir,
 
   if (length(available_fwhm) == 0L) {
     if (!is.null(fwhmc) && nzchar(fwhmc)) {
-      warning("No fwhm* tag found for template '", tmpl,
-              "', ignoring requested fwhmc='", fwhmc, "'.")
+      cli::cli_warn("No fwhm tag found for template {.val {tmpl}}, ignoring
+                     the requested {.val {fwhmc}}.")
     }
     fh <- ""
   } else {
@@ -187,8 +189,8 @@ probe_data_resolution <- function(subj_surf_dir,
     } else {
       fh <- available_fwhm[1L]
       if (!is.null(fwhmc) && nzchar(fwhmc) && fwhmc != fh) {
-        warning("Requested fwhm '", fwhmc,
-                "' not found. Using '", fh, "' instead.")
+        cli::cli_warn("Requested fwhm {.val {fwhmc}} not found, using
+                       {.val {fh}} instead.")
       }
     }
   }
@@ -325,7 +327,10 @@ match_rows <- function(ss_file, pheno, folder_ids) {
     # there should be no ss_rownames that are not in folder_id
     # (see build_supersubject and subset_supersubject functions)
     matching_key <- match(ss_rownames, folder_ids)
-    if (any(is.na(matching_key))) stop("Some rows in ss are not in `folder_id`.")
+    if (anyNA(matching_key)) {
+      vw_error("Some rows of the super-subject matrix are not in
+                {.arg folder_id}.")
+    }
     
     # Match the row names in ss
     if (inherits(pheno, "data.frame")) {

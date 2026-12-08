@@ -139,6 +139,15 @@ test_that("write_mgh and load_mgh round-trip vertex values", {
   expect_equal(c(vol$ndim2, vol$ndim3, vol$nframes, vol$type), c(1L, 1L, 1L, 3L))
 })
 
+test_that("write_mgh stores integer vectors (e.g. cluster labels) as floats", {
+  path <- withr::local_tempfile(fileext = ".mgh")
+  x <- c(0L, 1L, 2L, 7L)
+
+  write_mgh(as_mgh(x), path)
+
+  expect_equal(load_mgh(path), c(0, 1, 2, 7))
+})
+
 test_that("as_mgh builds an MGH-like list and rejects non-vectors", {
   vol <- as_mgh(1:3)
   expect_named(vol, c("x", "v", "ndim1", "ndim2", "ndim3", "nframes", "type", "dof"))

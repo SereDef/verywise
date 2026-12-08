@@ -65,10 +65,10 @@ vw_message <- function(..., verbose = TRUE, type = NULL) {
   div_id <- cli::cli_div(theme = VW_THEME)
   on.exit(cli::cli_end(div_id), add = TRUE)
 
-  # Capture input — preserve named vectors, collapse plain strings
+  # Capture input - preserve named vectors, collapse plain strings
   msg <- c(...)
 
-  # ── msg is a named vector: forward directly to cli_bullets / cli_warn ─────
+  # -- msg is a named vector: forward directly to cli_bullets / cli_warn -----
   if (length(msg) > 1 || !is.null(names(msg))) {
     if (!is.null(type)) {
       switch(type,
@@ -83,7 +83,7 @@ vw_message <- function(..., verbose = TRUE, type = NULL) {
     return(invisible(NULL))
   }
 
-  # ── msg is a single string: ───────────────────────────────────────────────
+  # -- msg is a single string: -----------------------------------------------
   msg <- gsub("^\n+", "", msg)
   msg <- gsub("\n+$", "", msg)
 

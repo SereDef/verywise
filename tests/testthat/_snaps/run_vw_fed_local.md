@@ -8,7 +8,7 @@
       -- Distributed linear mixed model (step 1: local) --- verywise <version> --
     Condition
       Error in `check_formula()`:
-      ! `formula` must be a valid R formula object.
+      ! `formula` must be a formula, e.g. `vw_thickness ~ age`.
 
 ---
 
@@ -20,7 +20,8 @@
       -- Distributed linear mixed model (step 1: local) --- verywise <version> --
     Condition
       Error in `check_measure()`:
-      ! The outcome in `formula` should be a brain surface metric. 'pokemon' is not a valid metric. See `?run_vw_lmm`
+      x "pokemon" is not a brain surface measure.
+      i Use one of "thickness", "area", "area.pial", "curv", "jacobian_white", "pial", "pial_lgi", "sulc", "volume", "w_g.pct", "white.H", or "white.K", e.g. `vw_thickness ~ age`.
 
 # missing subj_dir throws an error
 

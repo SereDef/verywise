@@ -8,9 +8,9 @@
       \ Build (lh, area) super-subject matrix
     Condition
       Error:
-      ! 3 observations specified in phenotype were not found in `subj_dir`.
-      Is your `folder_id` correctly specified?
-      See issues.log file for details.
+      x 3 observations specified in phenotype were not found in `subj_dir`.
+      i Is your `folder_id` correctly specified?
+      i See the 'lh.area.issues.log' file for details.
     Message
       x Build (lh, area) super-subject matrix [<time>]
       
@@ -25,9 +25,9 @@
       \ Read super-subject file from: '<tmp>...
     Condition
       Error:
-      ! 25 observations specified in phenotype were not found in `subj_dir`.
-      Is your `folder_id` correctly specified?
-      See issues.log file for details.
+      x 25 observations specified in phenotype were not found in `subj_dir`.
+      i Is your `folder_id` correctly specified?
+      i See the 'lh.area.issues.log' file for details.
     Message
       x Read super-subject file from: '<tmp>...
       

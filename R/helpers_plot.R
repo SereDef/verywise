@@ -245,8 +245,8 @@ init_surf_python <- function() {
   main_file <- system.file("python", "plot_vw_surf.py", package = "verywise")
 
   if (!nzchar(main_file))
-    stop("verywise: could not find inst/python/plot_vw_surf.py - ",
-         "try reinstalling the package.", call. = FALSE)
+    vw_error(c("x" = "Cannot find {.file inst/python/plot_vw_surf.py}.",
+               ">" = "Try reinstalling {.pkg verywise}."), call = NULL)
   
   # Apply the kaleido/orjson patch before loading the renderer
   reticulate::py_run_string(
@@ -258,12 +258,10 @@ init_surf_python <- function() {
   tryCatch(
     reticulate::py_run_string(py_code),
     # reticulate::source_python(py_file),
-    error = function(e) stop(
-      "verywise: failed to load Python brain-plot renderer.\n",
-      "Ensure nilearn, matplotlib, and numpy are installed.\n",
-      "Original error: ", conditionMessage(e),
-      call. = FALSE
-    )
+    error = function(e) vw_error(c(
+      "x" = "Failed to load the Python brain-plot renderer.",
+      "i" = "Ensure nilearn, matplotlib and numpy are installed.",
+      "i" = "Original error: {conditionMessage(e)}"), call = NULL)
   )
   
   surf_py_env$ready <- TRUE

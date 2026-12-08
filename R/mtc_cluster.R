@@ -386,7 +386,7 @@ compute_clusters <- function(stack_path,
   # this function directly.
   fwhm <- clamp_fwhm(fwhm)
 
-  # ── Method-specific arguments and output prefix ─────────────────────────────
+  # -- Method-specific arguments and output prefix -----------------------------
   if (method == "mcz") {
 
     csd <- find_csd_table(FS_HOME = FS_HOME, fs_template = fs_template, hemi = hemi,
@@ -431,7 +431,7 @@ compute_clusters <- function(stack_path,
   outp_files <- list("ocn" = paste0(outp_prefix, "ocn.mgh"),
                      "sum" = paste0(outp_prefix, "cluster.summary"))
 
-  # ── Build command ───────────────────────────────────────────────────────────
+  # -- Build command -----------------------------------------------------------
   args <- c(
     "--in",  pval_mgh_file,
     method_args,
@@ -461,7 +461,7 @@ compute_clusters <- function(stack_path,
 
   args <- c(args, if (!is.null(mask)) c("--mask", mask) else "--cortex")
 
-  # ── Run and capture output ──────────────────────────────────────────────────
+  # -- Run and capture output --------------------------------------------------
   # stderr is captured separately: suppress the known "seed not set" warning
   # but surface any real errors to the user
   stderr_file <- tempfile("mri_surfcluster_stderr_")
@@ -470,11 +470,11 @@ compute_clusters <- function(stack_path,
   exit_code <- system2(
     command = "mri_surfcluster",
     args = shQuote(args),                 # keep paths with spaces intact
-    stdout = if (verbose) "" else FALSE,  # "" → print, FALSE → discard
+    stdout = if (verbose) "" else FALSE,  # "" -> print, FALSE -> discard
     stderr = stderr_file                  # always capture, never blindly discard
   )
 
-  # ── Handle stderr ───────────────────────────────────────────────────────────
+  # -- Handle stderr -----------------------------------------------------------
   stderr_lines <- readLines(stderr_file, warn = FALSE)
 
   # Filter the known harmless warnings
@@ -487,7 +487,7 @@ compute_clusters <- function(stack_path,
   real_errors   <- stderr_lines[!grepl(noise_pattern, stderr_lines, fixed = FALSE)]
   real_errors   <- real_errors[nzchar(trimws(real_errors))]  # drop blank lines
 
-  # ── Check exit code ─────────────────────────────────────────────────────────
+  # -- Check exit code ---------------------------------------------------------
   if (exit_code != 0) {
     abort_msg <- c("mri_surfcluster failed with exit code {exit_code}.",
                    "i" = "Method: {.val {method}}, stack: {.file {basename(stack_path)}}")

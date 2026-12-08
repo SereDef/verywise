@@ -39,11 +39,8 @@ plot_sitrep <- function() {
 
   sitrep_file <- system.file("python", "plot_sitrep.py", package = "verywise")
   if (!nzchar(sitrep_file)) {
-    stop(
-      "verywise: could not find inst/python/plot_sitrep.py - ",
-      "try reinstalling the package.",
-      call. = FALSE
-    )
+    vw_error(c("x" = "Cannot find {.file inst/python/plot_sitrep.py}.",
+               ">" = "Try reinstalling {.pkg verywise}."), call = NULL)
   }
 
   # --- Step 1: initialise the Python environment -----------------------

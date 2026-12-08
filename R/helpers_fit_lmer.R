@@ -125,11 +125,11 @@ fit_lmm <- function(imp, y, y_name, model_formula = NULL,
 #' Variance components used for ICC and R\eqn{^2} are computed directly from
 #' [lme4::VarCorr()] with no additional package dependencies:
 #' \itemize{
-#'   \item \strong{Var(random)} — sum of diagonal elements across all
+#'   \item \strong{Var(random)} - sum of diagonal elements across all
 #'     random-effect covariance matrices.
-#'   \item \strong{Var(residual)} — residual variance
+#'   \item \strong{Var(residual)} - residual variance
 #'     \eqn{\hat{\sigma}^2}{sigma^2}.
-#'   \item \strong{Var(fixed)} — variance of the marginal linear predictor
+#'   \item \strong{Var(fixed)} - variance of the marginal linear predictor
 #'     \eqn{\mathrm{Var}(\mathbf{X}\hat{\beta})}{Var(X * beta)}.
 #' }
 #'
@@ -271,7 +271,7 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 
   # Extract variance components to calculate
   vc <- VarCorr(fit)
-  var_group <- sapply(vc, function(x) sum(diag(as.matrix(x))))
+  var_group <- vapply(vc, \(x) sum(diag(as.matrix(x))), numeric(1))
   var_rand <- sum(var_group)
   var_resid <- var_rand + attr(vc, "sc")^2 # var_resid
   var_fix <- var(predict(fit, re.form = NA)) # var(as.vector(X %*% beta))

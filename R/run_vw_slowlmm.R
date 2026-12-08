@@ -243,7 +243,8 @@ run_vw_slowlmm <- function(
 
   vw_message("Statistical model fitting", type='step', verbose = verbose)
   
-  random_groups <- sapply(reformulas::findbars(formula), function(x) deparse(x[[3]]))
+  random_groups <- vapply(reformulas::findbars(formula), \(x) deparse(x[[3]]),
+                          character(1))
 
   vw_message(c("i"= "model includes {.val2 {fe_n}} fixed and {.val2 {length(random_groups)}} random parameters."),
     verbose = verbose)

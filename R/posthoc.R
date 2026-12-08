@@ -123,7 +123,7 @@ extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
 #'
 #' @param outp_dir Path to the top-level output directory
 #' @return Invisibly returns a named list: one element per subdir, each
-#'   containing a named list of measures → character vector of hemispheres
+#'   containing a named list of measures -> character vector of hemispheres
 #' 
 #' @export
 #' 

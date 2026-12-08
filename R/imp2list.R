@@ -46,11 +46,9 @@ imp2list.amelia <- function(obj) obj$imputations
 
 #' @export
 imp2list.aregImpute <- function(obj) {
-  stop(
-    "The aregImpute format is not supported, ",
-    "as it does not include the raw dataset. ",
-    "Please create your own design matrices."
-  )
+  vw_error(c("x" = "The {.cls aregImpute} format is not supported, as it does
+                    not include the raw dataset.",
+             ">" = "Please create your own design matrices."))
 }
 
 #' @export
@@ -58,11 +56,8 @@ imp2list.data.frame <- function(obj) list(obj)
 
 #' @export
 imp2list.default <- function(obj) {
-  x <- class(obj)[1]
-  stop(
-    "The provided data seems of class `", x, "`. Please create a list object of ",
-    "your imputed datasets and supply that instead."
-  )
+  vw_error(c("x" = "Cannot use data of class {.cls {class(obj)[1]}}.",
+             ">" = "Supply a data frame, or a list of your imputed datasets."))
 }
 
 #' @export
@@ -88,17 +83,13 @@ imp2list.matrix <- function(obj) imp2list(as.data.frame(obj))
 
 #' @export
 imp2list.mi <- function(obj) {
-  if (!requireNamespace("mi", quietly = TRUE)) {
-    stop("You are trying to load in an `mi` output object, but `mi` is not installed.")
-  }
+  require_packages("mi", call_fn = "imp2list")
   mi::complete(obj)
 }
 
 #' @export
 imp2list.mids <- function(obj) {
-  if (!requireNamespace("mice", quietly = TRUE)) {
-    stop("You are trying to load in an `mice` output object (class `mids`), but `mice` is not installed.")
-  }
+  require_packages("mice", call_fn = "imp2list")
   lapply(seq_len(obj$m), function(y) mice::complete(obj, y))
 }
 

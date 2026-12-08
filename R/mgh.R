@@ -6,9 +6,12 @@
 #   write_mgh()
 #   as_mgh()
 # Internal:
+#   open_mgh()
 #   write_mask_mgh()
 #   fbm2mgh()
 #   convert_to_mgh()
+# Constants:
+#   MGH_HEADER_BYTES
 # =============================================================================
 
 #' @title Load an MGH file into memory
@@ -21,25 +24,49 @@
 #' @return A mgh object with data and various header elements
 #' @export
 load_mgh <- function(file_path, as_vector = TRUE) {
-  to_read <- file(file_path, "rb")
-  v <- readBin(to_read, integer(), endian = "big")
-  ndim1 <- readBin(to_read, integer(), endian = "big")
-  ndim2 <- readBin(to_read, integer(), endian = "big")
-  ndim3 <- readBin(to_read, integer(), endian = "big")
-  nframes <- readBin(to_read, integer(), endian = "big")
-  type <- readBin(to_read, integer(), endian = "big")
-  dof <- readBin(to_read, integer(), endian = "big")
-  close(to_read)
+  con <- file(file_path, "rb")
+  on.exit(close(con))
 
-  to_read <- file(file_path, "rb")
-  dump <- readBin(to_read, double(), size = 4, n = 71, endian = "big")
-  x <- readBin(to_read, double(), size = 4, n = ndim1 * nframes, endian = "big")
-  close(to_read)
+  # version, ndim1, ndim2, ndim3, nframes, type, dof
+  hdr <- readBin(con, integer(), n = 7L, endian = "big")
+  # The rest of the fixed-size header is not used
+  readBin(con, raw(), n = MGH_HEADER_BYTES - 7L * 4L)
 
-  if (as_vector) { x } else {
-    list(x = x, v = v, ndim1 = ndim1, ndim2 = ndim2, ndim3 = ndim3, 
-         nframes = nframes, type = type, dof = dof)
+  x <- readBin(con, double(), size = 4, n = hdr[2] * hdr[5], endian = "big")
+
+  if (as_vector) {
+    x
+  } else {
+    list(x = x, v = hdr[1], ndim1 = hdr[2], ndim2 = hdr[3], ndim3 = hdr[4],
+         nframes = hdr[5], type = hdr[6], dof = hdr[7])
   }
+}
+
+
+# Size of the .mgh header, in bytes: 7 integers, a 2-byte flag and unused space
+MGH_HEADER_BYTES <- 284L
+
+
+#' Open a .mgh file for writing and write its header
+#'
+#' Single precision (`MRI_FLOAT`) data, without the optional RAS information.
+#'
+#' @param file_name Path of the file.
+#' @param width Number of vertices (`ndim1`).
+#' @param nframes Number of frames.
+#'
+#' @returns The open connection, to write the data to (and then close).
+#'
+#' @noRd
+open_mgh <- function(file_name, width, nframes = 1L) {
+  fid <- file(file_name, open = "wb", blocking = TRUE)
+  # version, ndim1 (width), ndim2 (height), ndim3 (depth), nframes,
+  # type (3 = MRI_FLOAT), dof
+  writeBin(as.integer(c(1L, width, 1L, 1L, nframes, 3L, 1L)), fid,
+           size = 4, endian = "big")
+  writeBin(0L, fid, size = 2, endian = "big")   # ras_good_flag = 0
+  writeBin(raw(MGH_HEADER_BYTES - 7L * 4L - 2L), fid)
+  fid
 }
 
 
@@ -55,39 +82,9 @@ load_mgh <- function(file_path, as_vector = TRUE) {
 #' @author Sander Lamballais, 2018.
 #' @export
 write_mgh <- function(vol, file_name) {
-  MRI.UCHAR <- 0
-  MRI.INT <- 1
-  MRI.LONG <- 2
-  MRI.FLOAT <- 3
-  MRI.SHORT <- 4
-  MRI.BITMAP <- 5
-  MRI.TENSOR <- 6
-  slices <- c(1:256)
-
-  fid <- file(file_name, open = "wb", blocking = TRUE)
+  fid <- open_mgh(file_name, width = vol$ndim1, nframes = vol$nframes)
   on.exit(close(fid))
-
-  width <- vol$ndim1
-  height <- vol$ndim2
-  depth <- vol$ndim3
-  nframes <- vol$nframes
-
-  writeBin(as.integer(1), fid, size = 4, endian = "big")
-  writeBin(as.integer(width), fid, size = 4, endian = "big")
-  writeBin(as.integer(height), fid, size = 4, endian = "big")
-  writeBin(as.integer(depth), fid, size = 4, endian = "big")
-  writeBin(as.integer(nframes), fid, size = 4, endian = "big")
-  writeBin(as.integer(MRI.FLOAT), fid, size = 4, endian = "big")
-  writeBin(as.integer(1), fid, size = 4, endian = "big")
-  UNUSED.SPACE.SIZE <- 256
-  USED.SPACE.SIZE <- (3 * 4 + 4 * 3 * 4)
-  unused.space.size <- UNUSED.SPACE.SIZE - 2
-  writeBin(as.integer(0), fid, size = 2, endian = "big")
-  writeBin(as.integer(rep.int(0, unused.space.size)), fid, size = 1)
-  bpv <- 4
-  nelts <- width * height
-
-  writeBin(vol$x, fid, size = 4, endian = "big")
+  writeBin(as.numeric(vol$x), fid, size = 4, endian = "big")
 }
 
 
@@ -111,46 +108,23 @@ as_mgh <- function(x, version = 1L,
                    ndim2 = 1L,
                    ndim3 = 1L, nframes = 1L, type = 3L, dof = 0L) {
   if (!is.vector(x)) {
-    stop("as_mgh only support objects of class `vector` right now.")
-  } else {
-    out <- list(
-      x = x, v = version,
-      ndim1 = ndim1,
-      ndim2 = ndim2,
-      ndim3 = ndim3,
-      nframes = nframes,
-      type = type,
-      dof = dof
-    )
-    return(out)
+    vw_error("{.arg x} must be a vector, not {.cls {class(x)}}.")
   }
+  list(x = x, v = version, ndim1 = ndim1, ndim2 = ndim2, ndim3 = ndim3,
+       nframes = nframes, type = type, dof = dof)
 }
 
 
 write_mask_mgh <- function(vertex_idx, fs_template = 'fsaverage', file_name) {
 
-  n_verts = count_vertices(fs_template)
-  
+  n_verts <- count_vertices(fs_template)
+
   mask_vec <- rep(0, n_verts)
   mask_vec[vertex_idx] <- 1
-  
-  fid <- file(file_name, open = "wb", blocking = TRUE)
+
+  fid <- open_mgh(file_name, width = n_verts)
   on.exit(close(fid))
-  
-  writeBin(as.integer(1),       fid, size = 4, endian = "big")  # version
-  writeBin(as.integer(n_verts), fid, size = 4, endian = "big")  # ndim1
-  writeBin(as.integer(1),       fid, size = 4, endian = "big")  # ndim2 (height)
-  writeBin(as.integer(1),       fid, size = 4, endian = "big")  # ndim3 (depth)
-  writeBin(as.integer(1),       fid, size = 4, endian = "big")  # nframes
-  writeBin(as.integer(3),       fid, size = 4, endian = "big")  # MRI.FLOAT
-  writeBin(as.integer(1),       fid, size = 4, endian = "big")  # dof
-  
-  UNUSED.SPACE.SIZE <- 256
-  unused.space.size <- UNUSED.SPACE.SIZE - 2
-  writeBin(as.integer(0), fid, size = 2, endian = "big") # ras_good_flag = 0
-  writeBin(as.integer(rep.int(0, unused.space.size)), fid, size = 1)
-  
-  writeBin(as.numeric(mask_vec), fid, size = 4, endian = "big")
+  writeBin(mask_vec, fid, size = 4, endian = "big")
 }
 
 
@@ -164,63 +138,36 @@ write_mask_mgh <- function(vertex_idx, fs_template = 'fsaverage', file_name) {
 #' @param fnames file name to be used to save out the data
 #' @param mode "1row.1file" or "allrows.1file"
 #' @noRd
-fbm2mgh <-function(fbm, fnames, mode = '1row.1file') {
+fbm2mgh <- function(fbm, fnames, mode = '1row.1file') {
 
-  MRI.UCHAR <-  0
-  MRI.INT <-    1
-  MRI.LONG <-   2
-  MRI.FLOAT <-  3
-  MRI.SHORT <-  4
-  MRI.BITMAP <- 5
-  MRI.TENSOR <- 6
-  slices <- c(1:256)
+  one_file <- mode == '1row.1file'
 
-  width <- fbm$ncol
-  height <- 1
-  depth <- 1
-
-  if (mode == '1row.1file') {
-    stopifnot(fbm$nrow == length(fnames))
-    nframes <- 1
-  } else {
-    nframes <- fbm$nrow
+  if (one_file && fbm$nrow != length(fnames)) {
+    vw_error("{.arg fnames} must have one name per row of {.arg fbm}
+              ({.val {fbm$nrow}}), not {.val {length(fnames)}}.")
   }
 
-  for (f in seq_along(fnames)) {
-    # Create .mgh file
-    fid <- file(fnames[f], open = "wb", blocking = TRUE)
+  nframes <- if (one_file) 1L else fbm$nrow
 
-    # Populate it
-    writeBin(as.integer(1), fid, size = 4, endian = "big")
-    writeBin(as.integer(width), fid, size = 4, endian = "big")
-    writeBin(as.integer(height), fid, size = 4, endian = "big")
-    writeBin(as.integer(depth), fid, size = 4, endian = "big")
-    writeBin(as.integer(nframes), fid, size = 4, endian = "big")
-    writeBin(as.integer(MRI.FLOAT), fid, size = 4, endian = "big")
-    writeBin(as.integer(1), fid, size = 4, endian = "big")
-    UNUSED.SPACE.SIZE <- 256
-    USED.SPACE.SIZE <- (3 * 4 + 4 * 3 * 4)
-    unused.space.size <- UNUSED.SPACE.SIZE - 2
-    writeBin(as.integer(0), fid, size = 2, endian = "big")
-    writeBin(as.integer(rep.int(0, unused.space.size)), fid, size = 1)
-    bpv <- 4
-    nelts <- width * height
+  write_one <- function(f) {
+    fid <- open_mgh(fnames[f], width = fbm$ncol, nframes = nframes)
+    on.exit(close(fid))
 
-    if (mode == '1row.1file') {
+    if (one_file) {
       writeBin(fbm[f, ], fid, size = 4, endian = "big")
     } else {
-      # memory safe writing
+      # Memory safe: a batch of frames at a time (sequentially, so that the
+      # connection is written in order)
       batch_size <- 1500
       for (start in seq(1, nframes, by = batch_size)) {
         end <- min(start + batch_size - 1, nframes)
         chunk <- fbm[start:end, , drop = FALSE]
         writeBin(as.vector(t(chunk)), fid, size = 4, endian = "big")
-      } # make sure it runs sequentially so fid connection is not broken
-
+      }
     }
+  }
 
-    close(fid)
-    }
+  for (f in seq_along(fnames)) write_one(f)
 
   invisible(NULL)
 }
