@@ -1,3 +1,15 @@
+# =============================================================================
+# Parallel execution: session set-up, splitting vertices into chunks, running
+# chunks on a cluster and logging progress.
+#
+# Internal:
+#   prepare_session()
+#   make_chunk_sequence()
+#   with_parallel()
+#   init_progress_tracker()
+#   update_progress_tracker()
+# =============================================================================
+
 #' @title Prepare the R session for a vertex-wise analysis
 #'
 #' @description

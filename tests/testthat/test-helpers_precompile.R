@@ -135,7 +135,7 @@ test_that("precompile_lm template matches the model it describes", {
   td <- make_lm_data()
   tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno), verbose = FALSE)
 
-  expect_s3_class(tpl, "vw_lm_template")
+  expect_s3_class(tpl, "vw_lm_outcome")
   expect_identical(tpl$terms, unpack_formula(vw_thickness ~ age * sex, td$pheno))
   expect_equal(tpl$n_obs, td$n)
   expect_identical(tpl$n_terms, 4L)

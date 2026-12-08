@@ -1,3 +1,11 @@
+# =============================================================================
+# run_vw_slowlmm(): vertex-wise linear mixed models with lme4, fitting each
+# vertex from scratch (no model template).
+#
+# Exported:
+#   run_vw_slowlmm()
+# =============================================================================
+
 #' @title Run vertex-wise linear mixed model using [lme4::lmer()] (without refitting)
 #'
 #' @description

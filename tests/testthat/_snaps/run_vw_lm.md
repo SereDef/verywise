@@ -19,6 +19,18 @@
       i Requested: "age"; brain term: "vw_area".
       > Use "fdr", "mcz" or "rft" for the other terms.
 
+# run_vw_lm rejects mixed model formulas
+
+    Code
+      run_vw_lm(formula = vw_area ~ sex + age + (1 | id), pheno = pheno, subj_dir = subj_dir,
+      outp_dir = withr::local_tempdir(), hemi = "lh", verbose = FALSE)
+    Message
+      -- Linear model --- verywise <version> --
+    Condition
+      Error in `run_vw_lm()`:
+      x `formula` contains random-effect terms: ~ sex + age + (1 | id)
+      > Use `run_vw_lmm()` for (multi-level) mixed models.
+
 # run_vw_lm rejects save_cov with non-existent or wrong number of terms
 
     Code
@@ -42,17 +54,17 @@
       ! Term "not_a_real_term" not present in the model.
       i Available terms: "(Intercept)", "sexMale", "age", or "wisdom"
 
-# run_vw_lm rejects mixed model formulas
+# run_vw_lm rejects unknown corrections
 
     Code
-      run_vw_lm(formula = vw_area ~ sex + age + (1 | id), pheno = pheno, subj_dir = subj_dir,
-      outp_dir = withr::local_tempdir(), hemi = "lh", verbose = FALSE)
+      run_vw_lm(formula = test_formula, pheno = pheno, subj_dir = subj_dir, outp_dir = withr::local_tempdir(),
+      mtc = "bogus", verbose = FALSE)
     Message
       -- Linear model --- verywise <version> --
     Condition
-      Error in `run_vw_lm()`:
-      x `formula` contains random-effect terms: ~ sex + age + (1 | id)
-      > Use `run_vw_lmm()` for (multi-level) mixed models.
+      Error in `check_mtc()`:
+      x Unknown multiple testing correction: "bogus".
+      i Choose one or more of: "mcz", "rft", "fdr", or "tfce".
 
 # tfce is accepted here but rejected by the lme4-based pipelines
 
@@ -75,18 +87,6 @@
       x "tfce" is not available in `run_vw_lmm()`.
       i Threshold-free cluster enhancement needs a permutation null, which is only affordable for models solved in closed form. `run_vw_lmm()` fits one model per vertex, so the same null would mean hundreds of thousands of optimizer runs per permutation.
       > Use `run_vw_lm()` for single-level models or `run_vw_fastlmm()` for a single random intercept, or choose "mcz", "rft", or "fdr" here.
-
-# run_vw_lm rejects unknown corrections
-
-    Code
-      run_vw_lm(formula = test_formula, pheno = pheno, subj_dir = subj_dir, outp_dir = withr::local_tempdir(),
-      mtc = "bogus", verbose = FALSE)
-    Message
-      -- Linear model --- verywise <version> --
-    Condition
-      Error in `check_mtc()`:
-      x Unknown multiple testing correction: "bogus".
-      i Choose one or more of: "mcz", "rft", "fdr", or "tfce".
 
 # vw_tfce_threshold errors informatively on bad input
 

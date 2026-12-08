@@ -16,7 +16,7 @@ expect_matches_lm <- function(formula, weights = NULL, cov = NULL) {
   res <- fit_chunk_lm(td$Y[tpl$keep, ], tpl, cov_eff = cov)
   ref <- ref_bx_lm(formula, td$pheno, td$Y, weights = weights)
 
-  expect_s3_class(tpl, "vw_lm_bx_template")
+  expect_s3_class(tpl, "vw_lm_predictor")
   expect_identical(tpl$terms, names(stats::coef(ref[[1]])))
   expect_true(all(res$ok))
 

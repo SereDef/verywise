@@ -1,3 +1,16 @@
+# =============================================================================
+# Brain data for the pipelines: locate or build the super-subject matrix, check
+# its resolution, select the vertices to fit and match its rows to the
+# phenotype data.
+#
+# Internal:
+#   resolve_ss_dir()
+#   get_supersubject()
+#   probe_data_resolution()
+#   select_vertices()
+#   match_rows()
+# =============================================================================
+
 #' @title Resolve where the super-subject matrix should live
 #'
 #' @description

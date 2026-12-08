@@ -1,3 +1,11 @@
+# =============================================================================
+# run_vw_fastlmm(): vertex-wise random-intercept linear mixed models solved in
+# closed form (see helpers_lambda_search.R).
+#
+# Exported:
+#   run_vw_fastlmm()
+# =============================================================================
+
 #' @title Run a vertex-wise linear mixed model in closed form (fast)
 #'
 #' @description

@@ -1,3 +1,10 @@
+# =============================================================================
+# run_voxw_lmm(): voxel-wise linear mixed models with lme4 (experimental).
+#
+# Exported:
+#   run_voxw_lmm()
+# =============================================================================
+
 #' @title
 #' Run voxel-wise linear mixed model using \code{lme4::lmer()}
 #'

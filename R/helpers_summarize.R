@@ -1,3 +1,21 @@
+# =============================================================================
+# Console summaries printed at the end of a pipeline: model fit, estimates and
+# significant clusters.
+#
+# Internal:
+#   compute_median_range()
+#   read_cluster_summary()
+#   compute_cluster_stats()
+#   print_median_range()
+#   print_cluster_stats()
+#   summarize_lmm_fit()
+#   summarize_lm_fit()
+#   summarize_fastlmm_fit()
+#   summarize_terms()
+#   summarize_model_est()
+#   summarize_model_clusters()
+# =============================================================================
+
 compute_median_range <- function(vec, digits) {
   q <- round(stats::quantile(vec, probs = c(0, 0.5, 1), na.rm = TRUE), digits)
   q <- stats::setNames(as.list(q), c('min', 'median', 'max'))

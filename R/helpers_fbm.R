@@ -1,3 +1,16 @@
+# =============================================================================
+# File-backed matrix (FBM) helpers: flag vertex columns that are empty or
+# missing, and create the output FBMs of a pipeline.
+#
+# Internal:
+#   flag_cols_with_zero()
+#   flag_fbm_cols()
+#   flag_cols_with_na()
+#   build_output_bks()
+#   build_output_fbm()
+#   build_output_fbms()
+# =============================================================================
+
 #' @title Check if any elements are 0 in FBM
 #'
 #' @description

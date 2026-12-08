@@ -1,3 +1,12 @@
+# =============================================================================
+# Phenotype loading: read a phenotype file or object (including multiply
+# imputed data) and check it.
+#
+# Internal:
+#   read_pheno_file()
+#   load_pheno()
+# =============================================================================
+
 #' @title
 #' Load "phenotype" file into R based on its extension
 #'

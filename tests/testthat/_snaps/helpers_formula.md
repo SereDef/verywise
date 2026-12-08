@@ -1,3 +1,51 @@
+# unpack_fastlmm_formula rejects a model with no random effect
+
+    Code
+      unpack_fastlmm_formula(vw_area ~ age + sex)
+    Condition
+      Error in `unpack_fastlmm_formula()`:
+      x `formula` has no random effect.
+      > Add a random intercept, e.g. `+ (1 | id)`, or use `run_vw_lm()` for a single-level model.
+
+---
+
+    Code
+      unpack_fastlmm_formula(vw_area ~ age)
+    Condition
+      Error in `unpack_fastlmm_formula()`:
+      x `formula` has no random effect.
+      > Add a random intercept, e.g. `+ (1 | id)`, or use `run_vw_lm()` for a single-level model.
+
+# unpack_fastlmm_formula rejects random slopes
+
+    Code
+      unpack_fastlmm_formula(vw_area ~ age + (age | id))
+    Condition
+      Error in `unpack_fastlmm_formula()`:
+      x `formula` has a random slope: `(age | id)`.
+      i `run_vw_fastlmm()` only supports a random intercept, `(1 | group)`.
+      > Use `run_vw_lmm()` for random slopes.
+
+---
+
+    Code
+      unpack_fastlmm_formula(vw_area ~ age + (1 + age | id))
+    Condition
+      Error in `unpack_fastlmm_formula()`:
+      x `formula` has a random slope: `(1 + age | id)`.
+      i `run_vw_fastlmm()` only supports a random intercept, `(1 | group)`.
+      > Use `run_vw_lmm()` for random slopes.
+
+---
+
+    Code
+      unpack_fastlmm_formula(vw_area ~ age + (age | id))
+    Condition
+      Error in `unpack_fastlmm_formula()`:
+      x `formula` has a random slope: `(age | id)`.
+      i `run_vw_fastlmm()` only supports a random intercept, `(1 | group)`.
+      > Use `run_vw_lmm()` for random slopes.
+
 # unpack_fastlmm_formula rejects crossed and nested groupings
 
     Code
@@ -54,52 +102,4 @@
       Error in `get_brain_role()`:
       x When the brain measure is the exposure, `formula` needs a single (phenotype) outcome variable on its left-hand side.
       i For example: `bmi ~ vw_area + age + sex`.
-
-# unpack_fastlmm_formula rejects a model with no random effect
-
-    Code
-      unpack_fastlmm_formula(vw_area ~ age + sex)
-    Condition
-      Error in `unpack_fastlmm_formula()`:
-      x `formula` has no random effect.
-      > Add a random intercept, e.g. `+ (1 | id)`, or use `run_vw_lm()` for a single-level model.
-
----
-
-    Code
-      unpack_fastlmm_formula(vw_area ~ age)
-    Condition
-      Error in `unpack_fastlmm_formula()`:
-      x `formula` has no random effect.
-      > Add a random intercept, e.g. `+ (1 | id)`, or use `run_vw_lm()` for a single-level model.
-
-# unpack_fastlmm_formula rejects random slopes
-
-    Code
-      unpack_fastlmm_formula(vw_area ~ age + (age | id))
-    Condition
-      Error in `unpack_fastlmm_formula()`:
-      x `formula` has a random slope: `(age | id)`.
-      i `run_vw_fastlmm()` only supports a random intercept, `(1 | group)`.
-      > Use `run_vw_lmm()` for random slopes.
-
----
-
-    Code
-      unpack_fastlmm_formula(vw_area ~ age + (1 + age | id))
-    Condition
-      Error in `unpack_fastlmm_formula()`:
-      x `formula` has a random slope: `(1 + age | id)`.
-      i `run_vw_fastlmm()` only supports a random intercept, `(1 | group)`.
-      > Use `run_vw_lmm()` for random slopes.
-
----
-
-    Code
-      unpack_fastlmm_formula(vw_area ~ age + (age | id))
-    Condition
-      Error in `unpack_fastlmm_formula()`:
-      x `formula` has a random slope: `(age | id)`.
-      i `run_vw_fastlmm()` only supports a random intercept, `(1 | group)`.
-      > Use `run_vw_lmm()` for random slopes.
 

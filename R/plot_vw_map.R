@@ -1,3 +1,10 @@
+# =============================================================================
+# plot_vw_map(): plot vertex-wise coefficient maps on a 3D cortical surface.
+#
+# Exported:
+#   plot_vw_map()
+# =============================================================================
+
 #' @title Plot vertex-wise coefficient maps on a 3D cortical surface
 #' 
 #' @description

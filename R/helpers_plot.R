@@ -1,3 +1,16 @@
+# =============================================================================
+# Plotting internals: resolve the surface mesh, load and mask result maps, read
+# threshold files and initialise the Python plotting environment.
+#
+# Internal:
+#   resolve_mesh()
+#   load_and_mask_coef()
+#   load_threshold_file()
+#   init_surf_python()
+# Constants:
+#   surf_py_env
+# =============================================================================
+
 #' Resolve FreeSurfer surface mesh location
 #'
 #' @description

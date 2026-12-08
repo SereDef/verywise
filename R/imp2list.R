@@ -1,3 +1,20 @@
+# =============================================================================
+# Convert multiply imputed datasets (mice, mi, Amelia, aregImpute, missForest,
+# lists) to a list of data frames.
+#
+# Exported:
+#   imp2list()
+#   imp2list.amelia()
+#   imp2list.aregImpute()
+#   imp2list.data.frame()
+#   imp2list.default()
+#   imp2list.list()
+#   imp2list.matrix()
+#   imp2list.mi()
+#   imp2list.mids()
+#   imp2list.missForest()
+# =============================================================================
+
 #' @title
 #' Convert imputation object to a list of dataframes
 #'

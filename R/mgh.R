@@ -1,3 +1,16 @@
+# =============================================================================
+# Read and write FreeSurfer .mgh files, and convert result FBMs to .mgh maps.
+#
+# Exported:
+#   load_mgh()
+#   write_mgh()
+#   as_mgh()
+# Internal:
+#   write_mask_mgh()
+#   fbm2mgh()
+#   convert_to_mgh()
+# =============================================================================
+
 #' @title Load an MGH file into memory
 #'
 #' @param file_path The (full) path to the mgh file.

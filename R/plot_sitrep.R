@@ -1,3 +1,13 @@
+# =============================================================================
+# plot_sitrep(): report whether the R and Python set-up needed for plotting is
+# in place.
+#
+# Exported:
+#   plot_sitrep()
+# Internal:
+#   print_r_sitrep()
+# =============================================================================
+
 #' Print a plotting environment sit-rep
 #'
 #' Runs a full diagnostic of the Python/Kaleido/Xvfb environment used for

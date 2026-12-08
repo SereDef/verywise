@@ -1,3 +1,11 @@
+# =============================================================================
+# run_vw_meta(): vertex-wise random-effects meta-analysis of results from
+# several studies (metafor).
+#
+# Exported:
+#   run_vw_meta()
+# =============================================================================
+
 #' @title
 #' Vertex-wise Random-Effects Meta-Analysis Across Studies
 #'

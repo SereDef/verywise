@@ -1,11 +1,3 @@
-# setup_freesurfer() rejects a directory that is not FreeSurfer
-
-    Code
-      setup_freesurfer(not_fs, verbose = FALSE)
-    Condition
-      Error in `setup_freesurfer()`:
-      ! '<dir>' is not a FREESURFER_HOME directory.
-
 # setup_freesurfer() errors clearly without FREESURFER_HOME
 
     Code
@@ -21,6 +13,14 @@
     Condition
       Error in `setup_freesurfer()`:
       ! FREESURFER_HOME needs to be specified or set up.
+
+# setup_freesurfer() rejects a directory that is not FreeSurfer
+
+    Code
+      setup_freesurfer(not_fs, verbose = FALSE)
+    Condition
+      Error in `setup_freesurfer()`:
+      ! '<dir>' is not a FREESURFER_HOME directory.
 
 # setup_freesurfer() errors when the setup script fails
 

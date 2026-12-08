@@ -1,3 +1,13 @@
+# =============================================================================
+# Local step of the federated analysis: run_vw_fed_local() computes the summary
+# statistics of one site, and compress_local() packs them up to send to the
+# aggregator.
+#
+# Exported:
+#   run_vw_fed_local()
+#   compress_local()
+# =============================================================================
+
 #' @title Run vertex-wise linear model on local site data
 #'
 #' @description

@@ -1,3 +1,20 @@
+# =============================================================================
+# Console output: the package cli theme, messages, errors, tables and rounded
+# numbers.
+#
+# Exported:
+#   cli_format.cli_round()
+# Internal:
+#   vw_init_message()
+#   vw_message()
+#   vw_error()
+#   format_cli_message()
+#   print_cli_table()
+#   cli_round()
+# Constants:
+#   VW_THEME
+# =============================================================================
+
 VW_THEME <- list(
   ".val"  = list(color = "blue", "font-weight" = "bold"),
   ".val2" = list(color = "blue"),

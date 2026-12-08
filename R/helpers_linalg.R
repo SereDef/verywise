@@ -1,3 +1,14 @@
+# =============================================================================
+# Linear algebra shared by the closed-form fitters: Cholesky factorisation and
+# solves, batched symmetric inverses and row sums by group.
+#
+# Internal:
+#   compute_chol()
+#   solve_chol()
+#   invert_sym_batched()
+#   sum_rows_by_group()
+# =============================================================================
+
 #' @title Robust Cholesky decomposition with positive-definiteness check
 #'
 #' @description

@@ -14,7 +14,7 @@ fit_chunk_lm_predictor(
 )
 }
 \arguments{
-\item{template}{A \code{vw_lm_bx_template}, see \code{\link[=precompile_lm]{precompile_lm()}}.}
+\item{template}{A \code{vw_lm_predictor} template, see \code{\link[=precompile_lm]{precompile_lm()}}.}
 
 \item{tol}{Numerical tolerance for the degenerate vertex checks above.}
 }

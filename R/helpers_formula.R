@@ -1,3 +1,14 @@
+# =============================================================================
+# Formula parsing: split a model formula into outcome, fixed and random terms,
+# and tell whether the brain measure is the outcome or a predictor.
+#
+# Internal:
+#   unpack_formula()
+#   drop_random_terms()
+#   unpack_fastlmm_formula()
+#   get_brain_role()
+# =============================================================================
+
 #' @title Unpack R formula
 #'
 #' @description

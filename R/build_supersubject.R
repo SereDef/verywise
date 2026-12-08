@@ -1,3 +1,14 @@
+# =============================================================================
+# Build the super-subject matrix: stack every subject's vertex-wise surface
+# data into one file-backed matrix (FBM), or take a subset of an existing one.
+#
+# Exported:
+#   build_supersubject()
+#   subset_supersubject()
+# Internal:
+#   report_missing_inputs()
+# =============================================================================
+
 #' @title
 #' Build "supersubject" by stacking all vertex data in one large file-backed
 #' matrix with dimensions n_subjects x n_vertices.

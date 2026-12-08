@@ -1,3 +1,28 @@
+# =============================================================================
+# Input validation: the check_*() functions test arguments and data and raise
+# informative errors. They have no side effects.
+#
+# Internal:
+#   check_formula()
+#   check_random_effects()
+#   check_measure()
+#   check_common_args()
+#   check_data_list()
+#   check_data_frame()
+#   check_cov_spec()
+#   check_ss_exists()
+#   check_rownames_present()
+#   check_weights()
+#   check_cores()
+#   check_numeric_param()
+#   check_mtc()
+#   check_tfce_control()
+#   check_lambda_grid()
+#   check_lambda_search()
+#   check_hemi()
+#   check_mask()
+# =============================================================================
+
 check_formula <- function(formula, measure_control = TRUE,
                           allow_exposure = FALSE) {
   if (missing(formula) || !inherits(formula, "formula")) {

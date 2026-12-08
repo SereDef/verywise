@@ -1,3 +1,17 @@
+# =============================================================================
+# Model precompilation: everything that does not depend on the brain data
+# (design matrix, weights, projections, checks) is computed once per analysis
+# instead of once per vertex. One precompiler per model: lm (brain as outcome
+# or predictor), lmm and fastlmm.
+#
+# Internal:
+#   precompile_lm()
+#   build_model_frames()
+#   precompile_lm_predictor()
+#   precompile_lmm()
+#   precompile_fastlmm()
+# =============================================================================
+
 #' @title Pre-compute the design matrices (and projections) for a vertex-wise
 #'  linear model
 #'
@@ -20,7 +34,7 @@
 #'   outcome, only the right-hand side is used here (the left-hand side, i.e.
 #'   the brain measure, is supplied at each vertex). When a `vw_` brain measure
 #'   is on the right-hand side instead (brain as exposure, e.g.
-#'   `bmi ~ vw_thickness + age`), a `vw_lm_bx_template` is returned: see
+#'   `bmi ~ vw_thickness + age`), a `vw_lm_predictor` template is returned: see
 #'   [fit_chunk_lm_predictor()]. Random-effect (`lme4`-style) terms are not allowed.
 #' @param data_list A `list` of `data.frame` objects, typically constructed by
 #'   [imp2list()]. Each element must contain all variables referenced by
@@ -31,7 +45,7 @@
 #'   Weights must be strictly positive.
 #' @param verbose Logical. If `TRUE`, emits a `cli` progress step.
 #'
-#' @returns An object of class `vw_lm_template`: a `list` with elements
+#' @returns An object of class `c("vw_lm_outcome", "vw_lm_template")`: a `list` with elements
 #' \describe{
 #'   \item{`X`}{List of `m` design matrices (`n_obs` x `n_terms`).}
 #'   \item{`H`}{List of `m` projection matrices \eqn{(X'WX)^{-1}X'W}
@@ -159,7 +173,7 @@ precompile_lm <- function(formula,
          terms = term_names,
          has_intercept = attr(rhs_terms, "intercept") == 1L,
          m = m),
-    class = "vw_lm_template")
+    class = c("vw_lm_outcome", "vw_lm_template"))
 }
 
 
@@ -246,7 +260,7 @@ build_model_frames <- function(tt, data_list, weights = NULL) {
 #' @inheritParams precompile_lm
 #' @param brain_var Name of the brain measure variable (e.g. `"vw_thickness"`).
 #'
-#' @returns An object of class `c("vw_lm_bx_template", "vw_lm_template")`.
+#' @returns An object of class `c("vw_lm_predictor", "vw_lm_template")`.
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -435,7 +449,7 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
          z_cols = z_cols,
          has_intercept = has_intercept,
          m = m),
-    class = c("vw_lm_bx_template", "vw_lm_template"))
+    class = c("vw_lm_predictor", "vw_lm_template"))
 }
 
 

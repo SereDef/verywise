@@ -1,5 +1,17 @@
 # =============================================================================
-# Longitudinal simulation helpers
+# simulate_longit_dataset(): simulate a longitudinal phenotype and FreeSurfer
+# dataset for examples and tests, built from the phenotype and surface
+# simulators in this file.
+#
+# Exported:
+#   simulate_long_pheno_data()
+#   simulate_freesurfer_data()
+#   simulate_longit_dataset()
+# Internal:
+#   build_minimal_pheno()
+#   check_sim_pheno()
+#   as_numeric_predictor()
+#   check_roi_associations()
 # =============================================================================
 
 #' @title Build a minimal phenotype data frame from a data structure specification

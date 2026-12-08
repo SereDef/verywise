@@ -10,6 +10,19 @@
 # The nuisance-adjustment strategy is Freedman-Lane, as used by FSL's
 # `randomise`: fit the model *without* the tested term, permute its residuals,
 # add the fitted values back, and refit the full model.
+#
+# Internal:
+#   make_perm_matrix()
+#   make_perm_blocks()
+#   make_perm_fun()
+#   make_perm_fun.default()
+#   make_perm_fun.vw_lm_outcome()
+#   make_perm_fun.vw_lm_predictor()
+#   make_perm_fun.vw_fastlmm_template()
+#   fit_reduced_lm()
+#   compute_perm_tmaps()
+#   drop_fastlmm_column()
+#   compute_perm_tmaps_fastlmm()
 # =============================================================================
 
 
@@ -209,7 +222,7 @@ make_perm_fun.default <- function(template, k, perm, mfit = NULL, ...) {
 
 #' @export
 #' @keywords internal
-make_perm_fun.vw_lm_template <- function(template, k, perm, mfit = NULL, ...) {
+make_perm_fun.vw_lm_outcome <- function(template, k, perm, mfit = NULL, ...) {
 
   prep <- fit_reduced_lm(template, k = k, perm_inv = perm$inv)
   m <- template$m
@@ -220,7 +233,7 @@ make_perm_fun.vw_lm_template <- function(template, k, perm, mfit = NULL, ...) {
 
 #' @export
 #' @keywords internal
-make_perm_fun.vw_lm_bx_template <- function(template, k, perm, mfit = NULL, ...) {
+make_perm_fun.vw_lm_predictor <- function(template, k, perm, mfit = NULL, ...) {
 
   # Freedman-Lane with the brain as exposure. When the tested column is the
   # *only* brain-dependent one, the reduced ("nuisance only") model is y ~ Z:
@@ -328,7 +341,7 @@ make_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
 #' Nothing here depends on the brain data, so this is computed once per tested
 #' term rather than once per chunk of vertices.
 #'
-#' @param template A `vw_lm_template`, see [precompile_lm()].
+#' @param template A `vw_lm_outcome` template, see [precompile_lm()].
 #' @param k Integer index of the design-matrix **column** being tested.
 #' @param perm_inv The `inv` matrix from [make_perm_matrix()].
 #'

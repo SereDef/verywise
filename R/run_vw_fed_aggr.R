@@ -1,3 +1,11 @@
+# =============================================================================
+# run_vw_fed_aggr(): aggregation step of the federated analysis; combines the
+# site payloads into a vertex-wise random-intercept model.
+#
+# Exported:
+#   run_vw_fed_aggr()
+# =============================================================================
+
 #' @title Run federated aggregation for vertex-wise distributed LMM
 #' 
 #' @description

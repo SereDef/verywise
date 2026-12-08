@@ -1,3 +1,17 @@
+# =============================================================================
+# Compare two vertex-wise maps: compute their difference (vw_diff()), plot it
+# (plot_vw_diff()) and print summaries of it.
+#
+# Exported:
+#   plot_vw_diff()
+#   vw_diff()
+# Internal:
+#   compute_hemi_diff()
+#   resolve_map()
+#   print_diff_stats()
+#   print_diff_cutoff()
+# =============================================================================
+
 #' @title Plot the vertex-wise difference between two scalar maps
 #'
 #' @description

@@ -1,3 +1,21 @@
+# =============================================================================
+# FreeSurfer surface templates (fsaverage, fsaverage3-6): vertex counts,
+# region-of-interest lookup, cortex masks, mesh edges and readable names for
+# surface measures. The create_*() functions are developer tools that build the
+# masks and edges stored in R/sysdata.rda.
+#
+# Exported:
+#   count_vertices()
+#   locate_roi()
+#   get_mesh_edges()
+# Internal:
+#   get_outcome_name()
+#   mask_cortex()
+#   create_cortex_mask()
+#   convert_faces_to_edges()
+#   create_mesh_edges()
+# =============================================================================
+
 #' Count Vertices for a FreeSurfer Template Surface
 #'
 #' Returns the number of vertices per hemisphere for a given FreeSurfer

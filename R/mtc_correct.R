@@ -2,6 +2,18 @@
 # Multiple testing correction: the strategies understood by the `mtc`
 # argument, and the driver that applies them after model fitting.
 # Cluster-wise methods live in `mtc_cluster.R`, TFCE in `mtc_tfce.R`.
+#
+# Internal:
+#   correct_and_summarize()
+#   get_pval_transforms()
+#   get_applied_mtc()
+#   list_cluster_files_to_remove()
+# Constants:
+#   MTC_METHODS
+#   MTC_CLUSTER_METHODS
+#   MTC_TFCE_SUPPORT
+#   MTC_CLUST_NAMES
+#   MTC_FILE_INFIX
 # =============================================================================
 
 

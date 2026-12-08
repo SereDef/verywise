@@ -1,3 +1,11 @@
+# =============================================================================
+# plot_vw_surf(): plot vertex-wise maps on brain surfaces with the Python
+# surfplot backend.
+#
+# Exported:
+#   plot_vw_surf()
+# =============================================================================
+
 #' @title Plot vertex-wise maps on brain surfaces
 #'
 #' @description

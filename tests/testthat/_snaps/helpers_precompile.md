@@ -1,3 +1,29 @@
+# precompile_fastlmm rejects degenerate groupings
+
+    Code
+      precompile_fastlmm(y ~ age + (1 | id), list(one), verbose = FALSE)
+    Condition
+      Error in `precompile_fastlmm()`:
+      x "id" has only 1 level.
+      > A random intercept needs at least 2 groups; use `run_vw_lm()` if there is no clustering.
+
+---
+
+    Code
+      precompile_fastlmm(y ~ age + (1 | nope), list(dat), verbose = FALSE)
+    Condition
+      Error in `FUN()`:
+      ! Grouping variable "nope" is not in the phenotype data.
+
+# precompile_fastlmm requires a consistent grouping across imputations
+
+    Code
+      precompile_fastlmm(y ~ age + (1 | id), list(a, b), verbose = FALSE)
+    Condition
+      Error in `precompile_fastlmm()`:
+      x The grouping variable "id" differs across imputed datasets.
+      i Random-effect groupings should not be imputed.
+
 # precompile_fastlmm rejects a rank-deficient design
 
     Code
@@ -6,15 +32,6 @@
       Error in `precompile_fastlmm()`:
       x The design matrix is rank deficient (rank 2 < 3 terms).
       > Check for collinear or constant predictors: "(Intercept)", "age", or "dup".
-
-# precompile_lm refuses mixed model formulas
-
-    Code
-      precompile_lm(vw_thickness ~ age + (1 | id), list(d), verbose = FALSE)
-    Condition
-      Error in `precompile_lm()`:
-      x `formula` contains random-effect terms.
-      > Use `run_vw_lmm()` for (multi-level) mixed models.
 
 # the brain must enter the model linearly
 
@@ -56,14 +73,23 @@
       i Main effects and interactions (e.g. `vw_thickness * sex`) are supported; transformations such as `log()`, `poly()`, `I(x^2)` or `scale()` are not.
       > Transform the brain data before the analysis instead.
 
-# precompile_fastlmm requires a consistent grouping across imputations
+# the outcome must be numeric
 
     Code
-      precompile_fastlmm(y ~ age + (1 | id), list(a, b), verbose = FALSE)
+      precompile_lm(sex ~ vw_thickness + age, list(d), verbose = FALSE)
     Condition
-      Error in `precompile_fastlmm()`:
-      x The grouping variable "id" differs across imputed datasets.
-      i Random-effect groupings should not be imputed.
+      Error in `FUN()`:
+      x The outcome in `formula` must be a single numeric variable.
+      i Got <factor>.
+
+# precompile_lm refuses mixed model formulas
+
+    Code
+      precompile_lm(vw_thickness ~ age + (1 | id), list(d), verbose = FALSE)
+    Condition
+      Error in `precompile_lm()`:
+      x `formula` contains random-effect terms.
+      > Use `run_vw_lmm()` for (multi-level) mixed models.
 
 # precompile_lm catches rank deficient and inconsistent designs
 
@@ -89,30 +115,4 @@
     Condition
       Error in `build_model_frames()`:
       ! `weights` must be strictly positive and finite.
-
-# the outcome must be numeric
-
-    Code
-      precompile_lm(sex ~ vw_thickness + age, list(d), verbose = FALSE)
-    Condition
-      Error in `FUN()`:
-      x The outcome in `formula` must be a single numeric variable.
-      i Got <factor>.
-
-# precompile_fastlmm rejects degenerate groupings
-
-    Code
-      precompile_fastlmm(y ~ age + (1 | id), list(one), verbose = FALSE)
-    Condition
-      Error in `precompile_fastlmm()`:
-      x "id" has only 1 level.
-      > A random intercept needs at least 2 groups; use `run_vw_lm()` if there is no clustering.
-
----
-
-    Code
-      precompile_fastlmm(y ~ age + (1 | nope), list(dat), verbose = FALSE)
-    Condition
-      Error in `FUN()`:
-      ! Grouping variable "nope" is not in the phenotype data.
 

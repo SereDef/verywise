@@ -1,3 +1,15 @@
+# =============================================================================
+# Per-vertex lme4 fitting for the lmer-based pipelines: fit or refit one model,
+# keep its output quiet, and extract its statistics.
+#
+# Internal:
+#   fit_lmm()
+#   refit_lmm()
+#   fit_quietly()
+#   extract_lmm_stats()
+#   calc_safely()
+# =============================================================================
+
 #' @title Estimate a single outcome linear mixed model and extract statistics
 #'
 #' @description

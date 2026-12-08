@@ -1,3 +1,11 @@
+# =============================================================================
+# run_vw_lm(): vertex-wise single-level linear models (closed-form OLS/WLS),
+# with the brain measure as outcome or as predictor.
+#
+# Exported:
+#   run_vw_lm()
+# =============================================================================
+
 #' @title Run vertex-wise linear model
 #'
 #' @description
@@ -484,7 +492,7 @@ run_vw_lm <- function(
     verbose = verbose)
 
   # With the brain as exposure, the permutation null is only exact for the
-  # brain term itself (see `make_perm_fun.vw_lm_bx_template()`): check this now,
+  # brain term itself (see `make_perm_fun.vw_lm_predictor()`): check this now,
   # rather than after the whole fit
   if (brain_is_exposure && "tfce" %in% mtc) {
     brain_terms <- fixed_terms[model_template$brain_cols]

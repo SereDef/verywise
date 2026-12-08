@@ -1,3 +1,14 @@
+# =============================================================================
+# Pooling across multiply imputed datasets with Rubin's rules, one vertex at a
+# time or vectorised over a chunk of vertices.
+#
+# Internal:
+#   pool_vertex()
+#   pool_chunk()
+#   pool_cov()
+#   compute_barnard_rubin_df()
+# =============================================================================
+
 #' @title
 #' Pool \code{lme4::lmer} model output across imputed datasets
 #'

@@ -7,7 +7,7 @@
 fit_reduced_lm(template, k, perm_inv)
 }
 \arguments{
-\item{template}{A \code{vw_lm_template}, see \code{\link[=precompile_lm]{precompile_lm()}}.}
+\item{template}{A \code{vw_lm_outcome} template, see \code{\link[=precompile_lm]{precompile_lm()}}.}
 
 \item{k}{Integer index of the design-matrix \strong{column} being tested.}
 

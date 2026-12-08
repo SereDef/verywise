@@ -272,3 +272,41 @@ test_that("compute_perm_pvalue uses the absolute value (two-sided)", {
   expect_equal(compute_perm_pvalue(-7, c(5, 1)), compute_perm_pvalue(7, c(5, 1)))
 })
 
+
+test_that("tfce_control carries sensible defaults", {
+  ctl <- tfce_control(terms = "age")
+
+  expect_s3_class(ctl, "tfce_control")
+  expect_equal(ctl$terms, "age")
+  expect_equal(ctl$nperm, 1000L)
+  expect_equal(ctl$tail, 2L)
+  expect_equal(ctl$E, 1)
+  expect_equal(ctl$H, 2)
+  expect_equal(ctl$n_steps, 100L)
+  expect_equal(ctl$p, 0.05)
+})
+
+test_that("tfce_control validates its arguments", {
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = 1))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = character(0)))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = NA_character_))
+
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", nperm = 0))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", nperm = 10.5))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", tail = 3))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", n_steps = 1))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, tfce_control(terms = "a", p = 1.5))
+
+  # Duplicated terms are collapsed
+  expect_equal(tfce_control(terms = c("a", "a", "b"))$terms, c("a", "b"))
+})
+
+test_that("tfce_control warns when nperm cannot resolve p", {
+  # 20 permutations cannot produce a p-value below 1/21 = 0.048, so a
+  # threshold of 0.01 is unreachable
+  expect_message(tfce_control(terms = "a", nperm = 20, p = 0.01),
+                 regexp = "cannot resolve")
+
+  # ... but the default pairing is fine
+  expect_silent(tfce_control(terms = "a", nperm = 1000, p = 0.05))
+})

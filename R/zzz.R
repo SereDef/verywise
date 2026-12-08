@@ -1,3 +1,11 @@
+# =============================================================================
+# Package hooks run when the package is loaded or attached.
+#
+# Internal:
+#   .onLoad()
+#   .onAttach()
+# =============================================================================
+
 # Session setup, run whenever the namespace is loaded (also via `verywise::`
 # and in non-interactive / batch jobs such as SLURM, which `.onAttach()` skips)
 .onLoad <- function(libname, pkgname) {

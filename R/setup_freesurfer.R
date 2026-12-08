@@ -1,3 +1,11 @@
+# =============================================================================
+# setup_freesurfer(): check the FreeSurfer installation and set the environment
+# variables its command-line tools need.
+#
+# Internal:
+#   setup_freesurfer()
+# =============================================================================
+
 setup_freesurfer <- function(FS_HOME, verbose=TRUE) {
 
   # Set up the necessary FreeSurfer global variables

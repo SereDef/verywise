@@ -1,3 +1,13 @@
+# =============================================================================
+# simulate_distrib_dataset(): simulate data from several sites for the
+# meta-analysis and federated pipelines.
+#
+# Exported:
+#   simulate_distrib_dataset()
+# Internal:
+#   simulate_pheno_data()
+# =============================================================================
+
 #' @title
 #' Simulate a distributed (multi-site) cross-sectional brain surface dataset
 #'

@@ -1,3 +1,17 @@
+# =============================================================================
+# Cluster-wise multiple testing correction with FreeSurfer (mtc = "mcz" or
+# "rft"): smoothness (FWHM) estimation and cluster correction.
+#
+# Exported:
+#   estimate_fwhm()
+#   compute_clusters()
+# Internal:
+#   estimate_smoothness()
+#   correct_clusters()
+#   clamp_fwhm()
+#   find_csd_table()
+# =============================================================================
+
 #' @title Estimate the smoothness of the model residuals
 #'
 #' @description

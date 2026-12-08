@@ -1,14 +1,23 @@
 # =============================================================================
 # Chunk fitters: fit a model at every vertex of a chunk of the super-subject
-# matrix and return its (pooled) statistics.
+# matrix and return its (pooled) statistics. Per-vertex lme4 fits
+# (run_vw_lmm(), run_vw_slowlmm(), run_voxw_lmm()); closed-form OLS/WLS over
+# the whole chunk (run_vw_lm(), brain as outcome or predictor); closed-form
+# random-intercept LMM (run_vw_fastlmm(), run_vw_fed_aggr(); see
+# helpers_lambda_search.R for the algebra).
 #
-# * `fit_chunk_lmer()`: per-vertex lme4 fits (`run_vw_lmm()`, `run_vw_slowlmm()`,
-#   `run_voxw_lmm()`), with a model-specific `fit_fun`.
-# * `fit_chunk_lm()`, `fit_chunk_lm_predictor()`: closed-form OLS/WLS for a whole chunk
-#   (`run_vw_lm()`, brain as outcome or as predictor).
-# * `fit_chunk_fastlmm()`, `fit_chunk_fed()`: closed-form random-intercept LMM
-#   (`run_vw_fastlmm()`, `run_vw_fed_aggr()`); see `helpers_lambda_search.R`
-#   for the algebra.
+# Internal:
+#   fit_chunk_lmer()
+#   fit_chunk_lm()
+#   fit_chunk_lm_predictor()
+#   compute_vcov_entry_predictor()
+#   fit_chunk_fastlmm()
+#   fit_chunk_fed()
+# Constants:
+#   LM_FIT_STATS
+#   LM_FIT_LABELS
+#   FASTLMM_FIT_STATS
+#   FASTLMM_FIT_LABELS
 # =============================================================================
 
 
@@ -131,7 +140,7 @@ fit_chunk_lmer <- function(chunk, chunk_seq, brain_data, fit_fun, fbms,
 #' @param Y Numeric matrix of outcomes, with one **row per observation** and one
 #'   **column per vertex** (i.e. `template$n_obs` x `n_vertices_in_chunk`).
 #'   Rows must already be restricted (and ordered) to `template$keep`.
-#' @param template A `vw_lm_template` object, see [precompile_lm()].
+#' @param template A `vw_lm_template` object (`vw_lm_outcome` or `vw_lm_predictor`), see [precompile_lm()].
 #' @param cov_eff Optional integer vector of length two giving the indices of
 #'   the two fixed-effect terms whose covariance should be extracted (used in
 #'   simple slope analyses).
@@ -169,7 +178,7 @@ fit_chunk_lm <- function(Y,
   # Brain as exposure: the design changes from vertex to vertex.
   # NOTE: a plain branch rather than S3 dispatch, so that the parallel workers
   # only need the functions passed to `foreach(.export = )`
-  if (inherits(template, "vw_lm_bx_template")) {
+  if (inherits(template, "vw_lm_predictor")) {
     return(fit_chunk_lm_predictor(Y, template = template, cov_eff = cov_eff,
                        pvalue_method = pvalue_method, min_pvalue = min_pvalue))
   }
@@ -284,7 +293,7 @@ fit_chunk_lm <- function(Y,
 #' they are flagged in the `ok` element and dropped from all other outputs.
 #'
 #' @inheritParams fit_chunk_lm
-#' @param template A `vw_lm_bx_template`, see [precompile_lm()].
+#' @param template A `vw_lm_predictor` template, see [precompile_lm()].
 #' @param tol Numerical tolerance for the degenerate vertex checks above.
 #'
 #' @returns As [fit_chunk_lm()], restricted to the vertices that could be

@@ -1,3 +1,11 @@
+# =============================================================================
+# run_vw_lmm(): vertex-wise linear mixed models with lme4, updating a
+# precompiled model template at each vertex.
+#
+# Exported:
+#   run_vw_lmm()
+# =============================================================================
+
 #' @title Run vertex-wise linear mixed model using [lme4::lmer()]
 #'
 #' @description

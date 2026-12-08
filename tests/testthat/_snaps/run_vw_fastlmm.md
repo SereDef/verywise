@@ -1,27 +1,3 @@
-# run_vw_fastlmm is reproducible and rejects bad input
-
-    Code
-      run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir, outp_dir = withr::local_tempdir(),
-      hemi = "lh", fs_template = "fsaverage3", mtc = "bogus", FS_HOME = "", verbose = FALSE)
-    Message
-      -- Fast linear mixed model --- verywise <version> --
-    Condition
-      Error in `check_mtc()`:
-      x Unknown multiple testing correction: "bogus".
-      i Choose one or more of: "mcz", "rft", "fdr", or "tfce".
-
----
-
-    Code
-      run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir, outp_dir = withr::local_tempdir(),
-      hemi = "lh", fs_template = "fsaverage3", mtc = "tfce", FS_HOME = "", verbose = FALSE)
-    Message
-      -- Fast linear mixed model --- verywise <version> --
-    Condition
-      Error in `check_tfce_control()`:
-      x `mtc` includes "tfce", but no `tfce_control` was given.
-      > TFCE needs a permutation run per term, so the term(s) to correct must be named: `tfce_control = tfce_control(terms = "age")`.
-
 # run_vw_fastlmm rejects formulas it cannot solve in closed form
 
     Code
@@ -68,4 +44,28 @@
       x `formula` groups by `site:id`, which is not a single variable.
       i `run_vw_fastlmm()` needs one grouping factor; nested (`a/b`) and interaction (`a:b`) groupings are not supported.
       > Use `run_vw_lmm()`, or precompute the grouping as one column.
+
+# run_vw_fastlmm is reproducible and rejects bad input
+
+    Code
+      run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir, outp_dir = withr::local_tempdir(),
+      hemi = "lh", fs_template = "fsaverage3", mtc = "bogus", FS_HOME = "", verbose = FALSE)
+    Message
+      -- Fast linear mixed model --- verywise <version> --
+    Condition
+      Error in `check_mtc()`:
+      x Unknown multiple testing correction: "bogus".
+      i Choose one or more of: "mcz", "rft", "fdr", or "tfce".
+
+---
+
+    Code
+      run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir, outp_dir = withr::local_tempdir(),
+      hemi = "lh", fs_template = "fsaverage3", mtc = "tfce", FS_HOME = "", verbose = FALSE)
+    Message
+      -- Fast linear mixed model --- verywise <version> --
+    Condition
+      Error in `check_tfce_control()`:
+      x `mtc` includes "tfce", but no `tfce_control` was given.
+      > TFCE needs a permutation run per term, so the term(s) to correct must be named: `tfce_control = tfce_control(terms = "age")`.
 

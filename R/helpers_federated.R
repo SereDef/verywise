@@ -1,3 +1,12 @@
+# =============================================================================
+# Federated pipeline internals: the per-site summary statistics computed
+# locally, and reading the site payloads back in for aggregation.
+#
+# Internal:
+#   compute_site_moments()
+#   decompress_site_payloads()
+# =============================================================================
+
 # NOTE: the federated aggregator reports the same fit statistics as
 # `run_vw_fastlmm()` (see `FASTLMM_FIT_STATS`). It is the same model -- one
 # random intercept, solved by the same `search_lambda()` -- just grouped by
