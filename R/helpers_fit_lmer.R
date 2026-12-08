@@ -8,6 +8,7 @@
 #   fit_quietly()
 #   extract_lmm_stats()
 #   calc_safely()
+#   describe_lmm_template()
 # =============================================================================
 
 #' @title Estimate a single outcome linear mixed model and extract statistics
@@ -301,4 +302,29 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 calc_safely <- function(expr) {
   result <- tryCatch(expr, error = function(e) NA_real_)
   if (is.null(result) || length(result) == 0) NA_real_ else result
+}
+
+
+#' Describe a precompiled lme4 model template
+#'
+#' @param model_template List of `lmerMod` fits, one per (imputed) dataset, see
+#'   [precompile_lmm()].
+#'
+#' @returns A `list` with `n_groups`, the named integer number of levels of
+#'   each grouping factor, and `n_obs_effective`, the number of observations
+#'   used by the fit. Errors when this differs between imputed datasets.
+#'
+#' @noRd
+describe_lmm_template <- function(model_template) {
+
+  n_groups <- lme4::ngrps(model_template[[1]])
+  storage.mode(n_groups) <- "integer"
+
+  n_obs_effective <- unique(vapply(model_template, stats::nobs, integer(1)))
+
+  if (length(n_obs_effective) > 1L) {
+    vw_error('Missing pattern is inconsistent across imputations.')
+  }
+
+  list(n_groups = n_groups, n_obs_effective = n_obs_effective)
 }

@@ -100,30 +100,15 @@ plot_vw_map <- function(res_dir, term,  measure = 'area',
   if (!dir.exists(res_dir))
     vw_error("Results directory does not exist: {.file {res_dir}}")
 
-  stack_file <- file.path(res_dir, "stack_names.txt")
-  if (!file.exists(stack_file)) {
-    stack = term # assume this is a meta-analysis? 
-    # vw_error(c(
-    #   "Cannot find {.file stack_names.txt} in {.file {res_dir}}.",
-    #   " " = "Results folder may be incorrect or corrupted."
-    # ))
+  if (!file.exists(file.path(res_dir, "stack_names.txt"))) {
+    # Meta-analysis maps are named after the term, not a stack
+    stack <- term
     vw_message(c(
       "i" = "Cannot find {.file stack_names.txt} in {.file {res_dir}}.",
       " " = "Assuming this is a meta-analysis."
     ))
-
   } else {
-    # Read existing file
-    stack_ids <- utils::read.table(stack_file, header = TRUE, sep = "\t",
-                                  stringsAsFactors = FALSE)
-      if (!term %in% stack_ids$stack_name)
-        vw_error(c(
-          "Term {.val {term}} not found in {.file stack_names.txt}.",
-          "i" = "Available terms: {.or {.val {stack_ids$stack_name}}}"
-        ))
-    
-    # Extract stack
-    stack <- paste0('stack', stack_ids[ stack_ids$stack_name == term, 'stack_number'])
+    stack <- find_stack(res_dir, term)
   }
   
   hemis_to_load <- if (hemi == "both") c("lh", "rh") else hemi

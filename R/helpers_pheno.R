@@ -7,52 +7,32 @@
 #   load_pheno()
 # =============================================================================
 
-#' @title
-#' Load "phenotype" file into R based on its extension
+#' Read a phenotype file, by its extension
 #'
-#' @description
-#' Takes a path to a file and reads it into memory.
+#' @param path Path of a `.csv`, `.rds`, `.sav` (needs the haven package) or
+#'   tab-separated `.txt` file.
 #'
-#' @details
-#' The function checks if the file exists, identifies the file extension, and
-#' loads the data accordingly. Supported file types: .csv, .rds, .sav, and .txt.
-#'
-#' @param pheno_str A character string specifying the file path.
-#' @param verbose (default = TRUE).
-#'
-#' @return A data frame containing the loaded data
+#' @returns The data read from `path`.
 #' @noRd
-read_pheno_file <- function(pheno_str, verbose=TRUE) {
+read_pheno_file <- function(path) {
 
-  # Check that specified file exists
-  if (!file.exists(pheno_str)) stop(paste0(pheno_str, " file not found."))
+  if (!file.exists(path)) vw_error("{.file {path}} does not exist.")
 
-  # Extract file extension
-  get_extension <- function(file) {
-    file_name_vect <- strsplit(basename(file), split="\\.")[[1]] # split by "."
-    file_extension <- file_name_vect[length(file_name_vect)] # pick last element
-    return(file_extension)
-  }
-  file_extension <- get_extension(pheno_str)
+  ext <- tolower(sub(".*\\.", "", basename(path)))
 
-  # Load the file based on its extension
-  if (file_extension == "csv") {
-    data <- utils::read.csv(pheno_str)
-  } else if (file_extension == "rds") {
-    data <- readRDS(pheno_str)
-  } else if (file_extension == "sav") {
-    if (!requireNamespace("haven", quietly = TRUE)) {
-      stop("You need the 'haven' package to read .sav files.")
-    }
-    data <- haven::read_sav(pheno_str)
-  } else if (file_extension == "txt") {
-    data <- utils::read.table(pheno_str, header = TRUE, sep = "\t")
-  } else {
-    stop("Unsupported file extension. Please either provide one of: .rds, .csv, .sav, or .txt, or read the file in yourself.")
-  }
-
-  # Return the loaded data
-  return(data)
+  switch(ext,
+    csv = utils::read.csv(path),
+    rds = readRDS(path),
+    txt = utils::read.table(path, header = TRUE, sep = "\t"),
+    sav = {
+      require_packages("haven", call_fn = "read_pheno_file")
+      haven::read_sav(path)
+    },
+    vw_error(c("x" = "Cannot read {.file {basename(path)}}: unsupported file
+                      type {.val {ext}}.",
+               "i" = "Use a {.file .rds}, {.file .csv}, {.file .sav} or
+                      {.file .txt} file, or read the data into R yourself."))
+  )
 }
 
 
@@ -68,15 +48,19 @@ read_pheno_file <- function(pheno_str, verbose=TRUE) {
 #' @param folder_id Name of the column holding the subject directory names, or
 #'   `NULL` to skip the `check_data_list()` validation (used by pipelines that
 #'   do not read FreeSurfer directories).
+#' @param allow_imputed Logical. `FALSE` for pipelines that take a single
+#'   dataset ([run_vw_fed_local()]): multiply imputed data is then an error.
 #' @param verbose Logical.
 #'
-#' @returns A `list` of `data.frame`s.
+#' @returns A `list` of `data.frame`s (of length 1 when `allow_imputed` is
+#'   `FALSE`).
 #'
 #' @author Serena Defina, 2026.
 #'
 #' @keywords internal
 #'
-load_pheno <- function(pheno, formula, folder_id = "folder_id", verbose = TRUE) {
+load_pheno <- function(pheno, formula, folder_id = "folder_id",
+                       allow_imputed = TRUE, verbose = TRUE) {
 
   if (verbose) cli::cli_progress_step('Load and transform phenotype', spinner = TRUE)
 
@@ -84,6 +68,12 @@ load_pheno <- function(pheno, formula, folder_id = "folder_id", verbose = TRUE) 
 
   # Transform to list of dataframes (imputed and single datasets alike)
   data_list <- imp2list(pheno)
+
+  if (!allow_imputed && length(data_list) > 1L) {
+    vw_error(c("x" = "{.arg pheno} contains {.val {length(data_list)}} (imputed)
+                      datasets, but this pipeline takes a single one.",
+               "i" = "Pool or select the imputed datasets before running it."))
+  }
 
   # Check that the data_list is not empty, it contains data.frames of the same
   # dims, and that `folder_id` and all variables specified in the formula are

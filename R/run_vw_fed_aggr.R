@@ -226,7 +226,7 @@ run_vw_fed_aggr <- function(
 
   df <- if (REML) (N - p) else N
 
-  if (verbose) cli::cli_process_done()
+  if (verbose) cli::cli_progress_done()
   
   # Display some info:
   payloads_summary <- as.data.frame(site_payloads[
@@ -267,7 +267,7 @@ run_vw_fed_aggr <- function(
   old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
-  if (verbose) cli::cli_process_done()
+  if (verbose) cli::cli_progress_done()
 
   # ==== Let's get started ======================================================
   vw_message("Local summary stats aggregation", type='step', verbose = verbose)
@@ -307,45 +307,23 @@ run_vw_fed_aggr <- function(
   
   if (verbose) cli::cli_progress_done()
   
-  # Cortical mask
-  is_cortex <- mask_cortex(hemi = hemi, fs_template = fs_template)
+  # Cortical vertices, without those that are 0 at every site
+  verts <- select_vertices(NULL, hemi = hemi, fs_template = fs_template,
+    chunk_size = chunk_size, step = NULL, verbose = verbose,
+    problem_verts = Reduce("&", lapply(site_payloads$psumsY, flag_cols_with_zero)))
 
-  # Additionally check that there are no vertices that have mean 0 across all sites
-  problem_verts <- Reduce("&", lapply(site_payloads$psumsY, flag_cols_with_zero)) # or "|" for any site?
+  good_verts <- verts$good_verts
+  chunk_seq <- verts$chunk_seq
+  vw_n <- verts$n_verts
 
-  good_verts <- which(!problem_verts & is_cortex); rm(problem_verts)
-
-  # Number of vertices
-  vw_n <- length(is_cortex); rm(is_cortex)
-
-  # Prepare chunk sequence =====================================================
-
-  chunk_seq <- make_chunk_sequence(good_verts, chunk_size = chunk_size)
-  
   # Prepare FBM output =========================================================
-
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
-  # Temporary output matrices
-  res_bk_names <- c("coef", "se", "p", "mfit")
-  res_bk_paths <- build_output_bks(result_path, res_bk_names = res_bk_names,
-                                   verbose = verbose)
+  # Coefficients, SEs, p-values and variance components (no residuals: the
+  # aggregator never sees individual-level data)
+  out <- build_output_fbms(result_path, n_terms = p, n_verts = vw_n,
+    n_resid = NULL, n_fit_stats = length(FASTLMM_FIT_STATS), verbose = verbose)
 
-  fbm_precision <- "float" # single precision – 32 bits
-
-  # Coefficients and SEs start missing (as in every other pipeline), so that
-  # vertices that were never fitted are distinguishable from a 0 estimate
-  c_vw <- bigstatsr::FBM(p, vw_n, init = NA_real_, type = fbm_precision,
-                         backingfile = res_bk_paths["coef"])  # Coefficients
-  s_vw <- bigstatsr::FBM(p, vw_n, init = NA_real_, type = fbm_precision,
-                         backingfile = res_bk_paths["se"])    # Standard errors
-  p_vw <- bigstatsr::FBM(p, vw_n, init = 1, type = fbm_precision,
-                         backingfile = res_bk_paths["p"])     # P values
-  v_vw <- bigstatsr::FBM(length(FASTLMM_FIT_STATS), vw_n, init = NA_real_,
-                         type = fbm_precision,
-                         backingfile = res_bk_paths["mfit"]) # variance components
-  
-  
 
   # Parallel analyses ==========================================================
   if (verbose) {
@@ -388,11 +366,8 @@ run_vw_fed_aggr <- function(
                               n_refine_rounds = lambda_search$n_refine_rounds,
                               ridge = ridge, chol_tol = chol_tol)
       
-      # # Write results to their respective FBM
-      c_vw[, chunk] <- chunk_stats$coef
-      s_vw[, chunk] <- chunk_stats$se
-      p_vw[, chunk] <- chunk_stats$pval
-      v_vw[, chunk] <- chunk_stats$mfit
+      write_chunk_results(out, chunk, list(coef = chunk_stats$coef,
+        se = chunk_stats$se, p = chunk_stats$pval, mfit = chunk_stats$mfit))
 
     } 
   })
@@ -401,8 +376,6 @@ run_vw_fed_aggr <- function(
 
   # Post-processing ============================================================
   vw_message("Post-processing", type = 'step', verbose = verbose)
-
-  out <- list(coef = c_vw, se = s_vw, p = p_vw, mfit = v_vw)
 
   # Save model statistics as .mgh, plus whatever extra map `mtc` asks for
   result_bk <- convert_to_mgh(out, result_path,
@@ -425,7 +398,6 @@ run_vw_fed_aggr <- function(
     result_path = result_path,
     outp_dir = outp_dir,
     term_names = site_payloads$terms,
-    stack_paths = paste0(result_path, ".stack", seq_along(site_payloads$terms)),
     hemi = hemi,
     fs_template = fs_template,
     n_verts = vw_n,
@@ -444,42 +416,36 @@ run_vw_fed_aggr <- function(
 
   model_res_summary <- corrected$results
 
-  end.time <- Sys.time()
-
   # A record of the run, as every other pipeline writes. It matters more here
   # than elsewhere: the aggregator is the only place where who contributed what
   # is known, and the per-site payloads are usually discarded afterwards.
-  yaml::write_yaml(
-    list(
-      'model' = model_desc,
-      'model_type' = 'distributed linear mixed model',
-      'random_intercept' = 'site',
-      'n_sites' = K,
-      'sites' = as.list(stats::setNames(as.integer(site_payloads$n_obs),
-                                        site_names)),
-      'n_observations' = as.integer(N),
-      'residual_df' = as.integer(df),
-      'REML' = REML,
-      'lambda_search' = c(summarize_lambda_search(lambda_search),
-                          list('n_grid_usable' = length(lambda_prof))),
-      'n_vertices' = as.integer(count_vertices(fs_template)),
-      'n_vertices_effective' = length(good_verts),
-      'multiple_testing_correction' = mtc,
+  write_model_summary(paste0(result_path, ".model.summary.yml"),
+    fields = list(
+      model = model_desc,
+      model_type = 'distributed linear mixed model',
+      random_intercept = 'site',
+      n_sites = K,
+      sites = as.list(stats::setNames(as.integer(site_payloads$n_obs),
+                                      site_names)),
+      n_observations = as.integer(N),
+      residual_df = as.integer(df),
+      REML = REML,
+      lambda_search = c(summarize_lambda_search(lambda_search),
+                        list(n_grid_usable = length(lambda_prof))),
+      n_vertices = as.integer(count_vertices(fs_template)),
+      n_vertices_effective = length(good_verts),
+      multiple_testing_correction = mtc,
+      cluster_correction = corrected$cluster_correction,
       # The smoothness was supplied, not estimated here, so record it as such:
       # a reader cannot tell from the payloads where it came from
-      'cluster_correction' = corrected$cluster_correction,
-      'fwhm_source' = if (is.null(fwhm)) 'not applicable' else 'supplied by caller',
-      'model_fit' = model_fit_summary,
-      'results' = model_res_summary,
+      fwhm_source = if (is.null(fwhm)) 'not applicable' else 'supplied by caller',
+      model_fit = model_fit_summary,
+      results = model_res_summary,
       # Each site reports the version it ran, so a mismatch stays visible after
       # the payloads are gone
-      'site_verywise_version' = as.list(site_payloads$verywise_version),
-      'site_date_created' = as.list(site_payloads$date_created),
-      'random_seed' = as.integer(seed),
-      'date' = as.character(Sys.Date()),
-      'computation_time_min' = difftime(end.time, start.time, units = "mins"),
-      'verywise_version' = as.character(utils::packageVersion('verywise'))),
-    file = paste0(result_path, ".model.summary.yml"), column.major = FALSE)
+      site_verywise_version = as.list(site_payloads$verywise_version),
+      site_date_created = as.list(site_payloads$date_created)),
+    seed = seed, start_time = start.time)
 
   vw_message("Done! :)", type = 'step', verbose = verbose)
 

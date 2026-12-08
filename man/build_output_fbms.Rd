@@ -21,7 +21,9 @@ build_output_fbms(
 
 \item{n_verts}{Number of vertices in the template.}
 
-\item{n_resid}{Number of residuals per vertex (i.e. observations used).}
+\item{n_resid}{Number of residuals per vertex (i.e. observations used), or
+\code{NULL} for no residual container (e.g. \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}}, which never
+sees individual-level data).}
 
 \item{n_fit_stats}{Number of model fit statistics stored per vertex.}
 
@@ -31,7 +33,7 @@ build_output_fbms(
 }
 \value{
 A named \code{list} of \link[bigstatsr:FBM-class]{bigstatsr::FBM} objects: \code{coef}, \code{se}, \code{p},
-\code{mfit}, \code{resid} and (optionally) \code{cov}.
+\code{mfit}, (optionally) \code{resid} and (optionally) \code{cov}.
 }
 \description{
 One \link[bigstatsr:FBM-class]{bigstatsr::FBM} per statistic, all with one column per vertex. The

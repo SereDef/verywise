@@ -1,6 +1,7 @@
 # Create small example FBMs
 test_that("convert_to_mgh writes correct output for basic stats", {
   withr::local_seed(42)
+  withr::local_options(bigstatsr.downcast.warning = FALSE)
   n_verts <- 10
   n_terms <- 3
   n_obsvt <- 10

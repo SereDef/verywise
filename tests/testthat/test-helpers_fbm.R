@@ -58,12 +58,13 @@ test_that("build_output_fbms creates the standard set of containers", {
   expect_equal(dim(with_cov$cov), c(1, 10))
 })
 
-test_that("build_output_bks removes stale backing files", {
+test_that("build_output_fbm takes an explicit initial value", {
   path <- file.path(withr::local_tempdir(), "lh.area")
-  file.create(paste0(path, ".coef.bk"))
+  expect_equal(build_output_fbm(path, "XtY", 2, 3, init = 0)[], matrix(0, 2, 3))
+})
 
-  bks <- build_output_bks(path, c("coef", "se"), verbose = FALSE)
-
-  expect_equal(bks, c(coef = paste0(path, ".coef"), se = paste0(path, ".se")))
-  expect_no_file(paste0(path, ".coef.bk"))
+test_that("build_output_fbms can skip the residual container", {
+  path <- file.path(withr::local_tempdir(), "lh.area")
+  fbms <- build_output_fbms(path, 3, 10, n_resid = NULL, n_fit_stats = 5)
+  expect_named(fbms, c("coef", "se", "p", "mfit"))
 })

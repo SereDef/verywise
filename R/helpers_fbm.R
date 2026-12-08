@@ -6,7 +6,6 @@
 #   flag_cols_with_zero()
 #   flag_fbm_cols()
 #   flag_cols_with_na()
-#   build_output_bks()
 #   build_output_fbm()
 #   build_output_fbms()
 # =============================================================================
@@ -148,30 +147,14 @@ flag_cols_with_na <- function(X, n_cores = 1,
 }
 
 
-#' @title Generate a set of backing file (bk) names
-#' @keywords internal
-build_output_bks <- function(result_path, res_bk_names, verbose = TRUE) {
-
-  if (verbose) cli::cli_progress_step('Generate file-backed output containers', spinner=TRUE)
-
-  res_bk_paths <- paste(result_path, res_bk_names, sep = ".")
-
-  # Note: always remove backing files if they already exist
-  res_bk_files <- paste0(res_bk_paths, ".bk")
-
-  if (any(file.exists(res_bk_files))) {
-    vw_message("! overwriting existing results backing files.", verbose = verbose)
-    file.remove(res_bk_files[file.exists(res_bk_files)])
-  }
-  names(res_bk_paths) <- res_bk_names
-
-  return(res_bk_paths)
-}
-
-
-#' @title Generate a set of backing file (bk) names
-#' @keywords internal
-build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float', verbose = FALSE) {
+#' Create one output FBM, removing an old backing file of the same name
+#'
+#' @param type Name of the statistic; also sets the initial value (see the
+#'   code) unless `init` is given.
+#' @param init Optional initial value of every element.
+#' @noRd
+build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
+                             init = NULL, verbose = FALSE) {
 
   if (verbose) cli::cli_progress_step('Generate file-backed output containers', spinner=TRUE)
   
@@ -185,7 +168,7 @@ build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
                   unname(MTC_CLUST_NAMES),         # "mcz_clust", "rft_clust"
                   "tfce_clust")
 
-  init <- if (type %in% pval_types) {
+  init <- init %||% if (type %in% pval_types) {
     1
   } else if (type %in% zero_types) {
     0
@@ -215,13 +198,15 @@ build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
 #' @param result_path Base path of the output files.
 #' @param n_terms Number of (fixed effect) model terms.
 #' @param n_verts Number of vertices in the template.
-#' @param n_resid Number of residuals per vertex (i.e. observations used).
+#' @param n_resid Number of residuals per vertex (i.e. observations used), or
+#'   `NULL` for no residual container (e.g. [run_vw_fed_aggr()], which never
+#'   sees individual-level data).
 #' @param n_fit_stats Number of model fit statistics stored per vertex.
 #' @param with_cov Logical, whether to also create a covariance container.
 #' @param verbose Logical.
 #'
 #' @returns A named `list` of [bigstatsr::FBM] objects: `coef`, `se`, `p`,
-#'   `mfit`, `resid` and (optionally) `cov`.
+#'   `mfit`, (optionally) `resid` and (optionally) `cov`.
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -238,10 +223,14 @@ build_output_fbms <- function(result_path, n_terms, n_verts, n_resid,
     se   = build_output_fbm(result_path, "se",   nrow = n_terms, ncol = n_verts),
     p    = build_output_fbm(result_path, "p",    nrow = n_terms, ncol = n_verts),
     # Fit statistics
-    mfit = build_output_fbm(result_path, "mfit", nrow = n_fit_stats, ncol = n_verts),
-    # Residuals
-    resid = build_output_fbm(result_path, "resid", nrow = n_resid, ncol = n_verts)
+    mfit = build_output_fbm(result_path, "mfit", nrow = n_fit_stats, ncol = n_verts)
   )
+
+  # Residuals
+  if (!is.null(n_resid)) {
+    fbms$resid <- build_output_fbm(result_path, "resid", nrow = n_resid,
+                                   ncol = n_verts)
+  }
 
   # Covariance between two terms
   if (with_cov) {

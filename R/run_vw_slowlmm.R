@@ -194,40 +194,21 @@ run_vw_slowlmm <- function(
   vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
-  # Check user input ===========================================================
-  vw_message("User input validation and set-up", type='step', verbose = verbose)
-
-  # Path specifications
-  if (verbose) cli::cli_progress_step('Input and output paths', spinner=TRUE)
-  
-  subj_dir <- ensure_dir(subj_dir)
-  outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
-
-  ss_file <- check_ss_exists(subj_dir, hemi, measure, fs_template)
-
-  # Numeric input
-  if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
-
-  mtc <- check_mtc(mtc, call_fn = "run_vw_slowlmm")
-
-  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
-    n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
-    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
-
-  if (verbose) cli::cli_progress_done()
-
-  old_opts <- prepare_session(seed)
-  on.exit(options(old_opts), add = TRUE)
-
-  start.time <- Sys.time()
+  run <- start_pipeline("run_vw_slowlmm", subj_dir = subj_dir,
+    outp_dir = outp_dir, hemi = hemi, measure = measure,
+    fs_template = fs_template, mtc = mtc, seed = seed,
+    chunk_size = chunk_size, n_cores = n_cores, fwhm = fwhm,
+    mcz_thr = mcz_thr, cwp_thr = cwp_thr, FS_HOME = FS_HOME,
+    verbose = verbose)
+  outp_dir <- run$outp_dir
+  mtc <- run$mtc
+  n_cores <- run$n_cores
 
   # Read phenotype data (if not already loaded) ================================
-
   data_list <- load_pheno(pheno, formula = formula, folder_id = folder_id,
-                             verbose = verbose)
+                          verbose = verbose)
   rm(pheno)
 
-  # Extract first dataset
   data1 <- data_list[[1]]
 
   # Unpack model ===============================================================
@@ -236,58 +217,29 @@ run_vw_slowlmm <- function(
   fixed_terms <- unpack_formula(formula, data1)
 
   # Check that the stacks are not overwritten by mistake and
-  # Save the stack names (i.e. fixed terms) to a lookup file
+  # save the stack names (i.e. fixed terms) to a lookup file
   write_stack_names(fixed_terms, outp_dir)
 
-  folder_ids <- data1[, folder_id, drop=TRUE] # ensure this is always a character vector 
+  folder_ids <- data1[, folder_id, drop = TRUE]
 
-  # Read and clean vertex data =================================================
-  
-  vw_message("Brain data processing", type='step', verbose = verbose)
-  
-  ss_loc <- resolve_ss_dir(save_ss, outp_dir)
-  if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
-
-  ss <- get_supersubject(
-    subj_dir = subj_dir,
-    ss_file = ss_file,
-    folder_ids = folder_ids,
-    ss_dir = ss_loc$dir,
-    save_ss = ss_loc$save,
-    measure = measure,
-    hemi = hemi,
-    fs_template = fs_template,
-    n_cores = n_cores,
-    fwhm = fwhm,
+  # Brain data =================================================================
+  brain <- load_brain_data(data_list, folder_ids = folder_ids,
+    subj_dir = run$subj_dir, ss_file = run$ss_file, outp_dir = outp_dir,
+    save_ss = save_ss, measure = measure, hemi = hemi,
+    fs_template = fs_template, n_cores = n_cores, fwhm = fwhm,
     tolerate_surf_not_found = tolerate_surf_not_found,
-    verbose = verbose)
-
-  # Select the vertices to analyze and split them into chunks ==================
-  verts <- select_vertices(ss, hemi = hemi, fs_template = fs_template,
     apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
     verbose = verbose)
+  ss <- brain$ss
+  good_verts <- brain$good_verts
+  chunk_seq <- brain$chunk_seq
+  vw_n <- brain$n_verts
+  data_list <- brain$data_list
 
-  good_verts <- verts$good_verts
-  chunk_seq <- verts$chunk_seq
-  # Number of vertices
-  vw_n <- verts$n_verts
-
-  # Ensure phenotype and ss row order matches ==================================
-  data_list <- match_rows(ss_file = ss$bk, pheno = data_list,
-                               folder_ids = folder_ids)
-
-  data1 <- data_list[[1]]
-
-  # Number of terms (excluding random terms)
+  # Number of fixed terms, observations and (imputed) datasets
   fe_n <- length(fixed_terms)
-  # Number of participants*timepoint (long format)
-  n_obs <- nrow(data1)
-  # Number of (imputed) datasets
+  n_obs <- nrow(data_list[[1]])
   m <- length(data_list)
-
-  vw_message(c(">" = "Ready to run {.val {length(good_verts)}} models
-                     (split in {.val2 {length(chunk_seq)}} chunks)."),
-             verbose = verbose)
 
   vw_message("Statistical model fitting", type='step', verbose = verbose)
   
@@ -335,33 +287,17 @@ run_vw_slowlmm <- function(
   log_file <- paste0(result_path, ".issues.log") # Log model fitting issues
 
   # Parallel analyses ==========================================================
-
   progress_file <- paste0(result_path, ".progress.log")
-  on.exit(if (file.exists(progress_file)) file.remove(progress_file), add = TRUE)
 
-  # Progress bar setup # note progressr only works with doFuture not doParallel
-  if (verbose) {
-    cli::cli_progress_step("Fitting linear mixed models... this may take some time", spinner=TRUE)
-    vw_message(c("i"="Check the {.file {basename(progress_file)}} file for updates."))
-  }
-  with_parallel(n_cores = n_cores,
-    seed = seed,
+  run_chunks(chunk_seq, label = "linear mixed models",
+    progress_file = progress_file, n_cores = n_cores, seed = seed,
     verbose = verbose,
-    expr = {
-      foreach::foreach(chunk = chunk_seq,
-        .packages = c("bigstatsr"),
-        .export = c("fit_chunk_lmer", "fit_lmm", "pool_vertex", "pool_chunk",
-                    "init_progress_tracker", "update_progress_tracker")
-    ) %dopar% { # Only parallel if n_cores > 1
-
+    chunk_fun = function(chunk) {
       fit_chunk_lmer(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
-        fit_fun = fit_fun,
-        fbms = out, m = m, n_terms = fe_n,
-        log_file = log_file, progress_file = progress_file, verbose = verbose)
-    }
-  })
-
-  if (verbose) cli::cli_progress_done()
+        fit_fun = fit_fun, fbms = out, m = m, n_terms = fe_n,
+        log_file = log_file, progress_file = progress_file,
+        verbose = verbose)
+    })
 
   # Post-processing ============================================================
   vw_message("Post-processing", type='step', verbose = verbose)
@@ -373,11 +309,9 @@ run_vw_slowlmm <- function(
                  fixed_terms = fixed_terms,
                  random_terms = random_groups,
                  stat_names = c(names(out), pval_trans),
+                 save_resid = save_residuals,
                  verbose = verbose)
   on.exit(remove_files(result_bk), add = TRUE)
-
-  resid_mgh_path <- paste(result_path, "residuals.mgh", sep = ".")
-  if (!save_residuals) on.exit(file.remove(resid_mgh_path), add = TRUE)
 
   # Print summary (before the, possibly slow, correction step)
   model_fit_summary <- summarize_lmm_fit(fitstats = out$mfit,
@@ -390,7 +324,6 @@ run_vw_slowlmm <- function(
     result_path = result_path,
     outp_dir = outp_dir,
     term_names = fixed_terms,
-    stack_paths = paste0(result_path, ".stack", seq_along(fixed_terms)),
     hemi = hemi,
     fs_template = fs_template,
     n_verts = vw_n,
@@ -399,36 +332,31 @@ run_vw_slowlmm <- function(
     mcz_thr = mcz_thr,
     cwp_thr = cwp_thr,
     save_optional_cluster_info = save_optional_cluster_info,
-    mask = paste0(result_path, ".finalMask.mgh"),
     verbose = verbose)
 
   out <- corrected$out
 
   on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
-  end.time <- Sys.time()
+  finish_residuals(out, result_path, save_residuals, verbose = verbose)
 
-  yaml::write_yaml(
-    list(
-      'model'=model_desc,
-      'n_datasets'=m,
-      'n_observations'=n_obs,
-      'n_observations_effective'=n_obs_effective,
-      'n_groups'=as.list(random_groups),
-      'weights'=weights_desc,
-      'n_vertices'=as.integer(count_vertices(fs_template)),
-      'n_vertices_effective'=length(good_verts),
-      'model_fit' = model_fit_summary,
+  write_model_summary(paste0(result_path, ".model.summary.yml"),
+    fields = list(
+      model = model_desc,
+      n_datasets = m,
+      n_observations = n_obs,
+      n_observations_effective = n_obs_effective,
+      n_groups = as.list(random_groups),
+      weights = weights_desc,
+      n_vertices = as.integer(count_vertices(fs_template)),
+      n_vertices_effective = length(good_verts),
+      model_fit = model_fit_summary,
       # What was actually applied, which can differ from what was asked
       # for when a cluster method had no simulation table available
-      'multiple_testing_correction'= corrected$mtc,
-      'results'= corrected$results,
-      'cluster_correction' = corrected$cluster_correction,
-      'random_seed' = as.integer(seed),
-      'date'=as.character(Sys.Date()),
-      'computation_time_min'=difftime(end.time, start.time, units = "mins"),
-      'verywise_version'=as.character(utils::packageVersion('verywise'))),
-    file=paste0(result_path, ".model.summary.yml"), column.major = FALSE)
+      multiple_testing_correction = corrected$mtc,
+      results = corrected$results,
+      cluster_correction = corrected$cluster_correction),
+    seed = seed, start_time = run$start_time)
 
   vw_message("Done! :)", type='step', verbose = verbose)
 

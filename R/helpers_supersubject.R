@@ -8,6 +8,7 @@
 #   get_supersubject()
 #   probe_data_resolution()
 #   select_vertices()
+#   load_brain_data()
 #   match_rows()
 # =============================================================================
 
@@ -199,11 +200,16 @@ probe_data_resolution <- function(subj_surf_dir,
 #'
 #' @description
 #' Combines the cortical mask (see [mask_cortex()]) with a check for vertices
-#' that contain 0 values (see [flag_cols_with_zero()]), then splits the surviving
-#' vertices into chunks for (parallel) processing.
+#' that have no usable data, then splits the surviving vertices into chunks for
+#' (parallel) processing.
 #'
 #' @param ss The super-subject [bigstatsr::FBM].
 #' @param hemi,fs_template Hemisphere and FreeSurfer template.
+#' @param problem_verts Logical vector flagging the vertices without usable
+#'   data. Default: those of `ss` that contain 0 values (see
+#'   [flag_cols_with_zero()]). The pipelines that never see a super-subject
+#'   ([run_vw_meta()], [run_vw_fed_aggr()]) pass their own, with `ss = NULL`.
+#' @param step Progress message shown while selecting, or `NULL` for none.
 #' @param apply_cortical_mask Logical, whether to exclude non-cortical vertices.
 #' @param chunk_size Number of vertices per chunk.
 #' @param verbose Logical.
@@ -217,11 +223,15 @@ probe_data_resolution <- function(subj_surf_dir,
 #' @keywords internal
 #'
 select_vertices <- function(ss, hemi, fs_template,
-                               apply_cortical_mask = TRUE,
-                               chunk_size = 1000,
-                               verbose = TRUE) {
+                            apply_cortical_mask = TRUE,
+                            chunk_size = 1000,
+                            problem_verts = flag_cols_with_zero(ss, n_cores = 1L,
+                                                                verbose = verbose),
+                            step = 'Clean and chunk super-subject matrix',
+                            verbose = TRUE) {
 
-  if (verbose) cli::cli_progress_step('Clean and chunk super-subject matrix', spinner = TRUE)
+  show_step <- verbose && !is.null(step)
+  if (show_step) cli::cli_progress_step(step, spinner = TRUE)
 
   # Cortical mask
   is_cortex <- if (apply_cortical_mask) {
@@ -230,16 +240,72 @@ select_vertices <- function(ss, hemi, fs_template,
     rep(TRUE, as.integer(count_vertices(fs_template)))
   }
 
-  # Additionally check that there are no vertices that contain any 0s
-  problem_verts <- flag_cols_with_zero(ss, n_cores = 1L, verbose = verbose)
-
   good_verts <- which(!problem_verts & is_cortex)
 
-  if (verbose) cli::cli_progress_done()
+  if (show_step) cli::cli_progress_done()
 
   list(good_verts = good_verts,
        chunk_seq = make_chunk_sequence(good_verts, chunk_size = chunk_size),
        n_verts = length(is_cortex))
+}
+
+
+#' Get the brain data of a pipeline, ready for model fitting
+#'
+#' The "Brain data processing" step shared by the FreeSurfer pipelines: gets
+#' (or builds) the super-subject matrix, selects the vertices to fit, splits
+#' them into chunks and puts the phenotype rows in the order of the matrix.
+#'
+#' @param data_list List of phenotype data frames, see [load_pheno()].
+#' @param folder_ids Character vector of the subject folders, one per row.
+#' @param env Environment of the pipeline: a temporary super-subject is
+#'   removed when it exits.
+#' @inheritParams get_supersubject
+#' @inheritParams select_vertices
+#'
+#' @returns A `list` with the super-subject FBM `ss`, the `good_verts` to fit,
+#'   their `chunk_seq`, the total number of vertices `n_verts`, and the
+#'   reordered `data_list`.
+#'
+#' @noRd
+load_brain_data <- function(data_list, folder_ids, subj_dir, ss_file,
+                            outp_dir, save_ss, measure, hemi, fs_template,
+                            n_cores, fwhm, tolerate_surf_not_found,
+                            apply_cortical_mask, chunk_size, verbose = TRUE,
+                            env = parent.frame()) {
+
+  vw_message("Brain data processing", type = 'step', verbose = verbose)
+
+  ss_loc <- resolve_ss_dir(save_ss, outp_dir)
+  if (!ss_loc$save) defer(unlink(ss_loc$dir, recursive = TRUE), envir = env)
+
+  ss <- get_supersubject(
+    subj_dir = subj_dir,
+    ss_file = ss_file,
+    folder_ids = folder_ids,
+    ss_dir = ss_loc$dir,
+    save_ss = ss_loc$save,
+    measure = measure,
+    hemi = hemi,
+    fs_template = fs_template,
+    n_cores = n_cores,
+    fwhm = fwhm,
+    tolerate_surf_not_found = tolerate_surf_not_found,
+    verbose = verbose)
+
+  verts <- select_vertices(ss, hemi = hemi, fs_template = fs_template,
+    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
+    verbose = verbose)
+
+  # Ensure phenotype and super-subject row order match
+  data_list <- match_rows(ss_file = ss$bk, pheno = data_list,
+                          folder_ids = folder_ids)
+
+  vw_message(c(">" = "Ready to run {.val {length(verts$good_verts)}} models
+                     (split in {.val2 {length(verts$chunk_seq)}} chunks)."),
+             verbose = verbose)
+
+  c(list(ss = ss), verts, list(data_list = data_list))
 }
 
 

@@ -8,6 +8,7 @@
 #
 # Internal:
 #   fit_chunk_lmer()
+#   fit_chunk_closed_form()
 #   fit_chunk_lm()
 #   fit_chunk_lm_predictor()
 #   compute_vcov_entry_predictor()
@@ -112,16 +113,74 @@ fit_chunk_lmer <- function(chunk, chunk_seq, brain_data, fit_fun, fbms,
       cat(paste0(v, "\t", pooled_stats$warning, "\n"), file = log_file, append = TRUE)
     }
 
-    # Write results to their respective FBM
-    fbms$coef[, v] <- pooled_stats$coef
-    fbms$se[, v]   <- pooled_stats$se
-    fbms$p[, v]    <- pooled_stats$p # -1 * log10(pooled_stats$p) # convert later
-    fbms$mfit[, v] <- pooled_stats$mfit
-    fbms$resid[, v] <- pooled_stats$resid
-    if (!is.null(cov_eff)) fbms$cov[, v] <- pooled_stats$cov
+    write_chunk_results(fbms, v, pooled_stats)
   }
 
   invisible(NULL)
+}
+
+
+#' @title Fit one chunk of vertices with a closed-form model
+#'
+#' @description
+#' The inner loop shared by the closed-form pipelines ([run_vw_lm()] and
+#' [run_vw_fastlmm()]): reads the brain data of a chunk, skips (and logs)
+#' vertices with non-finite values, fits all the others at once through
+#' `fit_fun` and writes the statistics into their file-backed containers.
+#'
+#' Skipped vertices keep the initial values of the output containers (`NA` for
+#' estimates, 1 for p-values).
+#'
+#' @param chunk Integer vector of vertex indices.
+#' @param chunk_seq List of all chunks, for progress reporting.
+#' @param ss The super-subject FBM.
+#' @param keep_rows Rows of `ss` used by the model, see the model template.
+#' @param fit_fun Function of the `n_obs` x `n_vertices` brain data matrix
+#'   returning the chunk statistics, e.g. a call to [fit_chunk_lm()]. A logical
+#'   `ok` element, when present, flags the vertices that could be estimated.
+#' @param out Output FBMs, see [build_output_fbms()].
+#' @param log_file,progress_file Paths of the issues and progress logs.
+#' @param verbose Logical.
+#'
+#' @returns `NULL`, invisibly; results are written into `out`.
+#'
+#' @noRd
+fit_chunk_closed_form <- function(chunk, chunk_seq, ss, keep_rows, fit_fun,
+                                  out, log_file, progress_file,
+                                  verbose = TRUE) {
+
+  init_progress_tracker(chunk, chunk_seq,
+    progress_file = progress_file, verbose = verbose)
+
+  # One column per vertex, one row per (used) observation
+  Y <- ss[keep_rows, chunk, drop = FALSE]
+
+  # Skip (and log) vertices with non-finite brain data
+  is_ok <- is.finite(colSums(Y))
+
+  if (!all(is_ok)) {
+    cat(paste0(chunk[!is_ok], "\t",
+               "Non-finite values in the brain data, vertex skipped.\n",
+               collapse = ""), file = log_file, append = TRUE)
+    chunk <- chunk[is_ok]
+    Y <- Y[, is_ok, drop = FALSE]
+  }
+
+  if (!length(chunk)) return(invisible(NULL))
+
+  stats <- fit_fun(Y)
+
+  # With the brain as predictor, some vertices cannot be estimated (e.g. the
+  # brain measure is constant, or collinear with the covariates)
+  if (!is.null(stats$ok) && !all(stats$ok)) {
+    cat(paste0(chunk[!stats$ok], "\t",
+               "Brain exposure constant or collinear with the covariates,",
+               " vertex skipped.\n", collapse = ""),
+        file = log_file, append = TRUE)
+    chunk <- chunk[stats$ok]
+  }
+
+  write_chunk_results(out, chunk, stats)
 }
 
 

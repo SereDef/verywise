@@ -4,7 +4,13 @@
 \alias{load_pheno}
 \title{Load the phenotype data and transform it into a list of data.frames}
 \usage{
-load_pheno(pheno, formula, folder_id = "folder_id", verbose = TRUE)
+load_pheno(
+  pheno,
+  formula,
+  folder_id = "folder_id",
+  allow_imputed = TRUE,
+  verbose = TRUE
+)
 }
 \arguments{
 \item{pheno}{A \code{data.frame}, a (list of) imputed dataset(s), or a file path.}
@@ -15,10 +21,14 @@ load_pheno(pheno, formula, folder_id = "folder_id", verbose = TRUE)
 \code{NULL} to skip the \code{check_data_list()} validation (used by pipelines that
 do not read FreeSurfer directories).}
 
+\item{allow_imputed}{Logical. \code{FALSE} for pipelines that take a single
+dataset (\code{\link[=run_vw_fed_local]{run_vw_fed_local()}}): multiply imputed data is then an error.}
+
 \item{verbose}{Logical.}
 }
 \value{
-A \code{list} of \code{data.frame}s.
+A \code{list} of \code{data.frame}s (of length 1 when \code{allow_imputed} is
+\code{FALSE}).
 }
 \description{
 Reads the phenotype from file (when \code{pheno} is a path), normalizes single

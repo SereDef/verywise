@@ -10,6 +10,8 @@ select_vertices(
   fs_template,
   apply_cortical_mask = TRUE,
   chunk_size = 1000,
+  problem_verts = flag_cols_with_zero(ss, n_cores = 1L, verbose = verbose),
+  step = "Clean and chunk super-subject matrix",
   verbose = TRUE
 )
 }
@@ -22,6 +24,13 @@ select_vertices(
 
 \item{chunk_size}{Number of vertices per chunk.}
 
+\item{problem_verts}{Logical vector flagging the vertices without usable
+data. Default: those of \code{ss} that contain 0 values (see
+\code{\link[=flag_cols_with_zero]{flag_cols_with_zero()}}). The pipelines that never see a super-subject
+(\code{\link[=run_vw_meta]{run_vw_meta()}}, \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}}) pass their own, with \code{ss = NULL}.}
+
+\item{step}{Progress message shown while selecting, or \code{NULL} for none.}
+
 \item{verbose}{Logical.}
 }
 \value{
@@ -31,8 +40,8 @@ chunks (see \code{\link[=make_chunk_sequence]{make_chunk_sequence()}}) and the t
 }
 \description{
 Combines the cortical mask (see \code{\link[=mask_cortex]{mask_cortex()}}) with a check for vertices
-that contain 0 values (see \code{\link[=flag_cols_with_zero]{flag_cols_with_zero()}}), then splits the surviving
-vertices into chunks for (parallel) processing.
+that have no usable data, then splits the surviving vertices into chunks for
+(parallel) processing.
 }
 \author{
 Serena Defina, 2026.

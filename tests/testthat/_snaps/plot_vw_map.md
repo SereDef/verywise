@@ -12,8 +12,8 @@
       plot_vw_map(res_dir, term = "__no_such_term__")
     Condition
       Error in `plot_vw_map()`:
-      ! Term "__no_such_term__" not found in 'stack_names.txt'.
-      i Available terms: "(Intercept)", "sexMale", "age", or "wisdom"
+      x Term "__no_such_term__" is not in 'stack_names.txt'.
+      i Available terms: "(Intercept)", "sexMale", "age", or "wisdom".
 
 # errors when coef file is missing for requested hemisphere
 

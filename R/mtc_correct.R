@@ -84,7 +84,8 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' @param result_path Base path of the output files.
 #' @param outp_dir Output directory of the analysis.
 #' @param term_names Character vector of model term names (for the summary).
-#' @param stack_paths Character vector of stack paths to correct.
+#' @param stack_paths Character vector of stack paths to correct. Default: one
+#'   per term, `<result_path>.stack<i>`.
 #' @param hemi,fs_template Hemisphere and FreeSurfer template.
 #' @param n_verts Number of vertices in the template.
 #' @param fwhm Smoothness estimate. If `NULL` (default) it is estimated from the
@@ -97,7 +98,8 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' @param save_optional_cluster_info Logical, see [compute_clusters()].
 #' @param clust_names Named character vector mapping method to output container
 #'   name. Defaults to `MTC_CLUST_NAMES`.
-#' @param mask Optional mask file passed to `mri_surfcluster`.
+#' @param mask Mask file passed to `mri_surfcluster`, or `NULL`. Default:
+#'   `<result_path>.finalMask.mgh`, written by the smoothness estimation.
 #' @param remove_clust_bk Logical, whether the cluster backing files should be
 #'   listed for deletion. `FALSE` in [run_vw_meta()], which keeps them.
 #' @param remove_masks Logical, whether to also delete the mask files. Defaults
@@ -129,14 +131,16 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' @keywords internal
 #'
 correct_and_summarize <- function(out, mtc, result_path, outp_dir,
-                                     term_names, stack_paths,
+                                     term_names,
+                                     stack_paths = paste0(result_path, ".stack",
+                                                          seq_along(term_names)),
                                      hemi, fs_template, n_verts,
                                      fwhm = NULL, good_verts = NULL,
                                      FS_HOME = Sys.getenv("FREESURFER_HOME"),
                                      mcz_thr = 30, cwp_thr = 0.025,
                                      save_optional_cluster_info = FALSE,
                                      clust_names = MTC_CLUST_NAMES,
-                                     mask = NULL,
+                                     mask = paste0(result_path, ".finalMask.mgh"),
                                      remove_clust_bk = TRUE,
                                      remove_masks = !save_optional_cluster_info,
                                      extra_info = NULL,

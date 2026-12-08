@@ -23,6 +23,7 @@
 #   vw_tfce_threshold()
 # Internal:
 #   correct_tfce()
+#   run_tfce()
 #   compute_tfce_dh()
 #   compute_perm_pvalue()
 #   report_perm_clusters()
@@ -379,6 +380,39 @@ correct_tfce <- function(out, ss, model_template, fixed_terms, control,
                    'H' = control$H,
                    'n_steps' = control$n_steps,
                    'p_threshold' = control$p))
+}
+
+
+#' Apply TFCE when `mtc` asks for it
+#'
+#' The pipeline step around [correct_tfce()]: a no-op unless `"tfce"` is in
+#' `mtc`, otherwise it loads the mesh edges and runs the correction.
+#'
+#' @returns The `list` of [correct_tfce()]; without TFCE, `out` unchanged and
+#'   empty `info` and `results`.
+#'
+#' @noRd
+run_tfce <- function(out, mtc, control, ss, model_template, fixed_terms,
+                     good_verts, chunk_seq, hemi, fs_template, FS_HOME,
+                     result_path, n_verts, n_cores = 1, seed = 3108,
+                     verbose = TRUE) {
+
+  if (!"tfce" %in% mtc) return(list(out = out, info = '', results = ''))
+
+  correct_tfce(out = out,
+    ss = ss,
+    model_template = model_template,
+    fixed_terms = fixed_terms,
+    control = control,
+    good_verts = good_verts,
+    chunk_seq = chunk_seq,
+    edges = get_mesh_edges(fs_template = fs_template, hemi = hemi,
+                           FS_HOME = FS_HOME, verbose = FALSE),
+    result_path = result_path,
+    n_verts = n_verts,
+    n_cores = n_cores,
+    seed = seed,
+    verbose = verbose)
 }
 
 
@@ -791,23 +825,7 @@ vw_tfce_threshold <- function(res_dir, hemi, measure, term, p = 0.05,
   result_path <- file.path(res_dir, paste(hemi, measure, sep = "."))
 
   # Which stack does this term live in?
-  stack_file <- file.path(res_dir, "stack_names.txt")
-
-  if (!file.exists(stack_file)) {
-    vw_error(c("x" = "Cannot find {.file stack_names.txt} in {.file {res_dir}}.",
-               "i" = "Is this a {.pkg verywise} results directory?"))
-  }
-
-  stacks <- utils::read.table(stack_file, header = TRUE, sep = "\t",
-                              stringsAsFactors = FALSE)
-
-  if (!term %in% stacks$stack_name) {
-    vw_error(c("x" = "Term {.val {term}} is not in {.file stack_names.txt}.",
-               "i" = "Available: {.or {.val {stacks$stack_name}}}."))
-  }
-
-  k <- stacks[stacks$stack_name == term, "stack_number"]
-  stack_path <- paste0(result_path, ".stack", k)
+  stack_path <- paste(result_path, find_stack(res_dir, term), sep = ".")
 
   perm_file <- paste0(stack_path, ".tfce.perm.rds")
 

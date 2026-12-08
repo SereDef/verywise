@@ -117,7 +117,7 @@
     Condition
       Error in `vw_tfce_threshold()`:
       x Term "nonexistent_term" is not in 'stack_names.txt'.
-      i Available: "(Intercept)", "sexMale", or "age".
+      i Available terms: "(Intercept)", "sexMale", or "age".
 
 # TFCE requires tfce_control naming valid terms
 

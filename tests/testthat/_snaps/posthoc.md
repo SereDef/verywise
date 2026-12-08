@@ -23,8 +23,8 @@
       "wisdom", "area", "lh")
     Condition
       Error in `extract_cluster_stats()`:
-      ! Cannot find 'stack_names.txt' in '<fs7>'.
-      i Results folder is incorrect or corrupted.
+      x Cannot find 'stack_names.txt' in '<fs7>'.
+      i Is this a verywise results directory?
 
 # extract_cluster_stats with invalid term
 
@@ -33,7 +33,8 @@
         "results"), "invalid_term", "thickness", "lh")
     Condition
       Error in `extract_cluster_stats()`:
-      ! Term "invalid_term" not found in 'stack_names.txt'.
+      x Term "invalid_term" is not in 'stack_names.txt'.
+      i Available terms: "(Intercept)", "sexMale", "age", or "wisdom".
 
 # extract_cluster_stats finds the cluster map of the requested mtc
 

@@ -8,6 +8,7 @@
 # Internal:
 #   estimate_smoothness()
 #   correct_clusters()
+#   read_fwhm()
 #   clamp_fwhm()
 #   find_csd_table()
 # =============================================================================
@@ -187,7 +188,7 @@ estimate_fwhm <- function(result_path,
           stdout = if (verbose) "" else FALSE)
 
   fwhm <- tryCatch(
-    round(as.numeric(utils::read.table(fwhm_estim_path))),
+    round(read_fwhm(fwhm_estim_path)),
     error = function(e) {
       vw_message(c("!" = "{.code mris_fwhm} did not run correctly.",
                    "i" = "Expected its output in {.file {fwhm_estim_path}}."),
@@ -196,6 +197,15 @@ estimate_fwhm <- function(result_path,
     })
 
   return(fwhm)
+}
+
+
+#' Read a smoothness estimate written by `mris_fwhm`
+#' @param file Path of a `.fwhm.dat` file.
+#' @returns The FWHM, in mm.
+#' @noRd
+read_fwhm <- function(file) {
+  scan(file, what = numeric(), n = 1L, quiet = TRUE)
 }
 
 

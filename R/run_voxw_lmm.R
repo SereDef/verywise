@@ -264,8 +264,9 @@ run_voxw_lmm <- function(
     tmp_y = ss[, 1], measure = measure, weights = weights,
     lmm_control = lmm_control, REML = REML, verbose = verbose)
   
-  n_random_groups <- summary(model_template[[1]])$ngrps; storage.mode(n_random_groups) <- "integer"
-  n_obs_effective <- sapply(model_template, stats::nobs)
+  tpl <- describe_lmm_template(model_template)
+  n_random_groups <- tpl$n_groups
+  n_obs_effective <- tpl$n_obs_effective
 
   weights_desc <- describe_weights(weights, stats::weights(model_template[[1]]))
 
@@ -274,12 +275,6 @@ run_voxw_lmm <- function(
       verbose = verbose)
   }
 
-  if (length(unique(n_obs_effective)) > 1) {
-    vw_error('Missing pattern is inconsistent across imputations.')
-  } else {
-    n_obs_effective <- n_obs_effective[1]
-  }
-  
   vw_message(c("i"= "model includes {.val2 {fe_n}} fixed parameters and {.val2 {n_random_groups}} groups"), 
     verbose = verbose)
 
@@ -298,33 +293,20 @@ run_voxw_lmm <- function(
   # Parallel analyses ==========================================================
 
   progress_file <- paste0(result_path, ".progress.log")
-  on.exit(if(file.exists(progress_file)) file.remove(progress_file), add = TRUE)
 
-  # Progress bar setup # note progressr only works with doFuture not doParallel
-  if (verbose) {
-    cli::cli_progress_step("Fitting linear mixed models... this may take some time", spinner=TRUE)
-    vw_message(c("i"="Check the {.file {basename(progress_file)}} file for updates."))
-  }
-  with_parallel(n_cores = n_cores, 
-    seed = seed,
-    verbose = verbose, 
-    expr = {
-      foreach::foreach(chunk = chunk_seq,
-        .packages = c("bigstatsr"),
-        .export = c("fit_chunk_lmer", "refit_lmm", "pool_vertex", "pool_chunk",
-                    "init_progress_tracker", "update_progress_tracker")
-    ) %dopar% { # Only parallel if n_cores > 1
+  # Loop through imputed datasets and refit the cached template at each voxel
+  fit_fun <- function(y) lapply(model_template, refit_lmm, y = y,
+                                cov_eff = NULL)
 
+  run_chunks(chunk_seq, label = "linear mixed models",
+    progress_file = progress_file, n_cores = n_cores, seed = seed,
+    verbose = verbose,
+    chunk_fun = function(chunk) {
       fit_chunk_lmer(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
-        # Loop through imputed datasets and run analyses
-        fit_fun = function(y) lapply(model_template, refit_lmm, y = y,
-                                     cov_eff = NULL),
-        fbms = out, m = m, n_terms = fe_n,
-        log_file = log_file, progress_file = progress_file, verbose = verbose)
-    }
-  })
-
-  if (verbose) cli::cli_progress_done()
+        fit_fun = fit_fun, fbms = out, m = m, n_terms = fe_n,
+        log_file = log_file, progress_file = progress_file,
+        verbose = verbose)
+    })
 
   # Post-processing ==========================================================
   vw_message("Post-processing", type='step', verbose = verbose)
@@ -352,25 +334,19 @@ run_voxw_lmm <- function(
     on.exit(remove_files(out$resid$backingfile), add = TRUE)
   }
 
-  end.time <- Sys.time()
-
-  yaml::write_yaml(
-    list(
-      'model'=model_desc,
-      'n_datasets'=m,
-      'n_observations'=n_obs,
-      'n_observations_effective'=n_obs_effective,
-      'n_groups'=as.list(n_random_groups),
-      'weights'=weights_desc,
-      'n_voxels'=brain_template,
-      'n_voxels_effective'=length(good_voxels),
-      'model_fit' = model_fit_summary,
-      'results'= model_res_summary,
-      'random_seed' = as.integer(seed),
-      'date'=as.character(Sys.Date()),
-      'computation_time_min'=difftime(end.time, start.time, units = "mins"),
-      'verywise_version'=as.character(utils::packageVersion('verywise'))),
-    file=paste0(result_path, ".model.summary.yml"), column.major = FALSE)
+  write_model_summary(paste0(result_path, ".model.summary.yml"),
+    fields = list(
+      model = model_desc,
+      n_datasets = m,
+      n_observations = n_obs,
+      n_observations_effective = n_obs_effective,
+      n_groups = as.list(n_random_groups),
+      weights = weights_desc,
+      n_voxels = brain_template,
+      n_voxels_effective = length(good_voxels),
+      model_fit = model_fit_summary,
+      results = model_res_summary),
+    seed = seed, start_time = start.time)
 
   vw_message("Done! :)", type='step', verbose = verbose)
 

@@ -210,57 +210,26 @@ run_vw_fed_local <- function(
   old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
-  if (verbose) cli::cli_process_done()
+  if (verbose) cli::cli_progress_done()
 
   # Read phenotype data (if not already loaded) ================================
-  
-  if (verbose) cli::cli_progress_step('Load and transform phenotype', spinner=TRUE)
+  pheno <- load_pheno(pheno, formula = formula, folder_id = folder_id,
+                      allow_imputed = FALSE, verbose = verbose)[[1]]
 
-  if (is.character(pheno)) pheno <- read_pheno_file(pheno)
+  folder_ids <- pheno[, folder_id, drop = TRUE]
 
-  # Check that "folder_id" and all variables specified in the formula are
-  # present in the data
-  check_data_frame(pheno, folder_id, formula)
-
-  if (verbose) cli::cli_progress_done()
-  
-  vw_message(" * Phenotype dimensions:
-             {.val2 { nrow(pheno) }} x {.val2 { ncol(pheno) }}.", verbose = verbose)
-  
-  folder_ids <- pheno[, folder_id, drop=TRUE] # ensure this is always a character vector 
-
-  # Read and clean vertex data =================================================
-  
-  vw_message("Brain data processing", type='step', verbose = verbose)
-  
-  ss_loc <- resolve_ss_dir(save_ss, outp_dir)
-  if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
-
-  ss <- get_supersubject(
-    subj_dir = subj_dir,
-    ss_file = ss_file,
-    folder_ids = folder_ids,
-    ss_dir = ss_loc$dir,
-    save_ss = ss_loc$save,
-    measure = measure,
-    hemi = hemi,
-    fs_template = fs_template,
-    n_cores = n_cores,
-    fwhm = fwhm,
+  # Brain data =================================================================
+  brain <- load_brain_data(pheno, folder_ids = folder_ids,
+    subj_dir = subj_dir, ss_file = ss_file, outp_dir = outp_dir,
+    save_ss = save_ss, measure = measure, hemi = hemi,
+    fs_template = fs_template, n_cores = n_cores, fwhm = fwhm,
     tolerate_surf_not_found = tolerate_surf_not_found,
+    apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
     verbose = verbose)
-
-  # Select the vertices to analyze and split them into chunks ==================
-  verts <- select_vertices(ss, hemi = hemi, fs_template = fs_template,
-    apply_cortical_mask = apply_cortical_mask,
-    chunk_size = chunk_size, verbose = verbose)
-
-  good_verts <- verts$good_verts
-  chunk_seq <- verts$chunk_seq
-
-  # Ensure phenotype and ss row order matches ==================================
-  pheno <- match_rows(ss_file = ss$bk, pheno = pheno, folder_ids = folder_ids)
-
+  ss <- brain$ss
+  good_verts <- brain$good_verts
+  chunk_seq <- brain$chunk_seq
+  pheno <- brain$data_list
 
   # Unpack model ===============================================================
   vw_message("Local summary stats extraction", type='step', verbose = verbose)
@@ -297,22 +266,15 @@ run_vw_fed_local <- function(
   # Prepare FBM output =========================================================
   
   # Number of vertices
-  vw_n <- verts$n_verts
+  vw_n <- brain$n_verts
 
   result_path <- file.path(outp_dir, paste(site_name, hemi, measure, sep = "."))
 
-  # Temporary output matrices
-  res_bk_names <- c("XtY", "psumsY") # 1tY and YtY
-  res_bk_paths <- build_output_bks(result_path, res_bk_names = res_bk_names,
-                                   verbose = verbose)
-
-  fbm_precision <- "float" # single precision – 32 bits
-
-  XtY <- bigstatsr::FBM(p, vw_n, init = 0, type = fbm_precision,
-                        backingfile = res_bk_paths["XtY"]) 
-  psumsY <- bigstatsr::FBM(2, vw_n, init = 0, type = fbm_precision,
-                        backingfile = res_bk_paths["psumsY"])
-  
+  # Sums over observations, accumulated per vertex (0 = no data)
+  XtY <- build_output_fbm(result_path, "XtY", nrow = p, ncol = vw_n, init = 0,
+                          verbose = verbose)
+  psumsY <- build_output_fbm(result_path, "psumsY", nrow = 2, ncol = vw_n,
+                             init = 0)  # 1'Y and Y'Y
 
   # Parallel analyses ==========================================================
  

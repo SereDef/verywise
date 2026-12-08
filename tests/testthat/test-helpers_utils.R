@@ -82,3 +82,25 @@ test_that("write_stack_names writes or validates stack_names.txt", {
   expect_snapshot(error = TRUE, transform = scrub_snapshot, write_stack_names(fixed_terms, tmp))
 })
 
+
+
+test_that("find_stack looks a term up in stack_names.txt", {
+  dir <- withr::local_tempdir()
+  write_stack_names(c("(Intercept)", "age"), dir)
+
+  expect_equal(find_stack(dir, "age"), "stack2")
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, find_stack(dir, "sex"))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot,
+                  find_stack(withr::local_tempdir(), "age"))
+})
+
+test_that("write_model_summary appends the run information", {
+  file <- withr::local_tempfile(fileext = ".yml")
+  write_model_summary(file, list(model = "y ~ x"), seed = 1,
+                      start_time = Sys.time())
+  res <- yaml::read_yaml(file)
+
+  expect_named(res, c("model", "random_seed", "date", "computation_time_min",
+                      "verywise_version"))
+  expect_equal(res$random_seed, 1L)
+})

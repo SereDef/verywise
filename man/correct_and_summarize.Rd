@@ -10,7 +10,7 @@ correct_and_summarize(
   result_path,
   outp_dir,
   term_names,
-  stack_paths,
+  stack_paths = paste0(result_path, ".stack", seq_along(term_names)),
   hemi,
   fs_template,
   n_verts,
@@ -21,7 +21,7 @@ correct_and_summarize(
   cwp_thr = 0.025,
   save_optional_cluster_info = FALSE,
   clust_names = MTC_CLUST_NAMES,
-  mask = NULL,
+  mask = paste0(result_path, ".finalMask.mgh"),
   remove_clust_bk = TRUE,
   remove_masks = !save_optional_cluster_info,
   extra_info = NULL,
@@ -41,7 +41,8 @@ Cluster containers are added to it under the names in \code{clust_names}.}
 
 \item{term_names}{Character vector of model term names (for the summary).}
 
-\item{stack_paths}{Character vector of stack paths to correct.}
+\item{stack_paths}{Character vector of stack paths to correct. Default: one
+per term, \verb{<result_path>.stack<i>}.}
 
 \item{hemi, fs_template}{Hemisphere and FreeSurfer template.}
 
@@ -63,7 +64,8 @@ needed when \code{fwhm} is \code{NULL}.}
 \item{clust_names}{Named character vector mapping method to output container
 name. Defaults to \code{MTC_CLUST_NAMES}.}
 
-\item{mask}{Optional mask file passed to \code{mri_surfcluster}.}
+\item{mask}{Mask file passed to \code{mri_surfcluster}, or \code{NULL}. Default:
+\verb{<result_path>.finalMask.mgh}, written by the smoothness estimation.}
 
 \item{remove_clust_bk}{Logical, whether the cluster backing files should be
 listed for deletion. \code{FALSE} in \code{\link[=run_vw_meta]{run_vw_meta()}}, which keeps them.}

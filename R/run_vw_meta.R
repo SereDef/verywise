@@ -178,25 +178,7 @@ run_vw_meta <- function(term,
   stack_paths <- vapply(seq_len(n_studies), function(s) {
   
     res_dir <- ensure_dir(res_dirs[s])
-    s_term <- term[s]
-    
-    # Find term stack index
-    stack_file <- file.path(res_dir, "stack_names.txt")
-    
-    if (!file.exists(stack_file)) {
-      vw_error("Cannot find `stack_names.txt` in {.file {res_dir}}")
-    }
-    
-    stack_ids <- utils::read.table(stack_file, header = TRUE, sep = "\t", stringsAsFactors = FALSE)
-    
-    if (!s_term %in% stack_ids$stack_name) {
-      vw_error("Term {.warn {s_term}} not found in {.file {res_dir}/stack_names.txt}")
-    }
-
-    s_stack <- paste0('stack', stack_ids[stack_ids$stack_name == s_term, 'stack_number'])
-    
-    # Return the constructed file path to vapply
-    file.path(res_dir, paste(hemi, measure, s_stack, sep = '.'))
+    file.path(res_dir, paste(hemi, measure, find_stack(res_dir, term[s]), sep = '.'))
     
   }, FUN.VALUE = character(1), USE.NAMES = FALSE)
 
@@ -215,7 +197,7 @@ run_vw_meta <- function(term,
   if (any(MTC_CLUSTER_METHODS %in% mtc)) {
 
     fwhms <- vapply(res_dirs, function(s) {
-      as.numeric(readLines(file.path(s, paste(hemi, measure, 'fwhm.dat', sep='.'))))
+      read_fwhm(file.path(s, paste(hemi, measure, 'fwhm.dat', sep = '.')))
     }, FUN.VALUE = numeric(1), USE.NAMES = FALSE)
 
     fwhm <- mean(fwhms)
@@ -223,10 +205,7 @@ run_vw_meta <- function(term,
     vw_message(c("i"="Average smoothness = {.val {fwhm}}", " "="input values {fwhms}"))
   }
 
-  # Cortical mask
-  is_cortex <- mask_cortex(hemi = hemi, fs_template = fs_template)
-
-  n_verts <- length(is_cortex)
+  n_verts <- as.integer(count_vertices(fs_template))
 
   if (verbose) cli::cli_progress_done()
 
@@ -258,12 +237,13 @@ run_vw_meta <- function(term,
   s_vw <- build_output_fbm(result_path, "meta.se", nrow = 1, ncol = n_verts)
   p_vw <- build_output_fbm(result_path, "meta.p", nrow = 1, ncol = n_verts)
   
-  # Only process vertex where more than one study has estimate
-  problem_verts <- flag_cols_with_na(ef_vw, n_cores = 1L, verbose = verbose)
+  # Only process cortical vertices where every study has an estimate
+  verts <- select_vertices(NULL, hemi = hemi, fs_template = fs_template,
+    chunk_size = chunk_size, step = NULL, verbose = verbose,
+    problem_verts = flag_cols_with_na(ef_vw, n_cores = 1L, verbose = verbose))
 
-  good_verts <- which(!problem_verts & is_cortex); rm(problem_verts)
-
-  chunk_seq <- make_chunk_sequence(good_verts, chunk_size = chunk_size)
+  good_verts <- verts$good_verts
+  chunk_seq <- verts$chunk_seq
 
   vw_message(c(">" = "Ready to meta-analyze {.val {length(good_verts)}} vertices 
                      (split in {.val2 {length(chunk_seq)}} chunks)."),
@@ -381,24 +361,20 @@ run_vw_meta <- function(term,
 
   on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
-  yaml::write_yaml(
-    list(
-      'n_studies'=n_studies,
-      'study_weights'=study_weights,
-      'n_vertices'=n_verts,
-      'n_vertices_effective'=length(good_verts),
+  write_model_summary(paste0(result_path, ".meta.summary.yml"),
+    fields = list(
+      n_studies = n_studies,
+      study_weights = study_weights,
+      n_vertices = n_verts,
+      n_vertices_effective = length(good_verts),
       # What was actually applied, which can differ from what was asked
       # for when a cluster method had no simulation table available
-      'multiple_testing_correction'= corrected$mtc,
-      'results'= corrected$results,
-      'cluster_correction' = corrected$cluster_correction,
-      'meta_method'=meta_method,
-      'meta_pvalue'=meta_pvalue,
-      'random_seed' = as.integer(seed),
-      'date'=as.character(Sys.Date()),
-      'metafor_version'=as.character(utils::packageVersion('metafor')),
-      'verywise_version'=as.character(utils::packageVersion('verywise'))),
-    file=paste0(result_path, ".meta.summary.yml"), column.major = FALSE)
+      multiple_testing_correction = corrected$mtc,
+      results = corrected$results,
+      cluster_correction = corrected$cluster_correction,
+      meta_method = meta_method,
+      meta_pvalue = meta_pvalue),
+    seed = seed, packages = c("metafor", "verywise"))
 
 
   vw_message("Done! :)", type='step', verbose = verbose)

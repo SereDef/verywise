@@ -61,18 +61,7 @@ extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
     vw_error("Super-subject directory does not exist: {.path {ss_dir}}")
 
   # Find term stack index
-  stack_file <- file.path(res_dir, "stack_names.txt")
-  if (!file.exists(stack_file)) {
-    vw_error(c("Cannot find {.file stack_names.txt} in {.path {res_dir}}.",
-               "i" = "Results folder is incorrect or corrupted."))
-  }
-  # Read existing file
-  stack_ids <- utils::read.table(stack_file, header = TRUE, sep = "\t", stringsAsFactors = FALSE)
-  if (!term %in% stack_ids$stack_name) {
-    vw_error("Term {.val {term}} not found in {.file stack_names.txt}.")
-  }
-  # Extract stack
-  stack <- paste0('stack', stack_ids[ stack_ids$stack_name == term, 'stack_number'])
+  stack <- find_stack(res_dir, term)
 
   # Cluster map written by the requested correction. The sign of the test is
   # not fixed (it is "abs" by default), so it is matched rather than assumed

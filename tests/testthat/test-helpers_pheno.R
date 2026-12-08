@@ -28,3 +28,11 @@ test_that("read_pheno_file throws error if file is not found", {
   expect_snapshot(error = TRUE, transform = scrub_snapshot, read_pheno_file("non_existent_file.txt"))
 })
 
+
+
+test_that("load_pheno can refuse imputed data", {
+  data_list <- list(make_long(), make_long())
+  expect_snapshot(error = TRUE, transform = scrub_snapshot,
+    load_pheno(data_list, formula = vw_area ~ age, folder_id = NULL,
+               allow_imputed = FALSE, verbose = FALSE))
+})
