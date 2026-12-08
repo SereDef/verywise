@@ -1,4 +1,4 @@
-skip_if_no_freesurfer <- function() {
+skip_if_no_freesurfer <- function(env = parent.frame()) {
   fs_home_bk <- "/Applications/freesurfer/7.4.1"  # mac only fallback
 
   fs_home <- if (dir.exists(fs_home_bk)) fs_home_bk else {
@@ -16,7 +16,8 @@ skip_if_no_freesurfer <- function() {
   # silently fall back to downloading nilearn meshes -- which is a different
   # code path than the one these tests (and their snapshots) describe.
   # Note: `R CMD check` does not pass FREESURFER_HOME on to the test process.
-  Sys.setenv(FREESURFER_HOME = fs_home)
+  # The variable is restored when the calling test ends.
+  withr::local_envvar(FREESURFER_HOME = fs_home, .local_envir = env)
 
   invisible(fs_home)
 }

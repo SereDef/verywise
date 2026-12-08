@@ -1,55 +1,18 @@
-
-# ==============================================================================
-# Shared fixtures
-# ==============================================================================
-
-subj_dir <- test_path("fixtures", "fs3")
-
-pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
-folder_ids <- pheno$folder_id
-
-# Where *this* file writes its super-subjects.
-#
-# NOTE: deliberately not `fixtures/fs3/ss`. That directory is a committed,
-# read-only fixture: six other test files attach the super-subject in it rather
-# than rebuilding one, so a test that writes there silently replaces an input
-# the rest of the suite depends on (and leaves the working tree dirty). Building
-# it here instead costs ~0.2 s at this fixture's size.
-#
-# File-scoped, *not* per-test: the `save_rds = TRUE` block below writes the
-# super-subject that the `subset_supersubject` tests later read back with
-# `big_attach()`, so it has to outlive the test that creates it.
-supsubj_dir <- withr::local_tempdir(.local_envir = teardown_env())
-measure <- "area"
-hemi <- "lh"
-n_cores <- 1
-fwhmc <- "fwhm10"
-fs_template <- "fsaverage3"
-error_cutoff <- 2
-
-supsubj_file <- paste(hemi, measure, fs_template, "supersubject.rds", sep='.')
-
-# Helper function to remove output files
-# cleanup_output <- function(supsubj_dir, hemi, measure, fs_template) {
-#   pattern <- paste0(hemi, "\\.", measure, "\\.", fs_template, ".*")
-#   files <- list.files(supsubj_dir, pattern = pattern, full.names = TRUE)
-#   file.remove(files)
-# }
-
-
-subj_dir_fa <- file.path(subj_dir, "..", "fs7")
-supsubj_dir_fa  <- file.path(subj_dir_fa, "ss")
-supsubj_file_fa <- paste(hemi, measure, "fsaverage", "supersubject.rds", sep = ".")
-
-folder_ids_fa <- read.csv(file.path(subj_dir_fa, "phenotype.csv"))$folder_id
-
 # ==============================================================================
 # build_supersubject
 # ==============================================================================
 
 test_that("build_supersubject returns FBM with correct dimensions for valid input", {
-
-  # cleanup_output(supsubj_dir, hemi, measure, fs_template)
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- withr::local_tempdir()
+  measure <- "area"
+  hemi <- "lh"
+  n_cores <- 1
+  fwhmc <- "fwhm10"
+  fs_template <- "fsaverage3"
+  error_cutoff <- 2
 
   ss <- build_supersubject(
     subj_dir = subj_dir,
@@ -70,16 +33,22 @@ test_that("build_supersubject returns FBM with correct dimensions for valid inpu
 })
 
 test_that("build_supersubject errors if missing folders exceed error_cutoff", {
-
-  # skip_on_os("windows")
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- withr::local_tempdir()
+  measure <- "area"
+  hemi <- "lh"
+  n_cores <- 1
+  fs_template <- "fsaverage3"
+  error_cutoff <- 2
 
   too_many_missing_folders <- folder_ids
   too_many_missing_folders[1:3] <- c("site1/missing_sub1",
                                      "site1/missing_sub2",
                                      "site1/missing_sub3")
 
-  expect_error(
-    build_supersubject(
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, build_supersubject(
       subj_dir = subj_dir,
       folder_ids = too_many_missing_folders,
       supsubj_dir = supsubj_dir,
@@ -90,14 +59,19 @@ test_that("build_supersubject errors if missing folders exceed error_cutoff", {
       error_cutoff = error_cutoff,
       save_rds = FALSE,
       verbose = FALSE
-    ),
-    regexp = "observations specified in phenotype were.*not found"
-  )
+    ))
 })
 
 test_that("build_supersubject warns and continues if missing folders under cutoff", {
-
-  # skip_on_os("windows")
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- withr::local_tempdir()
+  measure <- "area"
+  hemi <- "lh"
+  n_cores <- 1
+  fs_template <- "fsaverage3"
+  error_cutoff <- 2
 
   some_missing_folders <- folder_ids
   some_missing_folders[1] <- "site1/missing_sub1"
@@ -120,6 +94,15 @@ test_that("build_supersubject warns and continues if missing folders under cutof
 })
 
 test_that("build_supersubject keeps every issue of a build in its log, and resets it on rebuild", {
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  measure <- "area"
+  hemi <- "lh"
+  n_cores <- 1
+  fs_template <- "fsaverage3"
+  error_cutoff <- 2
+
   out_dir <- withr::local_tempdir()
   log_file <- file.path(out_dir, "lh.area.issues.log")
 
@@ -144,12 +127,20 @@ test_that("build_supersubject keeps every issue of a build in its log, and reset
 
   # A clean rebuild starts a fresh log
   build(folder_ids)
-  expect_false(file.exists(log_file))
+  expect_no_file(log_file)
 })
 
 test_that("build_supersubject works with parallel processing", {
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- withr::local_tempdir()
+  measure <- "area"
+  hemi <- "lh"
+  fwhmc <- "fwhm10"
+  fs_template <- "fsaverage3"
+  error_cutoff <- 2
 
-  # cleanup_output(supsubj_dir, hemi, measure, fs_template)
   more_cores <- min(2, parallel::detectCores(logical = FALSE))
   if (more_cores < 2) skip("Not enough cores for parallel test")
   
@@ -179,6 +170,16 @@ test_that("build_supersubject works with parallel processing", {
 })
 
 test_that("build_supersubject creates output files when save_rds = TRUE", {
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- withr::local_tempdir()
+  measure <- "area"
+  hemi <- "lh"
+  n_cores <- 1
+  fwhmc <- "fwhm10"
+  fs_template <- "fsaverage3"
+  error_cutoff <- 2
 
   ss <- build_supersubject(
     subj_dir = subj_dir,
@@ -201,9 +202,9 @@ test_that("build_supersubject creates output files when save_rds = TRUE", {
                                            "supersubject.rds", sep = "."))
   row_file <- file.path(supsubj_dir, paste(hemi, measure,
                                            "ss.rownames.csv", sep = "."))
-  expect_true(file.exists(bk_file))
-  expect_true(file.exists(rds_file))
-  expect_true(file.exists(row_file))
+  expect_file_exists(bk_file)
+  expect_file_exists(rds_file)
+  expect_file_exists(row_file)
 })
 
 # ==============================================================================
@@ -211,8 +212,16 @@ test_that("build_supersubject creates output files when save_rds = TRUE", {
 # ==============================================================================
 
 test_that("subset_supersubject works with matching IDs", {
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- local_fs3_supersubject()
+  measure <- "area"
+  hemi <- "lh"
+  fs_template <- "fsaverage3"
+  supsubj_file <- paste(hemi, measure, fs_template, "supersubject.rds", sep='.')
 
-  new_supsubj_dir <- file.path(tempdir(), 'subset')
+  new_supsubj_dir <- file.path(withr::local_tempdir(), 'subset')
   id_subset_idx <- c(1, 3, 5, 10)
   id_subset <- folder_ids[id_subset_idx]
 
@@ -234,13 +243,21 @@ test_that("subset_supersubject works with matching IDs", {
 
   expect_equal(new_names, id_subset)
 
-  expect_true(file.exists(file.path(
-    new_supsubj_dir, gsub('.rds$', '.bk', supsubj_file))))
+  expect_file_exists(file.path(
+    new_supsubj_dir, gsub('.rds$', '.bk', supsubj_file)))
 })
 
 test_that("subset_supersubject returns original matrix when no subsetting is required", {
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- local_fs3_supersubject()
+  measure <- "area"
+  hemi <- "lh"
+  fs_template <- "fsaverage3"
+  supsubj_file <- paste(hemi, measure, fs_template, "supersubject.rds", sep='.')
 
-  new_supsubj_dir <- file.path(tempdir(), 'no_subset')
+  new_supsubj_dir <- file.path(withr::local_tempdir(), 'no_subset')
 
   no_change_ss <- subset_supersubject(
     supsubj_dir = supsubj_dir,
@@ -256,13 +273,21 @@ test_that("subset_supersubject returns original matrix when no subsetting is req
   expect_equal(og_ss[], no_change_ss[])
 
   # No ss.rownames or new backing file is created
-  expect_false(file.exists(file.path(
-    new_supsubj_dir, gsub('.rds$', '.bk', supsubj_file))))
+  expect_no_file(file.path(
+    new_supsubj_dir, gsub('.rds$', '.bk', supsubj_file)))
 })
 
 test_that("subset_supersubject warns when some IDs missing", {
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- local_fs3_supersubject()
+  measure <- "area"
+  hemi <- "lh"
+  fs_template <- "fsaverage3"
+  supsubj_file <- paste(hemi, measure, fs_template, "supersubject.rds", sep='.')
 
-  new_supsubj_dir <- tempdir()
+  new_supsubj_dir <- withr::local_tempdir()
 
   expect_warning(
     subset_supersubject(
@@ -277,25 +302,37 @@ test_that("subset_supersubject warns when some IDs missing", {
 })
 
 test_that("subset_supersubject errors when too many IDs are missing", {
+  subj_dir <- test_path("fixtures", "fs3")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  folder_ids <- pheno$folder_id
+  supsubj_dir <- local_fs3_supersubject()
+  measure <- "area"
+  hemi <- "lh"
+  fs_template <- "fsaverage3"
+  supsubj_file <- paste(hemi, measure, fs_template, "supersubject.rds", sep='.')
 
-  new_supsubj_dir <- tempdir()
+  new_supsubj_dir <- withr::local_tempdir()
 
-  expect_error(
-    subset_supersubject(
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, subset_supersubject(
       supsubj_dir = supsubj_dir,
       supsubj_file = supsubj_file,
       folder_ids = c(folder_ids[1:6], 1:25), # too many missings
       new_supsubj_dir = new_supsubj_dir,
       fs_template = fs_template
-    ),
-    "observations specified in phenotype were not found"
-  )
+    ))
 
 })
 
 test_that("subset_supersubject subsets columns to lower-resolution templates", {
+  subj_dir <- test_path("fixtures", "fs3")
+  measure <- "area"
+  hemi <- "lh"
+  subj_dir_fa <- file.path(subj_dir, "..", "fs7")
+  supsubj_dir_fa  <- file.path(subj_dir_fa, "ss")
+  supsubj_file_fa <- paste(hemi, measure, "fsaverage", "supersubject.rds", sep = ".")
+  folder_ids_fa <- read.csv(file.path(subj_dir_fa, "phenotype.csv"))$folder_id
 
-  new_supsubj_dir <- file.path(tempdir(), "ss_col_only")
+  new_supsubj_dir <- file.path(withr::local_tempdir(), "ss_col_only")
 
   new_ss <- subset_supersubject(
     supsubj_dir     = supsubj_dir_fa,
@@ -312,8 +349,15 @@ test_that("subset_supersubject subsets columns to lower-resolution templates", {
 })
 
 test_that("subset_supersubject subsets both rows and columns simultaneously", {
+  subj_dir <- test_path("fixtures", "fs3")
+  measure <- "area"
+  hemi <- "lh"
+  subj_dir_fa <- file.path(subj_dir, "..", "fs7")
+  supsubj_dir_fa  <- file.path(subj_dir_fa, "ss")
+  supsubj_file_fa <- paste(hemi, measure, "fsaverage", "supersubject.rds", sep = ".")
+  folder_ids_fa <- read.csv(file.path(subj_dir_fa, "phenotype.csv"))$folder_id
 
-  new_supsubj_dir <- file.path(tempdir(), "ss_row_and_col")
+  new_supsubj_dir <- file.path(withr::local_tempdir(), "ss_row_and_col")
   id_subset       <- folder_ids_fa[c(1L, 2L, 4L)]
 
   new_ss <- subset_supersubject(

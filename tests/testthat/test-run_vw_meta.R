@@ -1,15 +1,6 @@
-
-library(metafor)
-
-# Example data
-set.seed(3108)
-
-# `fixtures/fs7/results` is the *input*: the per-study results being combined.
-# The output goes to a temp dir so that running the suite leaves the repo clean.
-res_dir <- test_path("fixtures", "fs7", "results")
-out_dir <- withr::local_tempdir(.local_envir = teardown_env())
-
 test_that("run_vw_meta runs end-to-end with FDR correction", {
+  res_dir <- test_path("fixtures", "fs7", "results")
+  out_dir <- withr::local_tempdir()
 
   # I meta-analyse two terms from the same model, which makes no sense but 
   # only for the pipeline to run 
@@ -35,17 +26,15 @@ test_that("run_vw_meta runs end-to-end with FDR correction", {
   expect_s4_class(result$se, "FBM")
   expect_s4_class(result$p, "FBM")
 
-  expect_true(file.exists(
-    file.path(out_dir, 'lh.area.age.coef.mgh')))
-  expect_true(file.exists(
-    file.path(out_dir, 'lh.area.age.p.mgh')))
-  expect_true(file.exists(
-    file.path(out_dir, 'lh.area.age.fdr.mgh')))
+  expect_file_exists(file.path(out_dir, 'lh.area.age.coef.mgh'))
+  expect_file_exists(file.path(out_dir, 'lh.area.age.p.mgh'))
+  expect_file_exists(file.path(out_dir, 'lh.area.age.fdr.mgh'))
   
 })
 
-
 test_that("run_vw_meta runs end-to-end with MCZ correction", {
+  res_dir <- test_path("fixtures", "fs7", "results")
+  out_dir <- withr::local_tempdir()
 
   fs_home <- skip_if_no_freesurfer()
 
@@ -80,17 +69,15 @@ test_that("run_vw_meta runs end-to-end with MCZ correction", {
 
   # A meta-analysis estimates a single term, which `result_path` already names,
   # so the maps carry no `.stack<i>.` infix
-  expect_true(file.exists(
-    file.path(out_dir, 'lh.area.age.coef.mgh')))
-  expect_true(file.exists(
-    file.path(out_dir, 'lh.area.age.p.mgh')))
+  expect_file_exists(file.path(out_dir, 'lh.area.age.coef.mgh'))
+  expect_file_exists(file.path(out_dir, 'lh.area.age.p.mgh'))
 
   # The cluster backing file is a deliverable here, so it is kept
-  expect_true(file.exists(
-    file.path(out_dir, 'lh.area.age.mcz_clust.bk')))
+  expect_file_exists(file.path(out_dir, 'lh.area.age.mcz_clust.bk'))
 
   # Cluster numbers are 0 (not in a cluster) or a positive label, never NA
   clust <- result$mcz_clust[1, ]
-  expect_false(anyNA(clust))
-  expect_true(all(clust >= 0))
+  expect_all_false(is.na(clust))
+  expect_all_true(clust >= 0)
 })
+

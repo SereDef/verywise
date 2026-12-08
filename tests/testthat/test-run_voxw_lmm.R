@@ -1,18 +1,15 @@
-set.seed(1)
-
 # Minimal phenotype: 4 observations, 2 subjects, 2 timepoints
-pheno <- data.frame(
-  folder_id      = rep(paste0("sub", 1:2), each = 2),
-  participant_id = rep(1:2, each = 2),
-  time           = rep(1:2, times = 2),
-  age            = rnorm(4, 10, 1),
-  sex            = factor(rep(c("M", "F"), each = 2)),
-  obs_id         = 1:4)
-
 # Minimal super‑subject file: 4 observations x 3 voxels
-ss_mat <- matrix(rnorm(4 * 3), nrow = 4, ncol = 3)
-
 test_that("run_voxw_lmm runs on minimal data", {
+  withr::local_seed(1)
+  pheno <- data.frame(
+    folder_id      = rep(paste0("sub", 1:2), each = 2),
+    participant_id = rep(1:2, each = 2),
+    time           = rep(1:2, times = 2),
+    age            = rnorm(4, 10, 1),
+    sex            = factor(rep(c("M", "F"), each = 2)),
+    obs_id         = 1:4)
+  ss_mat <- matrix(rnorm(4 * 3), nrow = 4, ncol = 3)
 
   skip_if_not_installed("bigreadr")
 
@@ -54,10 +51,18 @@ test_that("run_voxw_lmm runs on minimal data", {
   expect_equal(dim(r_fbm)[1], nrow(pheno))
 
   # But super‑subject backing file "ss.bk" should be removed
-  expect_false(file.exists(file.path(out_dir, "ss.bk")))
+  expect_no_file(file.path(out_dir, "ss.bk"))
 })
 
 test_that("run_voxw_lmm errors on invalid inputs", {
+  withr::local_seed(1)
+  pheno <- data.frame(
+    folder_id      = rep(paste0("sub", 1:2), each = 2),
+    participant_id = rep(1:2, each = 2),
+    time           = rep(1:2, times = 2),
+    age            = rnorm(4, 10, 1),
+    sex            = factor(rep(c("M", "F"), each = 2)),
+    obs_id         = 1:4)
 
   skip_if_not_installed("bigreadr")
 
@@ -71,8 +76,7 @@ test_that("run_voxw_lmm errors on invalid inputs", {
   bad_pheno$age <- NULL
 
   # Missing phenotype variable (age)
-  expect_error(
-    run_voxw_lmm(
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_voxw_lmm(
       formula  = vw_value ~ age + sex + (1 | participant_id),
       pheno    = bad_pheno,
       ss_file  = ss_file,
@@ -80,13 +84,10 @@ test_that("run_voxw_lmm errors on invalid inputs", {
       outp_dir = out_dir,
       n_cores  = 1,
       verbose  = FALSE
-    ),
-    regexp = "\\bage\\b", fixed = FALSE
-  )
+    ))
 
   # Invalid chunk_size
-  expect_error(
-    run_voxw_lmm(
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_voxw_lmm(
       formula    = voxel_value ~ age + sex + (1 | participant_id),,
       pheno      = pheno,
       ss_file    = ss_file,
@@ -94,6 +95,6 @@ test_that("run_voxw_lmm errors on invalid inputs", {
       chunk_size = 0,
       n_cores    = 1,
       verbose    = FALSE
-    )
-  )
+    ))
 })
+

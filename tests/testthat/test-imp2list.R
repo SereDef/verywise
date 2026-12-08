@@ -1,6 +1,5 @@
-data_dir <- test_path("fixtures", "fs3")
-
 test_that("imp2list works correctly on mids files", {
+  data_dir <- test_path("fixtures", "fs3")
 
   pheno_file <- file.path(data_dir, "phenotype_mids.rds")
 
@@ -17,7 +16,8 @@ test_that("imp2list works correctly on mids files", {
 test_that("imp2list() validates column names of a list of datasets", {
   a <- data.frame(x = 1, y = 2)
   expect_length(imp2list(list(a, a)), 2)
-  expect_snapshot(error = TRUE, imp2list(list(a, data.frame(z = 1))))
-  expect_snapshot(error = TRUE, imp2list(list(a, matrix(1:2, 1))))
-  expect_snapshot(error = TRUE, imp2list(list(matrix(1:2, 1), matrix(1:2, 1))))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, imp2list(list(a, data.frame(z = 1))))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, imp2list(list(a, matrix(1:2, 1))))
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, imp2list(list(matrix(1:2, 1), matrix(1:2, 1))))
 })
+

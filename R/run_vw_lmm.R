@@ -279,6 +279,7 @@ run_vw_lmm <- function(
 
   hemi <- match.arg(hemi)
   measure <- check_formula(formula)
+  check_random_effects(formula)
   model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
 
   vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)

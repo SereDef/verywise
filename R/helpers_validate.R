@@ -27,6 +27,26 @@ check_formula <- function(formula, measure_control = TRUE,
 }
 
 
+#' Check that a mixed model formula has random effects
+#'
+#' The lme4-based pipelines need at least one random-effect term. Checked up
+#' front, so a single-level formula fails before any brain data is loaded.
+#'
+#' @param formula A model formula.
+#' @param call The calling frame, for the error message.
+#'
+#' @noRd
+check_random_effects <- function(formula, call = rlang::caller_env()) {
+  if (is.null(reformulas::findbars(formula))) {
+    vw_error(c(
+      "x" = "{.arg formula} has no random effects, e.g. {.code (1 | id)}.",
+      "i" = "Use {.fn run_vw_lm} for single-level models."),
+      call = call)
+  }
+  invisible(formula)
+}
+
+
 check_measure <- function(measure, 
                           fs_metrics = c("thickness", "area", "area.pial", "curv", "jacobian_white", "pial", "pial_lgi", "sulc", "volume",
                                          "w_g.pct", "white.H", "white.K")) {
@@ -395,7 +415,7 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
       "x" = "{.fn {call_fn}} is not registered in {.var MTC_TFCE_SUPPORT}.",
       "i" = "Whether a pipeline accepts {.val tfce} is recorded there, so that
              the decision is not spelled out at each call site.",
-      ">" = "Add an entry for it, see {.file R/pipeline_helpers.R}."))
+      ">" = "Add an entry for it, see {.file R/mtc_correct.R}."))
   }
 
   if ("tfce" %in% mtc && tfce_support != "yes") {

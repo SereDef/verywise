@@ -157,6 +157,7 @@ run_voxw_lmm <- function(
   require_packages('bigreadr', call_fn = 'run_voxw_lmm')
 
   measure <- check_formula(formula, measure_control = FALSE)
+  check_random_effects(formula)
   model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
 
   vw_message('* Outcome: {.val2 voxel values ({measure})}', verbose = verbose)

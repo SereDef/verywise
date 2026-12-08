@@ -1,12 +1,8 @@
 # The fsaverage3 fixture is small enough to run the whole pipeline, and the
 # shipped mesh edge list means TFCE needs no FreeSurfer either.
-fs3_dir <- test_path("fixtures", "fs3")
-fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
-
-test_formula <- vw_area ~ sex + age + (1 | id)
-
-
 test_that("run_vw_fastlmm rejects formulas it cannot solve in closed form", {
+  fs3_dir <- test_path("fixtures", "fs3")
+  fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
 
   outp_dir <- withr::local_tempdir()
 
@@ -17,18 +13,19 @@ test_that("run_vw_fastlmm rejects formulas it cannot solve in closed form", {
   }
 
   # No random effect at all
-  expect_error(bad(vw_area ~ sex + age), regexp = "no random effect")
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ sex + age))
   # Random slope
-  expect_error(bad(vw_area ~ age + (age | id)), regexp = "slope")
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ age + (age | id)))
   # Crossed
-  expect_error(bad(vw_area ~ age + (1 | id) + (1 | site)),
-               regexp = "random-effect terms")
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ age + (1 | id) + (1 | site)))
   # Interaction grouping
-  expect_error(bad(vw_area ~ age + (1 | site:id)), regexp = "single variable")
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, bad(vw_area ~ age + (1 | site:id)))
 })
 
-
 test_that("run_vw_fastlmm runs end-to-end", {
+  fs3_dir <- test_path("fixtures", "fs3")
+  fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
+  test_formula <- vw_area ~ sex + age + (1 | id)
 
   outp_dir <- withr::local_tempdir()
 
@@ -61,12 +58,11 @@ test_that("run_vw_fastlmm runs end-to-end", {
 
   # Fit statistic maps are named after the mixed-model statistics
   for (stat in FASTLMM_FIT_STATS) {
-    expect_true(file.exists(file.path(outp_dir, paste0("lh.area.", stat, ".mgh"))),
-                info = stat)
+    expect_file_exists(file.path(outp_dir, paste0("lh.area.", stat, ".mgh")))
   }
 
-  expect_true(file.exists(file.path(outp_dir, "lh.area.stack2.coef.mgh")))
-  expect_true(file.exists(file.path(outp_dir, "lh.area.stack2.fdr.mgh")))
+  expect_file_exists(file.path(outp_dir, "lh.area.stack2.coef.mgh"))
+  expect_file_exists(file.path(outp_dir, "lh.area.stack2.fdr.mgh"))
 
   # ICC must be the monotone transform of the variance ratio.
   # NOTE: the output containers are single precision (see `build_output_fbm()`),
@@ -78,9 +74,9 @@ test_that("run_vw_fastlmm runs end-to-end", {
   expect_equal(icc[ok], lambda[ok] / (1 + lambda[ok]), tolerance = 1e-6)
 
   # Variances are non-negative, ICC in [0, 1]
-  expect_true(all(result$mfit[3, ok] >= 0))
-  expect_true(all(result$mfit[4, ok] >= 0))
-  expect_true(all(icc[ok] >= 0 & icc[ok] <= 1))
+  expect_all_true(result$mfit[3, ok] >= 0)
+  expect_all_true(result$mfit[4, ok] >= 0)
+  expect_all_true(icc[ok] >= 0 & icc[ok] <= 1)
 
   # The summary records the random-effect structure
   smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
@@ -90,9 +86,7 @@ test_that("run_vw_fastlmm runs end-to-end", {
   expect_true(smry$REML)
 })
 
-
 test_that("run_vw_fastlmm agrees with run_vw_lmm", {
-
   skip_if_not_installed("lme4")
 
   # This is the test that the closed form really is the same model: the two
@@ -146,8 +140,10 @@ test_that("run_vw_fastlmm agrees with run_vw_lmm", {
   expect_lt(median(abs(ia[ok] - ib[ok])), 0.02)
 })
 
-
 test_that("run_vw_fastlmm supports TFCE with block permutation", {
+  fs3_dir <- test_path("fixtures", "fs3")
+  fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
+  test_formula <- vw_area ~ sex + age + (1 | id)
 
   skip_if_not_installed("igraph")
 
@@ -168,22 +164,21 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
     verbose = FALSE
   )
 
-  expect_true(all(c("tfce", "tfce_p", "maxt_p", "tfce_clust") %in% names(result)))
+  expect_all_true(c("tfce", "tfce_p", "maxt_p", "tfce_clust") %in% names(result))
 
   stacks <- utils::read.table(file.path(outp_dir, "stack_names.txt"),
                               header = TRUE, sep = "\t")
   k <- stacks$stack_number[stacks$stack_name == "age"]
 
   p <- result$tfce_p[k, ]
-  expect_true(all(is.finite(p)))
-  expect_true(all(p >= 1 / 31 & p <= 1))
+  expect_all_true(is.finite(p))
+  expect_all_true(p >= 1 / 31 & p <= 1)
 
   # Uncorrected terms keep their initial value
   other <- setdiff(seq_len(3L), k)[1]
-  expect_true(all(result$tfce_p[other, ] == 1))
+  expect_all_true(result$tfce_p[other, ] == 1)
 
-  expect_true(file.exists(
-    file.path(outp_dir, paste0("lh.area.stack", k, ".tfce.mgh"))))
+  expect_file_exists(file.path(outp_dir, paste0("lh.area.stack", k, ".tfce.mgh")))
 
   # The saved null records the permutation scheme that produced it
   saved <- readRDS(file.path(outp_dir,
@@ -195,8 +190,10 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
   expect_equal(smry$tfce_correction$nperm, 30)
 })
 
-
 test_that("every permutation scheme runs in the pipeline", {
+  fs3_dir <- test_path("fixtures", "fs3")
+  fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
+  test_formula <- vw_area ~ sex + age + (1 | id)
 
   skip_if_not_installed("igraph")
 
@@ -215,8 +212,10 @@ test_that("every permutation scheme runs in the pipeline", {
   }
 })
 
-
 test_that("run_vw_fastlmm is reproducible and rejects bad input", {
+  fs3_dir <- test_path("fixtures", "fs3")
+  fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
+  test_formula <- vw_area ~ sex + age + (1 | id)
 
   skip_if_not_installed("igraph")
 
@@ -234,15 +233,12 @@ test_that("run_vw_fastlmm is reproducible and rejects bad input", {
   expect_equal(run_once(42), run_once(42))
 
   # Unknown correction, and tfce without settings
-  expect_error(
-    run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
       outp_dir = withr::local_tempdir(), hemi = "lh",
-      fs_template = "fsaverage3", mtc = "bogus", FS_HOME = "", verbose = FALSE),
-    regexp = "Unknown multiple testing correction")
+      fs_template = "fsaverage3", mtc = "bogus", FS_HOME = "", verbose = FALSE))
 
-  expect_error(
-    run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
       outp_dir = withr::local_tempdir(), hemi = "lh",
-      fs_template = "fsaverage3", mtc = "tfce", FS_HOME = "", verbose = FALSE),
-    regexp = "tfce_control")
+      fs_template = "fsaverage3", mtc = "tfce", FS_HOME = "", verbose = FALSE))
 })
+
