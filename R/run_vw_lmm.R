@@ -296,7 +296,7 @@ run_vw_lmm <- function(
   # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
 
-  mtc <- check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_lmm")
+  mtc <- check_mtc(mtc, call_fn = "run_vw_lmm")
 
   n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,

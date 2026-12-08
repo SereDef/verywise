@@ -192,7 +192,7 @@ run_vw_meta <- function(term,
     
   }, FUN.VALUE = character(1), USE.NAMES = FALSE)
 
-  mtc <- check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_meta")
+  mtc <- check_mtc(mtc, call_fn = "run_vw_meta")
 
   # Note: `fwhm` is not validated here, it is read from the input studies below
   n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,

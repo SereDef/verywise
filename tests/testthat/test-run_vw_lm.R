@@ -430,7 +430,7 @@ test_that("tfce is accepted here but rejected by the lme4-based pipelines", {
 
   # The mixed-model pipelines fit one lmer() per vertex, so they refuse and
   # point at the pipeline that can do it
-  expect_error(check_mtc("tfce", allow_tfce = FALSE, call_fn = "run_vw_lmm"),
+  expect_error(check_mtc("tfce", call_fn = "run_vw_lmm"),
                regexp = "run_vw_lm")
 })
 

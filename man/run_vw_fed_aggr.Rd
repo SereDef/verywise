@@ -16,6 +16,11 @@ run_vw_fed_aggr(
   chunk_size = 1000,
   REML = TRUE,
   mtc = "fdr",
+  fwhm = NULL,
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  mcz_thr = 30,
+  cwp_thr = 0.025,
+  save_optional_cluster_info = FALSE,
   lambda_search = NULL,
   chol_tol = 1e-12,
   ridge = 0,
@@ -51,8 +56,27 @@ Larger values are faster but use more memory. Default: \code{1000}.}
 \item{REML}{Logical. If \code{TRUE} (default), use restricted maximum
 likelihood (REML); otherwise use ML.}
 
-\item{mtc}{Character vector: multiple testing correction strategy. Only
-\code{"fdr"} (the default) is available here, see Details.}
+\item{mtc}{Character vector: multiple testing correction strategy.
+\code{"fdr"} (the default) always works. \code{"mcz"} and \code{"rft"}
+additionally require \code{fwhm}, see Details. \code{"tfce"} is never
+available here.}
+
+\item{fwhm}{Numeric or \code{NULL}. Smoothness of the model residuals, in
+mm, in [1, 30]. The aggregator cannot estimate this itself (see
+Details), so it has to be supplied to use \code{mtc = "mcz"} or
+\code{"rft"}. \code{NULL} (the default) means no smoothness is available,
+and only \code{"fdr"} can run.}
+
+\item{FS_HOME}{Character string: the FreeSurfer home directory. Only needed
+for cluster-wise correction. Defaults to the \code{FREESURFER_HOME}
+environment variable.}
+
+\item{mcz_thr}{Numeric cluster-forming threshold, expressed as
+\eqn{-10 \times \log_{10}(p)}. See \code{\link{run_vw_fastlmm}}.}
+
+\item{cwp_thr}{Numeric cluster-wise p-value threshold, in [0, 0.05].}
+
+\item{save_optional_cluster_info}{Logical, see \code{\link{compute_clusters}}.}
 
 \item{lambda_search}{Settings for the variance-ratio
 (\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{vw_lambda_search}}
@@ -82,6 +106,8 @@ are vertices throughout.
 \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC. The same
 five statistics \code{\link{run_vw_fastlmm}} reports.}
 }
+Plus one container per cluster-wise correction that ran, when \code{mtc}
+requests one and \code{fwhm} is supplied.
 The maps are also written as \code{.mgh} files in \code{outp_dir},
 alongside \code{<hemi>.<measure>.model.summary.yml}.
 }
@@ -146,6 +172,39 @@ directly and has to be handled numerically.
 \code{chunk_size} to keep memory usage bounded regardless of surface
 resolution. Results are written directly to memory-mapped \pkg{bigstatsr}
 FBM files on disk.
+
+\strong{Multiple testing correction} \code{"fdr"} needs nothing but the p-values, which are computed here, so it
+always works. Cluster-wise correction (\code{"mcz"}, \code{"rft"}) instead
+needs the smoothness of the model residuals, which \code{mris_fwhm}
+estimates from a residual surface map. No such map exists anywhere in the
+federated design: the sites only ever compute per-vertex summary
+statistics (see \code{\link{run_vw_fed_local}}), so the model is never
+fitted where the data lives and residuals are never formed. The aggregator,
+in turn, has the fitted model but not the individual-level data it would
+need to residualise.
+
+Smoothness is also not recoverable from the payload even in principle: it
+describes how residuals co-vary between \emph{neighbouring vertices}, and the
+per-vertex sufficient statistics are computed independently at each vertex,
+which discards exactly that spatial structure.
+
+It can, however, be supplied from outside, which is what \code{fwhm} is
+for. The smoothness is a single scalar, so passing it across the privacy
+boundary discloses essentially nothing (considerably less than
+\code{\link{run_vw_meta}}, which exchanges whole coefficient maps). Once it
+is known, everything else cluster correction needs is already here, since
+the aggregator holds the p-value maps.
+
+A reasonable value is the (df-weighted) average of per-site estimates,
+obtained by running each site's own data through \code{\link{run_vw_lmm}} or
+\code{\link{run_vw_fastlmm}} and reading the \code{<hemi>.<measure>.fwhm.dat}
+each writes. Note that a single global \code{fwhm} assumes spatial
+stationarity, which is an assumption \code{"mcz"} and \code{"rft"} already
+make.
+
+\code{"tfce"} stays unavailable regardless: it needs a permutation null,
+which means refitting the model under many relabellings of data the
+aggregator does not have.
 }
 \seealso{
 \code{\link{chunk_dlmm}}, \code{\link{decompress_site_payloads}},

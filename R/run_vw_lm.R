@@ -326,7 +326,7 @@ run_vw_lm <- function(
   # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
 
-  mtc <- check_mtc(mtc, allow_tfce = TRUE, call_fn = "run_vw_lm")
+  mtc <- check_mtc(mtc, call_fn = "run_vw_lm")
 
   if ("tfce" %in% mtc) {
     tfce_control <- check_tfce_control(tfce_control, fs_template = fs_template,

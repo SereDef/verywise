@@ -297,10 +297,12 @@ check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
 #'     \item `"tfce"` - threshold-free cluster enhancement (vertex-wise FWE,
 #'       permutation based; only available in the single-level pipelines).
 #'   }
-#' @param allow_tfce Logical. Whether the calling pipeline supports permutation
-#'   based TFCE. `TRUE` only for the closed-form pipelines (see Details).
-#' @param call_fn Character string naming the calling function, used in the
-#'   error message.
+#' @param call_fn Character string naming the calling function. It selects both
+#'   the name used in the error message *and* whether `"tfce"` is accepted,
+#'   looked up in `MTC_TFCE_SUPPORT`. Deriving the two from one argument means
+#'   they cannot disagree, and that the reason a pipeline refuses `"tfce"` is
+#'   recorded in one place rather than at each call site. A `call_fn` that is
+#'   not registered there is an error.
 #'
 #' @section Multiple testing correction:
 #'
@@ -313,7 +315,7 @@ check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
 #' | [run_vw_lmm()] | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 #' | [run_vw_slowlmm()] | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 #' | [run_vw_meta()] | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-#' | [run_vw_fed_aggr()] | federated / distributed linear mixed model | `"fdr"` only | `"fdr"` |
+#' | [run_vw_fed_aggr()] | federated / distributed linear mixed model | `"fdr"`, and `"mcz"`/`"rft"` with a supplied `fwhm` | `"fdr"` |
 #' | [run_voxw_lmm()] | voxel-wise linear mixed model | `"fdr"` only, not configurable | `"fdr"` |
 #'
 #' `mtc` accepts a **vector**, so several strategies can be combined in one
@@ -331,11 +333,15 @@ check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
 #' and between the exchangeability blocks its grouping factor induces (see
 #' [vw_perm_blocks()]).
 #'
-#' \strong{Why the cluster-wise methods are unavailable in two pipelines.}
+#' \strong{Why the cluster-wise methods are restricted in two pipelines.}
 #' [run_voxw_lmm()] works on volumes, while the machinery here is surface-based
-#' (`mris_fwhm` and `mri_surfcluster`). [run_vw_fed_aggr()] only ever sees
-#' per-site sufficient statistics, never individual-level data, so there are no
-#' residuals to estimate a smoothness from and nothing to permute.
+#' (`mris_fwhm` and `mri_surfcluster`), so they are unavailable there.
+#' [run_vw_fed_aggr()] only ever sees per-site sufficient statistics, never
+#' individual-level data, so it cannot *estimate* a smoothness: no site fits a
+#' model locally, so the residuals `mris_fwhm` measures are never computed
+#' anywhere. It accepts one through its `fwhm` argument instead, and then
+#' corrects clusters normally. Nothing can be permuted there either way, which
+#' is why `"tfce"` stays out (see `MTC_TFCE_SUPPORT`).
 #'
 #' \strong{Why `"mcz"` is not always available in practice.} It needs the Monte
 #' Carlo simulation tables that FreeSurfer only ships for `fsaverage`. At a
@@ -354,7 +360,7 @@ check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
 #'
 #' @keywords internal
 #'
-check_mtc <- function(mtc, allow_tfce = FALSE, call_fn = "run_vw_lmm") {
+check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
 
   if (!is.character(mtc) || !length(mtc)) {
     vw_error(c("x" = "{.arg mtc} must be a character vector.",
@@ -372,13 +378,45 @@ check_mtc <- function(mtc, allow_tfce = FALSE, call_fn = "run_vw_lmm") {
   # that downstream output (and the yaml summary) is stable
   mtc <- MTC_METHODS[MTC_METHODS %in% mtc]
 
-  if ("tfce" %in% mtc && !allow_tfce) {
+  # Single brackets: `[[` on a named *atomic* vector throws for a name it does
+  # not hold, which would mask the message below with "subscript out of bounds"
+  tfce_support <- unname(MTC_TFCE_SUPPORT[call_fn])
+
+  if (is.na(tfce_support)) {
     vw_error(c(
-      "x" = "{.val tfce} is not available in {.fn {call_fn}}.",
-      "i" = "Threshold-free cluster enhancement needs a permutation null, which
-             is only affordable for models solved in closed form.",
-      ">" = "Use {.fn run_vw_lm} for single-level models, or choose
-             {.or {.val {setdiff(MTC_METHODS, 'tfce')}}} here."))
+      "x" = "{.fn {call_fn}} is not registered in {.var MTC_TFCE_SUPPORT}.",
+      "i" = "Whether a pipeline accepts {.val tfce} is recorded there, so that
+             the decision is not spelled out at each call site.",
+      ">" = "Add an entry for it, see {.file R/pipeline_helpers.R}."))
+  }
+
+  if ("tfce" %in% mtc && tfce_support != "yes") {
+
+    # The two refusals need different messages. Saying "not affordable" to
+    # someone using a closed-form pipeline that simply has no data to permute
+    # is actively misleading: they would reasonably go looking for a faster
+    # model, which cannot help.
+    why <- switch(tfce_support,
+      "cost" = c(
+        "i" = "Threshold-free cluster enhancement needs a permutation null,
+               which is only affordable for models solved in closed form.
+               {.fn {call_fn}} fits one model per vertex, so the same null
+               would mean hundreds of thousands of optimizer runs per
+               permutation.",
+        ">" = "Use {.fn run_vw_lm} for single-level models or
+               {.fn run_vw_fastlmm} for a single random intercept, or choose
+               {.or {.val {setdiff(MTC_METHODS, 'tfce')}}} here."),
+      "nodata" = c(
+        "i" = "Threshold-free cluster enhancement needs a permutation null,
+               i.e. the model refitted under many relabellings of the
+               individual-level data. {.fn {call_fn}} never sees that data,
+               only summary statistics, so there is nothing to permute at any
+               price.",
+        ">" = "Choose {.or {.val {setdiff(MTC_METHODS, 'tfce')}}} here, or run
+               each site's own data through {.fn run_vw_fastlmm}, which
+               permutes within exchangeability blocks."))
+
+    vw_error(c("x" = "{.val tfce} is not available in {.fn {call_fn}}.", why))
   }
 
   mtc

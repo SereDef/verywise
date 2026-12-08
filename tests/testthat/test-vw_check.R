@@ -256,13 +256,39 @@ test_that("check_mtc rejects non-character and empty input", {
 
 test_that("check_mtc gates tfce on the pipeline", {
   # Not available in the lme4-based pipelines...
-  expect_error(check_mtc("tfce", allow_tfce = FALSE, call_fn = "run_vw_lmm"),
+  expect_error(check_mtc("tfce", call_fn = "run_vw_lmm"),
                regexp = "not available in")
   # ... and the message points at the pipeline that does support it
-  expect_error(check_mtc("tfce", allow_tfce = FALSE), regexp = "run_vw_lm")
+  expect_error(check_mtc("tfce"), regexp = "run_vw_lm")
   # ... but fine where a permutation null is affordable
-  expect_equal(check_mtc("tfce", allow_tfce = TRUE), "tfce")
-  expect_equal(check_mtc(c("tfce", "fdr"), allow_tfce = TRUE), c("fdr", "tfce"))
+  expect_equal(check_mtc("tfce", call_fn = "run_vw_lm"), "tfce")
+  expect_equal(check_mtc(c("tfce", "fdr"), call_fn = "run_vw_fastlmm"),
+               c("fdr", "tfce"))
+})
+
+test_that("check_mtc gives the registered reason for refusing tfce", {
+  # "cost": the model is fitted one vertex at a time. The message should offer
+  # a faster pipeline, because that is the thing that would actually help.
+  expect_error(check_mtc("tfce", call_fn = "run_vw_lmm"),
+               regexp = "affordable")
+  expect_error(check_mtc("tfce", call_fn = "run_vw_lmm"),
+               regexp = "run_vw_fastlmm")
+
+  # "nodata": nothing to permute at any price. Saying "unaffordable" here would
+  # send the user looking for a faster model, which cannot help. These two
+  # pipelines must NOT get the cost message.
+  for (fn in c("run_vw_meta", "run_vw_fed_aggr")) {
+    expect_error(check_mtc("tfce", call_fn = fn), regexp = "nothing to permute")
+    expect_error(check_mtc("tfce", call_fn = fn), regexp = "summary statistics")
+    # and must not claim it is a matter of cost
+    msg <- tryCatch(check_mtc("tfce", call_fn = fn), error = conditionMessage)
+    expect_false(grepl("affordable", msg))
+  }
+
+  # Every pipeline that calls `check_mtc()` has to be registered, or the
+  # reason would be a guess
+  expect_error(check_mtc("fdr", call_fn = "run_vw_notapipeline"),
+               regexp = "MTC_TFCE_SUPPORT")
 })
 
 # ==============================================================================

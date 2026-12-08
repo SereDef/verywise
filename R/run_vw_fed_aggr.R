@@ -62,6 +62,39 @@
 #' resolution. Results are written directly to memory-mapped \pkg{bigstatsr}
 #' FBM files on disk.
 #'
+#' **Multiple testing correction** \code{"fdr"} needs nothing but the p-values, which are computed here, so it
+#' always works. Cluster-wise correction (\code{"mcz"}, \code{"rft"}) instead
+#' needs the smoothness of the model residuals, which \code{mris_fwhm}
+#' estimates from a residual surface map. No such map exists anywhere in the
+#' federated design: the sites only ever compute per-vertex summary
+#' statistics (see \code{\link{run_vw_fed_local}}), so the model is never
+#' fitted where the data lives and residuals are never formed. The aggregator,
+#' in turn, has the fitted model but not the individual-level data it would
+#' need to residualise.
+#'
+#' Smoothness is also not recoverable from the payload even in principle: it
+#' describes how residuals co-vary between *neighbouring vertices*, and the
+#' per-vertex sufficient statistics are computed independently at each vertex,
+#' which discards exactly that spatial structure.
+#'
+#' It can, however, be supplied from outside, which is what \code{fwhm} is
+#' for. The smoothness is a single scalar, so passing it across the privacy
+#' boundary discloses essentially nothing (considerably less than
+#' \code{\link{run_vw_meta}}, which exchanges whole coefficient maps). Once it
+#' is known, everything else cluster correction needs is already here, since
+#' the aggregator holds the p-value maps.
+#'
+#' A reasonable value is the (df-weighted) average of per-site estimates,
+#' obtained by running each site's own data through \code{\link{run_vw_lmm}} or
+#' \code{\link{run_vw_fastlmm}} and reading the \code{<hemi>.<measure>.fwhm.dat}
+#' each writes. Note that a single global \code{fwhm} assumes spatial
+#' stationarity, which is an assumption \code{"mcz"} and \code{"rft"} already
+#' make.
+#'
+#' \code{"tfce"} stays unavailable regardless: it needs a permutation null,
+#' which means refitting the model under many relabellings of data the
+#' aggregator does not have.
+#'
 #' @param site_names Character vector of site identifiers. Each site must have a
 #'   corresponding \code{<site>.tar.gz} archive in \code{inpt_dir}.
 #' @param formula A two-sided \code{\link[stats]{formula}} specifying the fixed
@@ -80,8 +113,22 @@
 #'   Larger values are faster but use more memory. Default: \code{1000}.
 #' @param REML Logical. If \code{TRUE} (default), use restricted maximum
 #'   likelihood (REML); otherwise use ML.
-#' @param mtc Character vector: multiple testing correction strategy. Only
-#'   \code{"fdr"} (the default) is available here, see Details.
+#' @param mtc Character vector: multiple testing correction strategy.
+#'   \code{"fdr"} (the default) always works. \code{"mcz"} and \code{"rft"}
+#'   additionally require \code{fwhm}, see Details. \code{"tfce"} is never
+#'   available here.
+#' @param fwhm Numeric or \code{NULL}. Smoothness of the model residuals, in
+#'   mm, in \[1, 30\]. The aggregator cannot estimate this itself (see
+#'   Details), so it has to be supplied to use \code{mtc = "mcz"} or
+#'   \code{"rft"}. \code{NULL} (the default) means no smoothness is available,
+#'   and only \code{"fdr"} can run.
+#' @param FS_HOME Character string: the FreeSurfer home directory. Only needed
+#'   for cluster-wise correction. Defaults to the \code{FREESURFER_HOME}
+#'   environment variable.
+#' @param mcz_thr Numeric cluster-forming threshold, expressed as
+#'   \eqn{-10 \times \log_{10}(p)}. See \code{\link{run_vw_fastlmm}}.
+#' @param cwp_thr Numeric cluster-wise p-value threshold, in \[0, 0.05\].
+#' @param save_optional_cluster_info Logical, see \code{\link{compute_clusters}}.
 #' @param lambda_search Settings for the variance-ratio
 #'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{vw_lambda_search}}
 #'   object, a named \code{list} of its arguments (\code{grid},
@@ -106,6 +153,8 @@
 #'     \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC. The same
 #'     five statistics \code{\link{run_vw_fastlmm}} reports.}
 #' }
+#'   Plus one container per cluster-wise correction that ran, when \code{mtc}
+#'   requests one and \code{fwhm} is supplied.
 #'   The maps are also written as \code{.mgh} files in \code{outp_dir},
 #'   alongside \code{<hemi>.<measure>.model.summary.yml}.
 #'
@@ -128,9 +177,15 @@ run_vw_fed_aggr <- function(
   seed = 3108,
   n_cores = 1,
   chunk_size = 1000,
-  # Modeling 
+  # Modeling
   REML = TRUE,
   mtc = 'fdr',
+  # Multiple testing correction. `fwhm` cannot be estimated here, see Details
+  fwhm = NULL,
+  FS_HOME = Sys.getenv("FREESURFER_HOME"),
+  mcz_thr = 30,
+  cwp_thr = 0.025,
+  save_optional_cluster_info = FALSE,
   lambda_search = NULL,
   chol_tol = 1e-12,
   ridge = 0,
@@ -173,9 +228,30 @@ run_vw_fed_aggr <- function(
   
    # Numeric input
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
-  
+
+  # Rejects `"tfce"` with the reason registered for this pipeline in
+  # `MTC_TFCE_SUPPORT` ("nodata": nothing to permute, not "too slow")
+  mtc <- check_mtc(mtc, call_fn = "run_vw_fed_aggr")
+
+  # Cluster-wise correction is possible, but only with a smoothness estimate
+  # from outside: no residual map exists anywhere in the federated design, so
+  # there is nothing here to estimate one from. See Details.
+  if (any(MTC_CLUSTER_METHODS %in% mtc) && is.null(fwhm)) {
+    vw_error(c(
+      "x" = "{.or {.val {intersect(MTC_CLUSTER_METHODS, mtc)}}} needs
+             {.arg fwhm} in {.fn run_vw_fed_aggr}.",
+      "i" = "Cluster-wise correction needs the smoothness of the model
+             residuals. No site ever fits a model locally, so the residuals
+             {.code mris_fwhm} would measure are never computed anywhere, and
+             the aggregator only receives per-vertex summary statistics.",
+      ">" = "Pass {.arg fwhm} directly (the smoothness is a single scalar, so
+             it discloses essentially nothing), or use
+             {.code mtc = \"fdr\"}."))
+  }
+
   n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
-    n_cores = n_cores, verbose = verbose)
+    n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
 
   old_opts <- vw_prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
@@ -189,24 +265,6 @@ run_vw_fed_aggr <- function(
     'Aggregate "static" (i.e. not vertex-dependent) site stats', spinner=TRUE)
 
   # Auto grid: wide but not absurd; assumes lambda mostly in [1e-6, 1e2]
-  mtc <- check_mtc(mtc, allow_tfce = FALSE, call_fn = "run_vw_fed_aggr")
-
-  unavailable <- intersect(c(MTC_CLUSTER_METHODS, "tfce"), mtc)
-
-  if (length(unavailable)) {
-    vw_error(c(
-      "x" = "{.or {.val {unavailable}}} {?is/are} not available in
-             {.fn run_vw_fed_aggr}.",
-      "i" = "Cluster-wise correction needs an estimate of the residual
-             smoothness, and threshold-free cluster enhancement needs a
-             permutation null. Both require individual-level data, which the
-             aggregator never sees: it only receives each site's summary
-             statistics.",
-      ">" = "Use {.code mtc = \"fdr\"} here. For cluster-wise correction, run
-             the sites through {.fn run_vw_lmm} or {.fn run_vw_fastlmm} and
-             combine them with {.fn run_vw_meta}."))
-  }
-
   lambda_search <- check_lambda_search(lambda_search)
   lambda_grid <- lambda_search$grid
 
@@ -346,9 +404,34 @@ run_vw_fed_aggr <- function(
   model_fit_summary <- vw_summarize_fastlmm_fit(fitstats = out$mfit,
                                                 verbose = verbose)
 
-  model_res_summary <- vw_summarize_model_est(coef = out$coef,
-                                              term_names = site_payloads$terms,
-                                              verbose = verbose)
+  # Cluster-wise correction ====================================================
+  # As in `run_vw_meta()`, there are no residuals to estimate the smoothness
+  # from, so `fwhm` is supplied by the caller rather than estimated here (see
+  # Details). `good_verts` is therefore not needed, and `mask` is left `NULL`
+  # so that `mri_surfcluster` falls back to `--cortex`.
+  corrected <- vw_correct_and_summarize(out = out,
+    mtc = mtc,
+    result_path = result_path,
+    outp_dir = outp_dir,
+    term_names = site_payloads$terms,
+    stack_paths = paste0(result_path, ".stack", seq_along(site_payloads$terms)),
+    hemi = hemi,
+    fs_template = fs_template,
+    n_verts = vw_n,
+    fwhm = fwhm,
+    FS_HOME = FS_HOME,
+    mcz_thr = mcz_thr,
+    cwp_thr = cwp_thr,
+    save_optional_cluster_info = save_optional_cluster_info,
+    mask = NULL,
+    verbose = verbose)
+
+  out <- corrected$out
+  mtc <- corrected$mtc
+
+  on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
+
+  model_res_summary <- corrected$results
 
   end.time <- Sys.time()
 
@@ -371,6 +454,10 @@ run_vw_fed_aggr <- function(
       'n_vertices' = as.integer(count_vertices(fs_template)),
       'n_vertices_effective' = length(good_verts),
       'multiple_testing_correction' = mtc,
+      # The smoothness was supplied, not estimated here, so record it as such:
+      # a reader cannot tell from the payloads where it came from
+      'cluster_correction' = corrected$cluster_correction,
+      'fwhm_source' = if (is.null(fwhm)) 'not applicable' else 'supplied by caller',
       'model_fit' = model_fit_summary,
       'results' = model_res_summary,
       # Each site reports the version it ran, so a mismatch stays visible after

@@ -20,6 +20,31 @@ MTC_METHODS <- c("mcz", "rft", "fdr", "tfce")
 # smoothness (FWHM) estimate and a working FreeSurfer installation.
 MTC_CLUSTER_METHODS <- c("mcz", "rft")
 
+# Which pipelines accept `mtc = "tfce"`, and when they do not, *why* not. The
+# reason is what `check_mtc()` turns into an error message, because the two
+# refusals are not interchangeable: "cost" is about how the model is fitted,
+# "nodata" about what the pipeline is ever given. Keyed by `call_fn`, so that
+# the name in the message and the decision behind it cannot disagree.
+#
+#   "yes"    - supported: closed-form, vectorized over vertices
+#   "cost"   - one model per vertex, so a permutation null is unaffordable
+#   "nodata" - never sees individual-level data, so there is nothing to permute
+#
+# A new pipeline has to be registered here, or `check_mtc()` will refuse to
+# guess on its behalf.
+MTC_TFCE_SUPPORT <- c(
+  run_vw_lm         = "yes",
+  run_vw_fastlmm    = "yes",
+  run_vw_lmm        = "cost",
+  run_vw_slowlmm    = "cost",
+  run_voxw_lmm      = "cost",
+  run_vw_meta       = "nodata",
+  run_vw_fed_aggr   = "nodata",
+  # Not a pipeline: an internal helper that re-validates an `mtc` its caller
+  # has already checked, so it places no restriction of its own.
+  vw_pval_transform = "yes"
+)
+
 # Name of the output container (and `.bk` file) holding the cluster numbers of
 # each cluster-wise correction method.
 MTC_CLUST_NAMES <- c(mcz = "mcz_clust", rft = "rft_clust")
@@ -457,7 +482,7 @@ vw_fit_chunk <- function(chunk, chunk_seq, brain_data, fit_fun, fbms,
 #'
 vw_pval_transform <- function(mtc) {
 
-  mtc <- check_mtc(mtc, allow_tfce = TRUE)
+  mtc <- check_mtc(mtc, call_fn = "vw_pval_transform")
 
   # Always a character vector (possibly empty), never NULL, so that callers can
   # splice it into `stat_names` without type surprises

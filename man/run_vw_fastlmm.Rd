@@ -177,7 +177,7 @@ Not every pipeline supports every strategy:\tabular{llll}{
    \code{\link[=run_vw_lmm]{run_vw_lmm()}} \tab linear mixed model, any \code{lme4} structure \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
    \code{\link[=run_vw_slowlmm]{run_vw_slowlmm()}} \tab linear mixed model, no template refit \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
    \code{\link[=run_vw_meta]{run_vw_meta()}} \tab random-effects meta-analysis \tab \code{"mcz"}, \code{"rft"}, \code{"fdr"} \tab \code{"mcz"} \cr
-   \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} \tab federated / distributed linear mixed model \tab \code{"fdr"} only \tab \code{"fdr"} \cr
+   \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} \tab federated / distributed linear mixed model \tab \code{"fdr"}, and \code{"mcz"}/\code{"rft"} with a supplied \code{fwhm} \tab \code{"fdr"} \cr
    \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} \tab voxel-wise linear mixed model \tab \code{"fdr"} only, not configurable \tab \code{"fdr"} \cr
 }
 
@@ -197,11 +197,15 @@ For repeated measures, observations are also not freely exchangeable.
 and between the exchangeability blocks its grouping factor induces (see
 \code{\link[=vw_perm_blocks]{vw_perm_blocks()}}).
 
-\strong{Why the cluster-wise methods are unavailable in two pipelines.}
+\strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
-(\code{mris_fwhm} and \code{mri_surfcluster}). \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} only ever sees
-per-site sufficient statistics, never individual-level data, so there are no
-residuals to estimate a smoothness from and nothing to permute.
+(\code{mris_fwhm} and \code{mri_surfcluster}), so they are unavailable there.
+\code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}} only ever sees per-site sufficient statistics, never
+individual-level data, so it cannot \emph{estimate} a smoothness: no site fits a
+model locally, so the residuals \code{mris_fwhm} measures are never computed
+anywhere. It accepts one through its \code{fwhm} argument instead, and then
+corrects clusters normally. Nothing can be permuted there either way, which
+is why \code{"tfce"} stays out (see \code{MTC_TFCE_SUPPORT}).
 
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a

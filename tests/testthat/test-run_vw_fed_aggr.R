@@ -114,27 +114,58 @@ test_that("run_vw_fed_aggr refuses the corrections it cannot compute", {
   work <- stage_payloads()
   outp_dir <- withr::local_tempdir()
 
-  aggr <- function(mtc) {
+  aggr <- function(mtc, ...) {
     suppressMessages(run_vw_fed_aggr(
       site_names = fed_sites, formula = fed_formula, inpt_dir = work,
       outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
-      mtc = mtc, verbose = FALSE))
+      mtc = mtc, ..., verbose = FALSE))
   }
 
-  # Cluster-wise correction needs residual smoothness, which needs
-  # individual-level data the aggregator never receives
+  # Cluster-wise correction needs the residual smoothness, and nothing here can
+  # estimate one: it has to be supplied through `fwhm`
   for (m in c("mcz", "rft")) {
-    expect_error(aggr(m), regexp = "not available in")
-    expect_error(aggr(m), regexp = "individual-level data")
+    expect_error(aggr(m), regexp = "needs `fwhm`")
+    expect_error(aggr(m), regexp = "summary statistics")
   }
 
-  # TFCE needs a permutation null, for the same reason
-  expect_error(aggr("tfce"), regexp = "not available in")
+  # ... and the message says what to do instead
+  expect_error(aggr("rft"), regexp = "fdr")
 
-  # ... and the message points somewhere useful
-  expect_error(aggr("rft"), regexp = "run_vw_meta")
+  # A supplied smoothness is still range-checked, before any fitting starts
+  expect_error(aggr("rft", fwhm = 99), regexp = "between")
+
+  # TFCE is refused whatever is supplied, because there is nothing to permute
+  # at any price. That is a different refusal from "too expensive", and the
+  # message has to say so: this pipeline *is* solved in closed form.
+  expect_error(aggr("tfce"), regexp = "not available in")
+  expect_error(aggr("tfce", fwhm = 8), regexp = "nothing to permute")
 
   expect_error(aggr("bogus"), regexp = "Unknown multiple testing correction")
+})
+
+
+test_that("run_vw_fed_aggr corrects clusters from a supplied smoothness", {
+
+  skip_if_no_freesurfer()
+
+  work <- stage_payloads()
+  outp_dir <- withr::local_tempdir()
+
+  # `rft` rather than `mcz`: it needs no Monte Carlo simulation tables, so this
+  # does not depend on which ones the local FreeSurfer install ships
+  res <- suppressMessages(run_vw_fed_aggr(
+    site_names = fed_sites, formula = fed_formula, inpt_dir = work,
+    outp_dir = outp_dir, hemi = "lh", fs_template = FED_TEMPLATE,
+    mtc = c("fdr", "rft"), fwhm = 8, verbose = FALSE))
+
+  # The cluster container is added to the returned results ...
+  expect_true(MTC_CLUST_NAMES[["rft"]] %in% names(res))
+
+  # ... and the smoothness is recorded as *supplied*, since a reader cannot
+  # tell from the payloads where it came from
+  summ <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
+  expect_equal(summ$fwhm_source, "supplied by caller")
+  expect_true("rft" %in% unlist(summ$multiple_testing_correction))
 })
 
 

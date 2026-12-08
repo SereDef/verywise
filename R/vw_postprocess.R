@@ -90,7 +90,7 @@ convert_to_mgh <- function(vw_results,
       bigstatsr::big_apply(
         X = vw_p,
         a.FUN = function(X, ind) {
-          fbm[, ind] <- as.single(-1 * log10(X[, ind]))  # explicit cast to float to avoid loss of precision warning
+          fbm[, ind] <- -1 * log10(X[, ind])
           invisible(NULL)
         },
         ind = seq_len(vw_p$ncol),
@@ -108,8 +108,10 @@ convert_to_mgh <- function(vw_results,
                             backingfile = gsub(".p.bk$", ".fdr",
                                                vw_p$backingfile, fixed = TRUE))
 
-      # TMP: not memory safe transformation
-      fbm[] <- stats::p.adjust(vw_p[], method = 'BH')
+      # BH correction per term / stack
+      for (term in seq_len(vw_p$nrow)) {
+        fbm[term, ] <- stats::p.adjust(vw_p[term, ], method = "BH")
+      }
 
       if (verbose) cli::cli_progress_done()
 

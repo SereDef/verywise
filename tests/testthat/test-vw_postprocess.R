@@ -62,6 +62,57 @@ test_that("convert_to_mgh writes correct output for basic stats", {
 
 # ==============================================================================
 
+test_that("convert_to_mgh applies FDR correction per term, not pooled", {
+
+  withr::local_options(bigstatsr.downcast.warning = FALSE)
+
+  n_v <- 500
+  n_t <- 3
+
+  # Term 1 is a "nuisance" term that is hugely significant everywhere (think
+  # intercept or scanner), terms 2 and 3 are null-ish. Pooling the three into
+  # a single BH ranking lets term 1 drag terms 2 and 3 down to significance.
+  set.seed(1)
+  pmat <- rbind(rep(1e-300, n_v),
+                seq(0.001, 1, length.out = n_v),
+                seq(0.002, 1, length.out = n_v))
+
+  p_fbm <- FBM(nrow = n_t, ncol = n_v, type = "float")
+  p_fbm[] <- pmat
+
+  tmpdir <- withr::local_tempdir()
+  result_path <- file.path(tmpdir, "lh.thickness")
+
+  called <- list()
+  mock_fbm2mgh <- function(fbm, fnames, mode) {
+    called <<- append(called, list(list(fnames = fnames, data = fbm[])))
+    invisible(NULL)
+  }
+
+  with_mocked_bindings(
+    fbm2mgh = mock_fbm2mgh,
+    convert_to_mgh(list(p = p_fbm), result_path, fixed_terms = 1:n_t,
+                   stat_names = "fdr", verbose = FALSE)
+  )
+
+  fdr <- called[[which(vapply(called, function(x) any(
+    grepl("fdr", x$fnames)), logical(1)))]]$data
+
+  # Each row must equal BH applied to that row alone
+  expected <- t(apply(pmat, 1, stats::p.adjust, method = "BH"))
+  expect_equal(fdr, expected, tolerance = 1e-6)
+
+  # Every row's q-values must be >= its raw p-values. This is the invariant
+  # that pooling breaks: BH can only ever shrink significance within a term.
+  expect_true(all(fdr >= pmat - 1e-6))
+
+  # And the null-ish terms must not be rescued by term 1
+  expect_true(min(fdr[2, ]) > 0.05)
+  expect_true(min(fdr[3, ]) > 0.05)
+})
+
+# ==============================================================================
+
 test_that("move_result_files correctly matches and copies files", {
   # Create temporary from/to directories
   from_dir <- file.path(tempdir(), "from_test")
