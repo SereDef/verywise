@@ -36,6 +36,7 @@
 #   print.lambda_search_control()
 # Internal:
 #   compute_lambda_profile()
+#   compute_lambda_profiles()
 #   eval_fastlmm()
 #   compute_loglik()
 #   search_lambda()
@@ -221,6 +222,26 @@ compute_lambda_profile <- function(lambda, XtX, G, n_per_group,
        Ainv_diag = diag(chol2inv(Rmat)),
        logdetA = 2 * sum(log(diag(Rmat))),
        logdetV = sum(log1p(n_per_group * lambda)))
+}
+
+
+#' Profiles over a grid of variance ratios
+#'
+#' [compute_lambda_profile()] at each value of `grid`, dropping those where
+#' the model is not identifiable.
+#'
+#' @param grid Numeric vector of candidate variance ratios.
+#' @inheritParams compute_lambda_profile
+#'
+#' @returns A `list` of profiles, possibly empty.
+#'
+#' @noRd
+compute_lambda_profiles <- function(grid, XtX, G, n_per_group, ridge = 0,
+                                    chol_tol = 1e-12) {
+  profiles <- lapply(grid, compute_lambda_profile, XtX = XtX, G = G,
+                     n_per_group = n_per_group, ridge = ridge,
+                     chol_tol = chol_tol)
+  Filter(Negate(is.null), profiles)
 }
 
 

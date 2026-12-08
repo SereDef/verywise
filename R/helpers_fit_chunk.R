@@ -10,9 +10,13 @@
 #   fit_chunk_lmer()
 #   fit_chunk_closed_form()
 #   fit_chunk_lm()
-#   fit_chunk_lm_predictor()
+#   fit_chunk_lm.vw_lm_outcome()
+#   fit_chunk_lm.vw_lm_predictor()
+#   compute_lm_fit_stats()
+#   finish_chunk()
 #   compute_vcov_entry_predictor()
 #   fit_chunk_fastlmm()
+#   finish_fastlmm()
 #   fit_chunk_fed()
 # Constants:
 #   LM_FIT_STATS
@@ -209,6 +213,7 @@ fit_chunk_closed_form <- function(chunk, chunk_seq, ss, keep_rows, fit_fun,
 #'   [run_vw_lmm()]).
 #' @param min_pvalue Numeric lower bound for p-values, to avoid
 #'   \eqn{-\log_{10}(0) = \infty}. Default: `2^-149`.
+#' @param ... Passed on to the methods.
 #'
 #' @returns A named `list` with one element per statistic. All matrices have one
 #'  column per vertex in the chunk:
@@ -229,18 +234,23 @@ fit_chunk_closed_form <- function(chunk, chunk_seq, ss, keep_rows, fit_fun,
 #' @author Serena Defina, 2026.
 #' @noRd
 fit_chunk_lm <- function(Y,
-                     template,
-                     cov_eff = NULL,
-                     pvalue_method = "t",
-                     min_pvalue = 2^-149) {
+                         template,
+                         cov_eff = NULL,
+                         pvalue_method = "t",
+                         min_pvalue = 2^-149,
+                         ...) {
+  UseMethod("fit_chunk_lm", template)
+}
 
-  # Brain as exposure: the design changes from vertex to vertex.
-  # NOTE: a plain branch rather than S3 dispatch, so that the parallel workers
-  # only need the functions passed to `foreach(.export = )`
-  if (inherits(template, "vw_lm_predictor")) {
-    return(fit_chunk_lm_predictor(Y, template = template, cov_eff = cov_eff,
-                       pvalue_method = pvalue_method, min_pvalue = min_pvalue))
-  }
+
+#' @export
+#' @noRd
+fit_chunk_lm.vw_lm_outcome <- function(Y,
+                                       template,
+                                       cov_eff = NULL,
+                                       pvalue_method = "t",
+                                       min_pvalue = 2^-149,
+                                       ...) {
 
   m <- template$m
   n <- template$n_obs
@@ -290,17 +300,9 @@ fit_chunk_lm <- function(Y,
       tss <- if (is.null(wi)) colSums(Y * Y) else colSums(wi * Y * Y)
     }
 
-    r2 <- 1 - rss / tss
-    # Adjusted R2
-    r2_adj <- 1 - (1 - r2) * (n - as.integer(template$has_intercept)) / df
-    # Residual standard deviation
-    sigma <- sqrt(sigma2)
-    # AIC (same parametrization as stats::AIC on an `lm` object)
-    log_lik <- 0.5 * (template$slogw[[i]] -
-                        n * (log(2 * pi) + 1 - log(n) + log(rss)))
-    aic <- -2 * log_lik + 2 * (p + 1)
-
-    mfit[[i]] <- rbind(r2, r2_adj, sigma, aic, deparse.level = 0)
+    mfit[[i]] <- compute_lm_fit_stats(rss, tss = tss, n = n, df = df,
+      n_terms = p, slogw = template$slogw[[i]],
+      has_intercept = template$has_intercept)
 
     # Covariance between two terms ---------------------------------------
     if (!is.null(cov_eff)) {
@@ -308,23 +310,9 @@ fit_chunk_lm <- function(Y,
     }
   }
 
-  # Pool across (imputed) datasets ----------------------------------------
-  pooled <- pool_chunk(qhat = qhat, se = se, m = m, df_com = df,
-                         pvalue_method = pvalue_method,
-                         min_pvalue = min_pvalue)
-
-  out <- list(coef = pooled$coef,
-              se = pooled$se,
-              p = pooled$p,
-              # Average residuals across imputed datasets
-              resid = if (m == 1) resid_sum else resid_sum / m,
-              # Average fit statistics across imputed datasets
-              mfit = if (m == 1) mfit[[1]] else Reduce(`+`, mfit) / m,
-              cov = NULL)
-
-  if (!is.null(cov_eff)) out$cov <- pool_cov(cov_w, qhat, cov_eff = cov_eff, m = m)
-
-  out
+  finish_chunk(qhat, se = se, resid_sum = resid_sum, mfit = mfit, df = df,
+               pvalue_method = pvalue_method, min_pvalue = min_pvalue,
+               cov_eff = cov_eff, cov_w = cov_w)
 }
 
 
@@ -353,6 +341,7 @@ fit_chunk_lm <- function(Y,
 #'
 #' @inheritParams fit_chunk_lm
 #' @param template A `vw_lm_predictor` template, see [precompile_lm()].
+#' @param ... Unused.
 #' @param tol Numerical tolerance for the degenerate vertex checks above.
 #'
 #' @returns As [fit_chunk_lm()], restricted to the vertices that could be
@@ -366,14 +355,15 @@ fit_chunk_lm <- function(Y,
 #'
 #' @author Serena Defina, 2026.
 #'
-#' @keywords internal
-#'
-fit_chunk_lm_predictor <- function(Y,
-                        template,
-                        cov_eff = NULL,
-                        pvalue_method = "t",
-                        min_pvalue = 2^-149,
-                        tol = 1e-8) {
+#' @export
+#' @noRd
+fit_chunk_lm.vw_lm_predictor <- function(Y,
+                                         template,
+                                         cov_eff = NULL,
+                                         pvalue_method = "t",
+                                         min_pvalue = 2^-149,
+                                         tol = 1e-8,
+                                         ...) {
 
   m <- template$m
   n <- template$n_obs
@@ -474,14 +464,10 @@ fit_chunk_lm_predictor <- function(Y,
     qhat[[i]] <- b
     se[[i]] <- sqrt(v * rep(sigma2, each = P))
 
-    # Model fit statistics (same definitions as `fit_chunk_lm()`) ----------------
-    r2 <- 1 - rss / template$tss[i]
-    r2_adj <- 1 - (1 - r2) * (n - as.integer(template$has_intercept)) / df
-    log_lik <- 0.5 * (template$slogw[[i]] -
-                        n * (log(2 * pi) + 1 - log(n) + log(rss)))
-    aic <- -2 * log_lik + 2 * (P + 1)
-
-    mfit[[i]] <- rbind(r2, r2_adj, sqrt(sigma2), aic, deparse.level = 0)
+    # Model fit statistics (same definitions as with the brain as outcome) ---
+    mfit[[i]] <- compute_lm_fit_stats(rss, tss = template$tss[i], n = n,
+      df = df, n_terms = P, slogw = template$slogw[[i]],
+      has_intercept = template$has_intercept)
 
     # Residualised exposure, for the smoothness estimation -------------------
     bres_sum <- if (is.null(bres_sum)) Bt[[1]] else bres_sum + Bt[[1]]
@@ -494,28 +480,89 @@ fit_chunk_lm_predictor <- function(Y,
     }
   }
 
-  # Drop vertices that could not be estimated (in any imputed dataset) -------
-  keep_cols <- function(x) x[, ok, drop = FALSE]
+  # Vertices that could not be estimated (in any imputed dataset) are dropped
+  finish_chunk(qhat, se = se, resid_sum = bres_sum, mfit = mfit, df = df,
+               pvalue_method = pvalue_method, min_pvalue = min_pvalue,
+               cov_eff = cov_eff, cov_w = cov_w, ok = ok)
+}
 
-  qhat <- lapply(qhat, keep_cols)
-  se <- lapply(se, keep_cols)
+
+#' Model fit statistics of a single-level linear model
+#'
+#' @param rss Residual sums of squares, one per vertex.
+#' @param tss Total sums of squares (one per vertex, or a single value).
+#' @param n,df,n_terms Number of observations, residual degrees of freedom
+#'   and number of terms.
+#' @param slogw Sum of the log weights (0 when unweighted), for the AIC.
+#' @param has_intercept Logical; whether the adjusted \eqn{R^2} loses a degree
+#'   of freedom to the intercept.
+#'
+#' @returns A 4 x `n_vertices` matrix with the rows of `LM_FIT_STATS`:
+#'   \eqn{R^2}, adjusted \eqn{R^2}, residual standard deviation and AIC (as
+#'   `stats::AIC()` on an `lm` object).
+#'
+#' @noRd
+compute_lm_fit_stats <- function(rss, tss, n, df, n_terms, slogw,
+                                 has_intercept) {
+  r2 <- 1 - rss / tss
+  r2_adj <- 1 - (1 - r2) * (n - as.integer(has_intercept)) / df
+  log_lik <- 0.5 * (slogw - n * (log(2 * pi) + 1 - log(n) + log(rss)))
+  aic <- -2 * log_lik + 2 * (n_terms + 1)
+
+  rbind(r2, r2_adj, sqrt(rss / df), aic, deparse.level = 0)
+}
+
+
+#' Pool the statistics of a chunk across imputed datasets
+#'
+#' Shared by the closed-form chunk fitters: pools the coefficients with
+#' Rubin's rules (see [pool_chunk()]) and averages the residuals and the fit
+#' statistics across the `m` imputed datasets.
+#'
+#' @param qhat,se Lists of `m` coefficient and standard error matrices.
+#' @param resid_sum Sum of the `m` residual matrices.
+#' @param mfit List of `m` fit statistic matrices.
+#' @param df Residual degrees of freedom of the complete-data model.
+#' @param cov_eff,cov_w Indices of two terms and the list of `m` within
+#'   imputation covariances between them, or `NULL`.
+#' @param ok Optional logical vector: only these vertices (columns) are kept.
+#' @inheritParams fit_chunk_lm
+#'
+#' @returns A `list` with `coef`, `se`, `p`, `resid`, `mfit`, `cov` (or
+#'   `NULL`) and, when given, `ok`.
+#'
+#' @noRd
+finish_chunk <- function(qhat, se, resid_sum, mfit, df, pvalue_method = "t",
+                         min_pvalue = 2^-149, cov_eff = NULL, cov_w = NULL,
+                         ok = NULL) {
+
+  m <- length(qhat)
+
+  if (!is.null(ok)) {
+    keep_cols <- function(x) x[, ok, drop = FALSE]
+    qhat <- lapply(qhat, keep_cols)
+    se <- lapply(se, keep_cols)
+    resid_sum <- keep_cols(resid_sum)
+    mfit <- lapply(mfit, keep_cols)
+  }
 
   pooled <- pool_chunk(qhat = qhat, se = se, m = m, df_com = df,
-                         pvalue_method = pvalue_method,
-                         min_pvalue = min_pvalue)
+                       pvalue_method = pvalue_method, min_pvalue = min_pvalue)
 
   out <- list(coef = pooled$coef,
               se = pooled$se,
               p = pooled$p,
-              resid = keep_cols(if (m == 1) bres_sum else bres_sum / m),
-              mfit = keep_cols(if (m == 1) mfit[[1]] else Reduce(`+`, mfit) / m),
-              cov = NULL,
-              ok = ok)
+              # Average residuals and fit statistics across imputed datasets
+              resid = if (m == 1) resid_sum else resid_sum / m,
+              mfit = if (m == 1) mfit[[1]] else Reduce(`+`, mfit) / m,
+              cov = NULL)
 
   if (!is.null(cov_eff)) {
-    cov_w <- lapply(cov_w, function(x) x[ok])
+    if (!is.null(ok)) cov_w <- lapply(cov_w, \(x) x[ok])
     out$cov <- pool_cov(cov_w, qhat, cov_eff = cov_eff, m = m)
   }
+
+  if (!is.null(ok)) out$ok <- ok
 
   out
 }
@@ -664,68 +711,94 @@ fit_chunk_fastlmm <- function(Y,
                            ridge = template$ridge,
                            chol_tol = template$chol_tol)
 
-    lam_best <- best$lambda
-    beta_best <- best$beta
-    Q_best <- best$Q
+    fin <- finish_fastlmm(best, XtX = fit$XtX, G = G,
+                          n_per_group = template$n_per_group, df = df,
+                          REML = template$REML, ridge = template$ridge,
+                          chol_tol = template$chol_tol,
+                          Y = Y, X = X, group = group)
 
-    # ---- Finish: group the vertices by their chosen lambda -----------------
-    coef_i <- matrix(NA_real_, p, n_vert)
-    se_i <- matrix(NA_real_, p, n_vert)
-    mfit_i <- matrix(NA_real_, length(FASTLMM_FIT_STATS), n_vert)
-    resid_i <- matrix(NA_real_, n, n_vert)
+    qhat[[i]] <- fin$coef
+    se[[i]] <- fin$se
+    mfit[[i]] <- fin$mfit
+    resid_sum <- if (is.null(resid_sum)) fin$resid else resid_sum + fin$resid
+  }
 
-    for (lam in sort(unique(stats::na.omit(lam_best)))) {
+  out <- finish_chunk(qhat, se = se, resid_sum = resid_sum, mfit = mfit,
+                      df = df, pvalue_method = pvalue_method,
+                      min_pvalue = min_pvalue)
+  out$cov <- NULL
+  out
+}
 
-      sel <- which(lam_best == lam)
 
-      lp <- compute_lambda_profile(lam, XtX = fit$XtX, G = G,
-                                    n_per_group = template$n_per_group,
-                                    ridge = template$ridge,
-                                    chol_tol = template$chol_tol)
-      if (is.null(lp)) next
+#' Finish a closed-form random-intercept fit at the chosen variance ratios
+#'
+#' Vertices that share a variance ratio \eqn{\lambda} are finished together,
+#' so that each Cholesky factor is formed once. Shared by [fit_chunk_fastlmm()]
+#' and [fit_chunk_fed()].
+#'
+#' @param best The per-vertex solution of [search_lambda()].
+#' @param XtX,G,n_per_group,ridge,chol_tol See [compute_lambda_profile()].
+#' @param df,REML Residual degrees of freedom, and whether they are REML ones.
+#' @param Y,X,group Optional brain data, design matrix and grouping index: when
+#'   given, the residuals are computed too.
+#'
+#' @returns A `list` with `n_terms` x `n_vertices` matrices `coef` and `se`,
+#'   the `mfit` matrix (rows as `FASTLMM_FIT_STATS`) and the residuals `resid`
+#'   (`NULL` without `Y`). Vertices without a solution are `NA`.
+#'
+#' @noRd
+finish_fastlmm <- function(best, XtX, G, n_per_group, df, REML, ridge = 0,
+                           chol_tol = 1e-12, Y = NULL, X = NULL, group = NULL) {
 
-      beta <- beta_best[, sel, drop = FALSE]
-      sigma2 <- Q_best[sel] / df
-      tau2 <- lam * sigma2
+  p <- nrow(best$beta)
+  n_vert <- ncol(best$beta)
+  K <- length(n_per_group)
 
-      coef_i[, sel] <- beta
-      # Var(beta_hat) = sigma^2 A^-1
-      se_i[, sel] <- sqrt(outer(lp$Ainv_diag, sigma2))
+  coef <- matrix(NA_real_, p, n_vert)
+  se <- matrix(NA_real_, p, n_vert)
+  mfit <- matrix(NA_real_, length(FASTLMM_FIT_STATS), n_vert)
+  resid <- if (!is.null(Y)) matrix(NA_real_, nrow(Y), n_vert)
 
-      # Marginal residuals, then subtract the predicted random intercept, so the
-      # residuals returned are at the sigma^2 level (which is what the
+  for (lam in sort(unique(stats::na.omit(best$lambda)))) {
+
+    sel <- which(best$lambda == lam)
+
+    lp <- compute_lambda_profile(lam, XtX = XtX, G = G,
+                                 n_per_group = n_per_group,
+                                 ridge = ridge, chol_tol = chol_tol)
+    if (is.null(lp)) next
+
+    beta <- best$beta[, sel, drop = FALSE]
+    sigma2 <- best$Q[sel] / df
+    tau2 <- lam * sigma2
+
+    coef[, sel] <- beta
+    # Var(beta_hat) = sigma^2 A^-1
+    se[, sel] <- sqrt(outer(lp$Ainv_diag, sigma2))
+
+    if (!is.null(Y)) {
+      # Marginal residuals, then subtract the predicted random intercept, so
+      # the residuals returned are at the sigma^2 level (which is what the
       # smoothness estimate should see)
       r_marg <- Y[, sel, drop = FALSE] - X %*% beta
       u_hat <- lp$w * sum_rows_by_group(r_marg, group, K)        # K x n_sel
-      resid_i[, sel] <- r_marg - u_hat[group, , drop = FALSE]
-
-      # Log-likelihood with the constants restored, for a reportable AIC
-      log_lik <- -0.5 * (df * log(2 * pi) + df * log(sigma2) + lp$logdetV +
-                           if (template$REML) lp$logdetA else 0) - 0.5 * df
-
-      mfit_i[, sel] <- rbind(lam,
-                             lam / (1 + lam),               # ICC
-                             sigma2,
-                             tau2,
-                             -2 * log_lik + 2 * (p + 2),    # AIC
-                             deparse.level = 0)
+      resid[, sel] <- r_marg - u_hat[group, , drop = FALSE]
     }
 
-    qhat[[i]] <- coef_i
-    se[[i]] <- se_i
-    mfit[[i]] <- mfit_i
-    resid_sum <- if (is.null(resid_sum)) resid_i else resid_sum + resid_i
+    # Log-likelihood with the constants restored, for a reportable AIC
+    log_lik <- -0.5 * (df * log(2 * pi) + df * log(sigma2) + lp$logdetV +
+                         if (REML) lp$logdetA else 0) - 0.5 * df
+
+    mfit[, sel] <- rbind(lam,
+                         lam / (1 + lam),               # ICC
+                         sigma2,
+                         tau2,
+                         -2 * log_lik + 2 * (p + 2),    # AIC
+                         deparse.level = 0)
   }
 
-  pooled <- pool_chunk(qhat = qhat, se = se, m = m, df_com = df,
-                         pvalue_method = pvalue_method,
-                         min_pvalue = min_pvalue)
-
-  list(coef = pooled$coef,
-       se = pooled$se,
-       p = pooled$p,
-       resid = if (m == 1) resid_sum else resid_sum / m,
-       mfit = if (m == 1) mfit[[1]] else Reduce(`+`, mfit) / m)
+  list(coef = coef, se = se, mfit = mfit, resid = resid)
 }
 
 
@@ -778,12 +851,13 @@ fit_chunk_fastlmm <- function(Y,
 #'   select \eqn{\lambda} from the grid alone.
 #' @param ridge,chol_tol Numerical stability settings, see
 #'   \code{\link{precompile_fastlmm}}.
+#' @param pvalue_method,min_pvalue See [fit_chunk_lm()].
 #'
 #' @return A named list with four matrices, all with \eqn{C} columns:
 #' \describe{
 #'   \item{\code{coef}}{\eqn{p \times C} fixed-effect estimates.}
 #'   \item{\code{se}}{\eqn{p \times C} standard errors.}
-#'   \item{\code{pval}}{\eqn{p \times C} two-sided p-values.}
+#'   \item{\code{p}}{\eqn{p \times C} two-sided p-values.}
 #'   \item{\code{mfit}}{Fit statistics, one row per entry of
 #'     \code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the
 #'     ICC, \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC.}
@@ -792,10 +866,11 @@ fit_chunk_fastlmm <- function(Y,
 #' @keywords internal
 #' 
 fit_chunk_fed <- function(lambda_prof, X1, XtY, sumY, YtY, n_terms, chunk_size,
-                       n_sites, REML, df,
-                       XtX = NULL, n_per_group = NULL,
-                       n_refine = 8L, n_refine_rounds = 2L,
-                       ridge = 0, chol_tol = 1e-12) {
+                          n_sites, REML, df,
+                          XtX = NULL, n_per_group = NULL,
+                          n_refine = 8L, n_refine_rounds = 2L,
+                          ridge = 0, chol_tol = 1e-12,
+                          pvalue_method = "t", min_pvalue = 2^-149) {
 
   # Assemble the per-site statistics into the pooled form the solver uses:
   #   XtY_all = sum_k X_k'Y_k          (p x C)
@@ -826,47 +901,15 @@ fit_chunk_fed <- function(lambda_prof, X1, XtY, sumY, YtY, n_terms, chunk_size,
                          n_refine_rounds = n_refine_rounds,
                          ridge = ridge, chol_tol = chol_tol)
 
-  # Storage
-  coef <- matrix(NA_real_, nrow = n_terms, ncol = chunk_size)
-  se <- matrix(NA_real_, nrow = n_terms, ncol = chunk_size)
-  pval <- matrix(NA_real_, nrow = n_terms, ncol = chunk_size)
-  mfit <- matrix(NA_real_, nrow = length(FASTLMM_FIT_STATS), ncol = chunk_size)
+  fin <- finish_fastlmm(best, XtX = XtX, G = G, n_per_group = n_per_group,
+                        df = df, REML = REML, ridge = ridge,
+                        chol_tol = chol_tol)
 
-  # Finish the vertices that share a variance ratio together, so that each
-  # Cholesky factor is formed once
-  for (lam in sort(unique(stats::na.omit(best$lambda)))) {
+  # A single "dataset", so pooling only computes the p-values (as everywhere
+  # else, bounded away from 0)
+  pooled <- pool_chunk(qhat = list(fin$coef), se = list(fin$se), m = 1L,
+                       df_com = df, pvalue_method = pvalue_method,
+                       min_pvalue = min_pvalue)
 
-    sel <- which(best$lambda == lam)
-
-    lp <- compute_lambda_profile(lam, XtX = XtX, G = G,
-                                  n_per_group = n_per_group,
-                                  ridge = ridge, chol_tol = chol_tol)
-    if (is.null(lp)) next
-
-    # Var(beta) = sigma2 * A^-1
-    sigma2 <- best$Q[sel] / df
-    tau2 <- lam * sigma2
-
-    beta <- best$beta[, sel, drop = FALSE]
-    se_sel <- sqrt(outer(lp$Ainv_diag, sigma2))
-    tval <- beta / se_sel
-
-    coef[, sel] <- beta
-    se[, sel] <- se_sel
-    pval[, sel] <- 2 * stats::pt(abs(tval), df = df, lower.tail = FALSE)
-
-    # Log-likelihood with the constants restored, for a reportable AIC. Same
-    # expression as `fit_chunk_fastlmm()` uses.
-    log_lik <- -0.5 * (df * log(2 * pi) + df * log(sigma2) + lp$logdetV +
-                         if (REML) lp$logdetA else 0) - 0.5 * df
-
-    mfit[, sel] <- rbind(lam,
-                         lam / (1 + lam),               # ICC
-                         sigma2,
-                         tau2,
-                         -2 * log_lik + 2 * (n_terms + 2),   # AIC
-                         deparse.level = 0)
-  }
-
-  list(coef = coef, se = se, pval = pval, mfit = mfit)
+  list(coef = fin$coef, se = fin$se, p = pooled$p, mfit = fin$mfit)
 }

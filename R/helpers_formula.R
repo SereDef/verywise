@@ -4,7 +4,6 @@
 #
 # Internal:
 #   unpack_formula()
-#   drop_random_terms()
 #   unpack_fastlmm_formula()
 #   get_brain_role()
 # =============================================================================
@@ -28,11 +27,7 @@
 unpack_formula <- function(formula, df, return_X = FALSE) {
 
   # 1. Drop random terms (if present)
-  # width.cutoff to ensure long formulas are returned as a single 
-  # character string rather than split after 60 char.
-  if (any(grepl("\\|", deparse(formula, width.cutoff = 500L)))) {
-    formula <- drop_random_terms(formula)
-  }
+  formula <- reformulas::nobars(formula)
 
   # 2. Drop response (lhs)
   rhs <- stats::delete.response(stats::terms(formula))
@@ -51,27 +46,6 @@ unpack_formula <- function(formula, df, return_X = FALSE) {
     fixed_terms <- colnames(X)
     return(fixed_terms)
   }
-}
-
-
-#' @title Remove random terms from formula
-#' 
-#' @keywords internal 
-drop_random_terms <- function(formula) {
-  # Remove (... | ...) bar terms 
-  rhs_str <- deparse(formula[[length(formula)]], width.cutoff = 500L)
-  
-  # Remove each (expr | group) block, including surrounding +
-  rhs_str <- gsub("\\s*\\+\\s*\\([^)]*\\|[^)]*\\)", "", rhs_str)
-  rhs_str <- gsub("\\([^)]*\\|[^)]*\\)\\s*\\+\\s*", "", rhs_str)
-  rhs_str <- gsub("^\\([^)]*\\|[^)]*\\)$", "1", rhs_str)
-  rhs_str <- trimws(rhs_str)
-  if (nchar(rhs_str) == 0L) rhs_str <- "1"
-
-  response <- if (length(formula) == 3L) deparse(formula[[2L]]) else NULL
-  f <- stats::reformulate(rhs_str, response = response)
-  environment(f) <- environment(formula)
-  f
 }
 
 

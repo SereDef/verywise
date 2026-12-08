@@ -7,6 +7,7 @@
 #   solve_chol()
 #   invert_sym_batched()
 #   sum_rows_by_group()
+#   compute_wls_proj()
 # =============================================================================
 
 #' @title Robust Cholesky decomposition with positive-definiteness check
@@ -161,4 +162,23 @@ sum_rows_by_group <- function(X, group, n_groups) {
 
   dimnames(out) <- NULL
   out
+}
+
+
+#' Weighted least squares projection of a design matrix
+#'
+#' @param X Design matrix (`n_obs` x `p`), of full column rank.
+#' @param w Optional vector of observation weights.
+#'
+#' @returns A `list` with the unscaled covariance `XtX_inv`,
+#'   \eqn{(X'WX)^{-1}}, and the projection `H`, \eqn{(X'WX)^{-1}X'W}
+#'   (`p` x `n_obs`), so that \eqn{\hat{\beta} = HY}.
+#'
+#' @noRd
+compute_wls_proj <- function(X, w = NULL) {
+  Xw <- if (is.null(w)) X else X * sqrt(w)
+  XtX_inv <- chol2inv(chol(crossprod(Xw)))
+  H <- tcrossprod(XtX_inv, X)
+  if (!is.null(w)) H <- H * rep(w, each = ncol(X))
+  list(XtX_inv = XtX_inv, H = H)
 }

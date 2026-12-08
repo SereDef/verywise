@@ -6,7 +6,11 @@
 #
 # Internal:
 #   precompile_lm()
+#   precompile_lm_outcome()
 #   build_model_frames()
+#   check_design_consistency()
+#   check_residual_df()
+#   check_full_rank()
 #   precompile_lm_predictor()
 #   precompile_lmm()
 #   precompile_fastlmm()
@@ -35,7 +39,7 @@
 #'   the brain measure, is supplied at each vertex). When a `vw_` brain measure
 #'   is on the right-hand side instead (brain as exposure, e.g.
 #'   `bmi ~ vw_thickness + age`), a `vw_lm_predictor` template is returned: see
-#'   [fit_chunk_lm_predictor()]. Random-effect (`lme4`-style) terms are not allowed.
+#'   [precompile_lm_predictor()]. Random-effect (`lme4`-style) terms are not allowed.
 #' @param data_list A `list` of `data.frame` objects, typically constructed by
 #'   [imp2list()]. Each element must contain all variables referenced by
 #'   `formula`.
@@ -43,9 +47,12 @@
 #'   observation weights with one element per row of each dataset, or a
 #'   character string naming a column in each dataset that holds the weights.
 #'   Weights must be strictly positive.
+#' @param brain_role Where the brain measure is in `formula`, see
+#'   [get_brain_role()]: it decides which template is built.
 #' @param verbose Logical. If `TRUE`, emits a `cli` progress step.
 #'
-#' @returns An object of class `c("vw_lm_outcome", "vw_lm_template")`: a `list` with elements
+#' @returns With the brain as outcome, an object of class
+#'   `c("vw_lm_outcome", "vw_lm_template")`: a `list` with elements
 #' \describe{
 #'   \item{`X`}{List of `m` design matrices (`n_obs` x `n_terms`).}
 #'   \item{`H`}{List of `m` projection matrices \eqn{(X'WX)^{-1}X'W}
@@ -75,25 +82,43 @@
 precompile_lm <- function(formula,
                           data_list,
                           weights = NULL,
+                          brain_role = get_brain_role(formula),
                           verbose = TRUE) {
 
   if (verbose) cli::cli_progress_step('Pre-compute design matrices', spinner = TRUE)
 
-  if (any(grepl("\\|", deparse(formula, width.cutoff = 500L)))) {
+  if (!is.null(reformulas::findbars(formula))) {
     vw_error(c("x" = "`formula` contains random-effect terms.",
                ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."))
   }
 
-  # Brain as exposure: the design matrix changes from vertex to vertex, which
-  # needs a different (Frisch-Waugh-Lovell) template
-  brain <- get_brain_role(formula)
-
-  if (brain$role == "exposure") {
-    template <- precompile_lm_predictor(formula, data_list = data_list,
-                                  weights = weights, brain_var = brain$var)
-    if (verbose) cli::cli_progress_done()
-    return(template)
+  template <- if (brain_role$role == "exposure") {
+    precompile_lm_predictor(formula, data_list = data_list, weights = weights,
+                            brain_var = brain_role$var)
+  } else {
+    precompile_lm_outcome(formula, data_list = data_list, weights = weights)
   }
+
+  if (verbose) cli::cli_progress_done()
+
+  template
+}
+
+
+#' @title Pre-compute a vertex-wise linear model with the brain as outcome
+#'
+#' @description
+#' The design matrix is the same at every vertex, so its projection
+#' \eqn{H = (X'WX)^{-1}X'W} is computed here, once: see [precompile_lm()].
+#'
+#' @inheritParams precompile_lm
+#'
+#' @returns An object of class `c("vw_lm_outcome", "vw_lm_template")`, see
+#'   [precompile_lm()].
+#'
+#' @noRd
+precompile_lm_outcome <- function(formula, data_list, weights = NULL,
+                                  call = rlang::caller_env()) {
 
   # Right-hand side only: the outcome is supplied vertex by vertex
   rhs_terms <- stats::delete.response(stats::terms(formula))
@@ -105,62 +130,25 @@ precompile_lm <- function(formula,
 
   keep <- frames$keep
   n_obs <- length(keep)
+  w_list <- frames$w
 
   # 2. Design matrices and their projections ----------------------------------
   X <- lapply(frames$mf, function(mf) stats::model.matrix(rhs_terms, data = mf))
 
-  term_names <- colnames(X[[1]])
+  term_names <- check_design_consistency(X)
   n_terms <- length(term_names)
+  df <- check_residual_df(n_obs - n_terms, n_obs = n_obs, n_terms = n_terms)
 
-  if (!all(vapply(X, function(x) identical(colnames(x), term_names), logical(1)))) {
-    vw_error(c("x" = "The design matrix is not the same across imputations.",
-               "i" = "This usually means a factor has different levels in
-                      different imputed datasets."))
-  }
+  proj <- Map(function(Xi, wi) {
+    check_full_rank(Xi, wi, term_names = term_names, call = call)
+    compute_wls_proj(Xi, wi)
+  }, X, w_list)
 
-  df <- n_obs - n_terms
-
-  if (df <= 0L) {
-    vw_error(c("x" = "The model has no residual degrees of freedom
-                      ({.val {n_obs}} observations, {.val {n_terms}} terms)."))
-  }
-
-  w_list <- frames$w
-
-  XtX_inv <- vector("list", m)
-  H <- vector("list", m)
-
-  for (i in seq_len(m)) {
-
-    Xi <- X[[i]]
-    wi <- w_list[[i]]
-
-    # Rank check: a rank-deficient X makes the OLS solution non-unique and
-    # chol() below would fail with a cryptic error
-    rank_i <- qr(if (is.null(wi)) Xi else Xi * sqrt(wi))$rank
-    if (rank_i < n_terms) {
-      vw_error(c("x" = "The design matrix is rank deficient
-                        (rank {.val {rank_i}} < {.val {n_terms}} terms).",
-                 ">" = "Check for collinear or constant predictors in your model:
-                        {.or {.val {term_names}}}."))
-    }
-
-    XtWX <- if (is.null(wi)) crossprod(Xi) else crossprod(Xi * sqrt(wi))
-
-    XtX_inv[[i]] <- chol2inv(chol(XtWX))
-
-    # H = (X'WX)^-1 X'W  (n_terms x n_obs)
-    Hi <- tcrossprod(XtX_inv[[i]], Xi)
-    if (!is.null(wi)) Hi <- Hi * rep(wi, each = n_terms)
-
-    H[[i]] <- Hi
-  }
-
-  if (verbose) cli::cli_progress_done()
+  XtX_inv <- lapply(proj, `[[`, "XtX_inv")
 
   structure(
     list(X = X,
-         H = H,
+         H = lapply(proj, `[[`, "H"),
          XtX_inv = XtX_inv,
          dXtX = lapply(XtX_inv, diag),
          w = w_list,
@@ -188,16 +176,26 @@ precompile_lm <- function(formula,
 #' @param tt A `terms` object.
 #' @param data_list A `list` of `data.frame`s.
 #' @param weights `NULL`, a numeric vector, or the name of a weights column.
+#' @param group_var Optional name of a grouping variable (the random intercept
+#'   of [precompile_fastlmm()]): observations missing it are dropped too.
+#' @param call Caller to name in error messages.
 #'
 #' @returns A `list` with the complete-case model frames `mf` (one per
-#'   dataset), the row indices `keep` used, and the weights `w` (one vector,
-#'   or `NULL`, per dataset).
+#'   dataset), the row indices `keep` used, the weights `w` (one vector, or
+#'   `NULL`, per dataset) and, with `group_var`, the grouping `group` (one
+#'   vector per dataset).
 #'
 #' @keywords internal
 #' @noRd
-build_model_frames <- function(tt, data_list, weights = NULL) {
+build_model_frames <- function(tt, data_list, weights = NULL,
+                               group_var = NULL, call = rlang::caller_env()) {
 
   frames <- lapply(data_list, function(imp) {
+
+    if (!is.null(group_var) && !group_var %in% names(imp)) {
+      vw_error("Grouping variable {.val {group_var}} is not in the phenotype
+                data.", call = call)
+    }
 
     mf <- stats::model.frame(tt, data = imp, na.action = stats::na.pass)
 
@@ -205,10 +203,12 @@ build_model_frames <- function(tt, data_list, weights = NULL) {
 
     complete <- stats::complete.cases(mf)
     if (!is.null(w)) complete <- complete & !is.na(w)
+    if (!is.null(group_var)) complete <- complete & !is.na(imp[[group_var]])
 
     list(mf = mf[complete, , drop = FALSE],
          keep = which(complete),
-         w = if (is.null(w)) NULL else as.numeric(w[complete]))
+         w = if (is.null(w)) NULL else as.numeric(w[complete]),
+         group = if (!is.null(group_var)) imp[[group_var]][complete])
   })
 
   keep <- frames[[1]]$keep
@@ -228,7 +228,55 @@ build_model_frames <- function(tt, data_list, weights = NULL) {
     }
   }
 
-  list(mf = lapply(frames, `[[`, "mf"), keep = keep, w = w_list)
+  list(mf = lapply(frames, `[[`, "mf"), keep = keep, w = w_list,
+       group = lapply(frames, `[[`, "group"))
+}
+
+
+#' Checks shared by the precompilers
+#'
+#' * `check_design_consistency()`: the design matrices of all (imputed)
+#'   datasets have the same columns. Returns their names.
+#' * `check_residual_df()`: the model has residual degrees of freedom left.
+#'   Returns `df`.
+#' * `check_full_rank()`: the (weighted) design matrix has full column rank,
+#'   so the least squares solution is unique.
+#'
+#' @noRd
+check_design_consistency <- function(X_list, call = rlang::caller_env()) {
+  term_names <- colnames(X_list[[1]])
+  same <- vapply(X_list, \(x) identical(colnames(x), term_names), logical(1))
+  if (!all(same)) {
+    vw_error(c("x" = "The design matrix is not the same across imputations.",
+               "i" = "This usually means a factor has different levels in
+                      different imputed datasets."), call = call)
+  }
+  term_names
+}
+
+#' @rdname check_design_consistency
+#' @noRd
+check_residual_df <- function(df, n_obs, n_terms, call = rlang::caller_env()) {
+  if (df <= 0L) {
+    vw_error(c("x" = "The model has no residual degrees of freedom
+                      ({.val {n_obs}} observations, {.val {n_terms}} terms)."),
+             call = call)
+  }
+  df
+}
+
+#' @rdname check_design_consistency
+#' @noRd
+check_full_rank <- function(X, w = NULL, term_names = colnames(X),
+                            call = rlang::caller_env()) {
+  rank <- qr(if (is.null(w)) X else X * sqrt(w))$rank
+  if (rank < ncol(X)) {
+    vw_error(c("x" = "The design matrix is rank deficient
+                      (rank {.val {rank}} < {.val {ncol(X)}} terms).",
+               ">" = "Check for collinear or constant predictors in your model:
+                      {.or {.val {term_names}}}."), call = call)
+  }
+  invisible(rank)
 }
 
 
@@ -329,14 +377,8 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
   X1 <- X_list[[2]]
   X2 <- X_list[[3]]
 
-  term_names <- colnames(X0[[1]])
+  term_names <- check_design_consistency(X0)
   n_terms <- length(term_names)
-
-  if (!all(vapply(X0, function(x) identical(colnames(x), term_names), logical(1)))) {
-    vw_error(c("x" = "The design matrix is not the same across imputations.",
-               "i" = "This usually means a factor has different levels in
-                      different imputed datasets."))
-  }
 
   D_full <- Map(`-`, X1, X0)
 
@@ -362,12 +404,7 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
   q <- length(brain_cols)
   p_z <- length(z_cols)
 
-  df <- n_obs - n_terms
-
-  if (df <= 0L) {
-    vw_error(c("x" = "The model has no residual degrees of freedom
-                      ({.val {n_obs}} observations, {.val {n_terms}} terms)."))
-  }
+  df <- check_residual_df(n_obs - n_terms, n_obs = n_obs, n_terms = n_terms)
 
   Z <- lapply(X0, function(x) x[, z_cols, drop = FALSE])
   D <- lapply(D_full, function(d) d[, brain_cols, drop = FALSE])
@@ -386,21 +423,12 @@ precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_va
 
     if (p_z > 0L) {
 
-      Zw <- if (is.null(wi)) Zi else Zi * sqrt(wi)
-
-      rank_i <- qr(Zw)$rank
-      if (rank_i < p_z) {
-        vw_error(c("x" = "The design matrix is rank deficient
-                          (rank {.val {rank_i}} < {.val {p_z}} covariate terms).",
-                   ">" = "Check for collinear or constant predictors in your
-                          model: {.or {.val {term_names[z_cols]}}}."))
-      }
-
-      ZtZ_inv[[i]] <- chol2inv(chol(crossprod(Zw)))
+      check_full_rank(Zi, wi, term_names = term_names[z_cols])
 
       # H_Z = (Z'WZ)^-1 Z'W  (p_z x n_obs)
-      Hi <- tcrossprod(ZtZ_inv[[i]], Zi)
-      if (!is.null(wi)) Hi <- Hi * rep(wi, each = p_z)
+      proj <- compute_wls_proj(Zi, wi)
+      ZtZ_inv[[i]] <- proj$XtX_inv
+      Hi <- proj$H
 
     } else {
       # No covariates at all (e.g. `y ~ 0 + vw_thickness`)
@@ -587,35 +615,16 @@ precompile_fastlmm <- function(formula,
   lambda_grid <- lambda_search$grid
 
   # 1. Model frames: drop observations missing any model variable --------------
-  frames <- lapply(data_list, function(imp) {
+  frames <- build_model_frames(rhs_terms, data_list = data_list,
+                               group_var = group_var)
 
-    if (!group_var %in% names(imp)) {
-      vw_error("Grouping variable {.val {group_var}} is not in the phenotype data.")
-    }
-
-    mf <- stats::model.frame(rhs_terms, data = imp, na.action = stats::na.pass)
-
-    complete <- stats::complete.cases(mf) & !is.na(imp[[group_var]])
-
-    list(mf = mf[complete, , drop = FALSE],
-         keep = which(complete),
-         group = imp[[group_var]][complete])
-  })
-
-  keep <- frames[[1]]$keep
-
-  if (!all(vapply(frames, function(f) identical(f$keep, keep), logical(1)))) {
-    vw_error("Missing pattern is inconsistent across imputations.")
-  }
-
+  keep <- frames$keep
   n_obs <- length(keep)
 
-  if (n_obs == 0L) vw_error("No complete observations left to fit the model.")
-
   # The grouping is structural, so it must not differ between imputations
-  group_raw <- frames[[1]]$group
+  group_raw <- frames$group[[1]]
 
-  if (!all(vapply(frames, function(f) identical(as.character(f$group),
+  if (!all(vapply(frames$group, \(g) identical(as.character(g),
                                                 as.character(group_raw)),
                   logical(1)))) {
     vw_error(c("x" = "The grouping variable {.val {group_var}} differs across
@@ -646,23 +655,13 @@ precompile_fastlmm <- function(formula,
   n_per_group <- tabulate(group, nbins = n_groups)
 
   # 2. Per-imputation design, group sums and lambda profile -------------------
-  X_list <- lapply(frames, function(f) stats::model.matrix(rhs_terms, data = f$mf))
+  X_list <- lapply(frames$mf, \(mf) stats::model.matrix(rhs_terms, data = mf))
 
-  term_names <- colnames(X_list[[1]])
+  term_names <- check_design_consistency(X_list)
   n_terms <- length(term_names)
 
-  if (!all(vapply(X_list, function(x) identical(colnames(x), term_names), logical(1)))) {
-    vw_error(c("x" = "The design matrix is not the same across imputations.",
-               "i" = "This usually means a factor has different levels in
-                      different imputed datasets."))
-  }
-
-  df <- if (REML) n_obs - n_terms else n_obs
-
-  if (df <= 0L) {
-    vw_error(c("x" = "The model has no residual degrees of freedom
-                      ({.val {n_obs}} observations, {.val {n_terms}} terms)."))
-  }
+  df <- check_residual_df(if (REML) n_obs - n_terms else n_obs,
+                          n_obs = n_obs, n_terms = n_terms)
 
   fits <- vector("list", m)
 
@@ -670,13 +669,7 @@ precompile_fastlmm <- function(formula,
 
     X <- X_list[[i]]
 
-    rank_i <- qr(X)$rank
-    if (rank_i < n_terms) {
-      vw_error(c("x" = "The design matrix is rank deficient
-                        (rank {.val {rank_i}} < {.val {n_terms}} terms).",
-                 ">" = "Check for collinear or constant predictors:
-                        {.or {.val {term_names}}}."))
-    }
+    check_full_rank(X, term_names = term_names)
 
     # Group sums of the design rows: G[, k] = X_k' 1_{n_k}  (p x K)
     G <- t(sum_rows_by_group(X, group, n_groups))
@@ -684,11 +677,9 @@ precompile_fastlmm <- function(formula,
     XtX <- crossprod(X)
 
     # Profile over lambda: everything here is vertex-independent
-    lambda_prof <- Filter(Negate(is.null), lapply(lambda_grid, function(lambda) {
-      compute_lambda_profile(lambda, XtX = XtX, G = G,
-                              n_per_group = n_per_group,
-                              ridge = ridge, chol_tol = chol_tol)
-    }))
+    lambda_prof <- compute_lambda_profiles(lambda_grid, XtX = XtX, G = G,
+                                           n_per_group = n_per_group,
+                                           ridge = ridge, chol_tol = chol_tol)
 
     if (!length(lambda_prof)) {
       vw_error(c(

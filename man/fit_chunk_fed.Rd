@@ -20,7 +20,9 @@ fit_chunk_fed(
   n_refine = 8L,
   n_refine_rounds = 2L,
   ridge = 0,
-  chol_tol = 1e-12
+  chol_tol = 1e-12,
+  pvalue_method = "t",
+  min_pvalue = 2^-149
 )
 }
 \arguments{
@@ -62,13 +64,15 @@ select \eqn{\lambda} from the grid alone.}
 
 \item{ridge, chol_tol}{Numerical stability settings, see
 \code{\link{precompile_fastlmm}}.}
+
+\item{pvalue_method, min_pvalue}{See \code{\link[=fit_chunk_lm]{fit_chunk_lm()}}.}
 }
 \value{
 A named list with four matrices, all with \eqn{C} columns:
 \describe{
 \item{\code{coef}}{\eqn{p \times C} fixed-effect estimates.}
 \item{\code{se}}{\eqn{p \times C} standard errors.}
-\item{\code{pval}}{\eqn{p \times C} two-sided p-values.}
+\item{\code{p}}{\eqn{p \times C} two-sided p-values.}
 \item{\code{mfit}}{Fit statistics, one row per entry of
 \code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the
 ICC, \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC.}

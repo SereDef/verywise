@@ -393,14 +393,9 @@ fit_reduced_lm <- function(template, k, perm_inv) {
     # ---- Reduced ("nuisance only") model: drop the tested column ------------
     Xr <- X[, -k, drop = FALSE]
 
-    Hr <- if (ncol(Xr) == 0L) {
-      # Testing the only column: the reduced model is empty, so the nuisance
-      # fitted values are 0 and the residuals are the data itself
-      NULL
-    } else {
-      XrtXi <- chol2inv(chol(crossprod(Xr * sw)))
-      tcrossprod(XrtXi, Xr) * rep(wi, each = ncol(Xr))
-    }
+    # Testing the only column: the reduced model is empty, so the nuisance
+    # fitted values are 0 and the residuals are the data itself
+    Hr <- if (ncol(Xr) > 0L) compute_wls_proj(Xr, wi)$H
 
     # ---- Permutation-indexed design vectors --------------------------------
     # Row k of the full projection H. Note H %*% X = I, so this row annihilates

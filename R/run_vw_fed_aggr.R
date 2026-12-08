@@ -292,14 +292,10 @@ run_vw_fed_aggr <- function(
   G_sites <- do.call(cbind, site_payloads$X1)          # p x K
   XtX_all <- Reduce("+", site_payloads$XtX)            # p x p
 
-  lambda_prof <- Filter(Negate(is.null), lapply(lambda_grid, function(lambda) {
-    compute_lambda_profile(lambda,
-                            XtX = XtX_all,
-                            G = G_sites,
-                            n_per_group = site_payloads$n_obs,
-                            ridge = ridge,
-                            chol_tol = chol_tol)
-  }))
+  lambda_prof <- compute_lambda_profiles(lambda_grid, XtX = XtX_all,
+                                         G = G_sites,
+                                         n_per_group = site_payloads$n_obs,
+                                         ridge = ridge, chol_tol = chol_tol)
 
   # TODO: if all grid points fail (e.g., due to highly collinear predictors or insufficient data), 
   # return an edge-case result?
@@ -366,8 +362,7 @@ run_vw_fed_aggr <- function(
                               n_refine_rounds = lambda_search$n_refine_rounds,
                               ridge = ridge, chol_tol = chol_tol)
       
-      write_chunk_results(out, chunk, list(coef = chunk_stats$coef,
-        se = chunk_stats$se, p = chunk_stats$pval, mfit = chunk_stats$mfit))
+      write_chunk_results(out, chunk, chunk_stats)
 
     } 
   })

@@ -356,7 +356,7 @@ run_vw_lm <- function(
     paste(as.character(formula)[c(1,3)], collapse = ' ') # Only rhs
   }
 
-  if (any(grepl("\\|", deparse(formula, width.cutoff = 500L)))) {
+  if (!is.null(reformulas::findbars(formula))) {
     vw_error(c("x" = "`formula` contains random-effect terms: {.val2 {model_desc}}",
                ">" = "Use {.fn run_vw_lmm} for (multi-level) mixed models."))
   }
@@ -423,7 +423,7 @@ run_vw_lm <- function(
   # these are identical at every vertex, so the whole (weighted) least squares
   # solution reduces to a matrix product per chunk of vertices
   model_template <- precompile_lm(formula = formula, data_list = data_list,
-    weights = weights, verbose = verbose)
+    weights = weights, brain_role = role, verbose = verbose)
 
   # Rows of the phenotype / super-subject matrix actually used in the model
   keep_rows <- model_template$keep

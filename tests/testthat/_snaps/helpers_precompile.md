@@ -12,7 +12,7 @@
     Code
       precompile_fastlmm(y ~ age + (1 | nope), list(dat), verbose = FALSE)
     Condition
-      Error in `FUN()`:
+      Error in `precompile_fastlmm()`:
       ! Grouping variable "nope" is not in the phenotype data.
 
 # precompile_fastlmm requires a consistent grouping across imputations
@@ -31,7 +31,7 @@
     Condition
       Error in `precompile_fastlmm()`:
       x The design matrix is rank deficient (rank 2 < 3 terms).
-      > Check for collinear or constant predictors: "(Intercept)", "age", or "dup".
+      > Check for collinear or constant predictors in your model: "(Intercept)", "age", or "dup".
 
 # the brain must enter the model linearly
 
