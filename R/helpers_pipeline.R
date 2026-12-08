@@ -13,7 +13,7 @@
 # =============================================================================
 
 
-check_stack_file <- function(fixed_terms, outp_dir) {
+write_stack_names <- function(fixed_terms, outp_dir) {
 
   stack_ids <- data.frame("stack_number" = seq_along(fixed_terms),
                           "stack_name" = as.character(fixed_terms),
@@ -61,7 +61,7 @@ check_stack_file <- function(fixed_terms, outp_dir) {
 #'   range when `w` is given.
 #'
 #' @keywords internal
-vw_describe_weights <- function(weights, w = NULL) {
+describe_weights <- function(weights, w = NULL) {
 
   if (is.null(weights)) return("none")
 

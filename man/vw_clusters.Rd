@@ -10,7 +10,7 @@ vw_clusters(x, edges, n_verts = length(x))
 \item{x}{Numeric or logical vector, one value per vertex. Non-zero (and
 non-\code{NA}) entries are "in the mask" and can form clusters.}
 
-\item{edges}{Two-column integer matrix of mesh edges, see \code{\link[=vw_mesh_edges]{vw_mesh_edges()}}.}
+\item{edges}{Two-column integer matrix of mesh edges, see \code{\link[=get_mesh_edges]{get_mesh_edges()}}.}
 
 \item{n_verts}{Total number of vertices. Defaults to \code{length(x)}.}
 }
@@ -57,9 +57,8 @@ cl$size  # 3 2 1
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=vw_tfce]{vw_tfce()}}, \code{\link[=vw_mesh_edges]{vw_mesh_edges()}}.
+\code{\link[=vw_tfce]{vw_tfce()}}, \code{\link[=get_mesh_edges]{get_mesh_edges()}}.
 }
 \author{
 Serena Defina, 2026.
 }
-\keyword{internal}

@@ -4,7 +4,7 @@ test_that("imp2list works correctly on mids files", {
 
   pheno_file <- file.path(data_dir, "phenotype_mids.rds")
 
-  mids_data <- load_pheno_file(pheno_file)
+  mids_data <- read_pheno_file(pheno_file)
 
   data_list <- imp2list(mids_data)
 

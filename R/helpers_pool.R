@@ -21,7 +21,7 @@
 #' The residuals of the model are currently simply averaged across imputed
 #' datasets, for lack of a better idea of how to combine them.
 #'
-#' @param out_stats Output of \code{\link{single_lmm}}, i.e.: a list containing:
+#' @param out_stats Output of \code{\link{fit_lmm}}, i.e.: a list containing:
 #'  \itemize{
 #'    \item \code{"stats"}: a dataframe with estimates and SEs for each fixed
 #'                          effect term)
@@ -51,7 +51,6 @@
 #'
 #' @author Serena Defina, 2024.
 #'
-#' @export
 #' 
 #'
 #' @references
@@ -59,8 +58,8 @@
 #' New York: John Wiley and Sons.
 #' Luke, S.G. (2017). *Evaluating significance in linear mixed-effects models in R.*
 #' Behavior research methods, 49(4), 1494-1502.
-#'
-vw_pool <- function(out_stats, m, n_terms,
+#' @noRd
+pool_vertex <- function(out_stats, m, n_terms,
                     pvalue_method = "t-as-z",
                     min_pvalue =  2^-149,
                     cov_eff = NULL
@@ -81,10 +80,10 @@ vw_pool <- function(out_stats, m, n_terms,
     warning("The specified p-value method is currently not supported, a t-as-z approach was used.")
   }
 
-  # Pool estimates and standard errors (Rubin's rules). `vw_pool_fast()` is the
+  # Pool estimates and standard errors (Rubin's rules). `pool_chunk()` is the
   # single implementation of this math in the package: here it is applied to a
   # one-column "chunk" (i.e. one vertex).
-  pooled <- vw_pool_fast(
+  pooled <- pool_chunk(
     qhat = lapply(out_stats, function(o) matrix(o$stats$qhat, nrow = n_terms)),
     se   = lapply(out_stats, function(o) matrix(o$stats$se,   nrow = n_terms)),
     m = m,
@@ -155,7 +154,7 @@ vw_pool <- function(out_stats, m, n_terms,
 #'
 #' @description
 #' Applies Rubin's rules to estimates and standard errors for many outcomes
-#' (i.e. vertices) at once. This is the matrix equivalent of [vw_pool()], which
+#' (i.e. vertices) at once. This is the matrix equivalent of [pool_vertex()], which
 #' operates one vertex at a time.
 #'
 #' @param qhat A `list` of `m` matrices of point estimates
@@ -165,8 +164,8 @@ vw_pool <- function(out_stats, m, n_terms,
 #' @param m Integer, the number of (imputed) datasets.
 #' @param df_com Residual degrees of freedom of the complete-data model. Used
 #'   for the Barnard-Rubin degrees of freedom adjustment (see
-#'   [barnard.rubin()]). Default: `Inf`.
-#' @param pvalue_method Either `"t"` (default) or `"t-as-z"`, see [chunk_lm()].
+#'   [compute_barnard_rubin_df()]). Default: `Inf`.
+#' @param pvalue_method Either `"t"` (default) or `"t-as-z"`, see [fit_chunk_lm()].
 #' @param min_pvalue Numeric lower bound for p-values. Default: `2^-149`.
 #'
 #' @returns A `list` with the pooled `coef`, `se`, `t` and `p` matrices (and the
@@ -180,10 +179,8 @@ vw_pool <- function(out_stats, m, n_terms,
 #' multiple imputation. *Biometrika*, 86, 948-955.
 #'
 #' @author Serena Defina, 2026.
-#'
-#' @export
-#'
-vw_pool_fast <- function(qhat,
+#' @noRd
+pool_chunk <- function(qhat,
                          se,
                          m = length(qhat),
                          df_com = Inf,
@@ -210,7 +207,7 @@ vw_pool_fast <- function(qhat,
     se_p <- sqrt(tvar)
 
     # Barnard-Rubin adjusted degrees of freedom
-    df <- barnard.rubin(lambda = (1 + 1 / m) * b / tvar, m = m, dfcom = df_com)
+    df <- compute_barnard_rubin_df(lambda = (1 + 1 / m) * b / tvar, m = m, dfcom = df_com)
   }
 
   tval <- coef / se_p
@@ -242,7 +239,7 @@ vw_pool_fast <- function(qhat,
 #'
 #' @keywords internal
 #' @noRd
-.pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
+pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
 
   if (m == 1) return(matrix(cov_w[[1]], nrow = 1L))
 
@@ -263,9 +260,9 @@ vw_pool_fast <- function(qhat,
 #' Pooled degrees of freedom calculation
 #'
 #' @description
-#' Edited from `mice::barnard.rubin`. This function computes the residual
+#' Edited from `mice::compute_barnard_rubin_df`. This function computes the residual
 #' degrees of freedom for hypothesis testing, as proposed by Barnard & Rubin (1999).
-#' It is used by [vw_pool_fast()] (and through it by [vw_pool()]).
+#' It is used by [pool_chunk()] (and through it by [pool_vertex()]).
 #'
 #' @param lambda : Proportion of total variance due to missingness
 #' @param m : Number of imputed datasets
@@ -277,7 +274,7 @@ vw_pool_fast <- function(qhat,
 #' Barnard, J. and Rubin, D.B. (1999). Small sample degrees of
 #' freedom with multiple imputation. \emph{Biometrika}, 86, 948-955.
 #'
-barnard.rubin <- function(lambda, m, dfcom = Inf) {
+compute_barnard_rubin_df <- function(lambda, m, dfcom = Inf) {
   lambda[lambda < 1e-04] <- 1e-04
   dfold <- (m - 1) / lambda^2
   if (is.infinite(dfcom)) {

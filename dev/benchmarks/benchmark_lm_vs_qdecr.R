@@ -39,7 +39,7 @@ if (!nzchar(FS_HOME) && dir.exists("/Applications/freesurfer/7.4.1")) {
 stopifnot(dir.exists(FS_HOME))
 
 # QDECR shells out to `mris_fwhm` / `mri_surfcluster` without extending the
-# PATH itself (verywise does that in check_freesurfer_setup), so set it up here
+# PATH itself (verywise does that in setup_freesurfer), so set it up here
 # rather than relying on the verywise call having run first.
 if (!grepl(file.path(FS_HOME, "bin"), Sys.getenv("PATH"), fixed = TRUE)) {
   Sys.setenv(PATH = paste(Sys.getenv("PATH"), file.path(FS_HOME, "bin"), sep = ":"))
@@ -70,7 +70,7 @@ if (requireNamespace("pkgload", quietly = TRUE) && file.exists("DESCRIPTION")) {
 options(bigstatsr.downcast.warning = FALSE)
 
 # QDECR attaches itself and masks these: bind the verywise ones up front
-vw_load_mgh <- verywise::load.mgh
+vw_load_mgh <- verywise::load_mgh
 
 cat("\n== Simulating data ===========================================\n")
 

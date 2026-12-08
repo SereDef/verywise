@@ -95,23 +95,23 @@ test_that("vw_clusters never mixes in-mask and out-of-mask vertices", {
 
 
 # ==============================================================================
-# vw_tfce_dh
+# compute_tfce_dh
 # ==============================================================================
 
-test_that("vw_tfce_dh divides the largest absolute statistic into n_steps", {
-  expect_equal(vw_tfce_dh(c(-4, 1, 2), n_steps = 100), 0.04)
-  expect_equal(vw_tfce_dh(c(0, 10), n_steps = 50), 0.2)
+test_that("compute_tfce_dh divides the largest absolute statistic into n_steps", {
+  expect_equal(compute_tfce_dh(c(-4, 1, 2), n_steps = 100), 0.04)
+  expect_equal(compute_tfce_dh(c(0, 10), n_steps = 50), 0.2)
   # non-finite values are ignored
-  expect_equal(vw_tfce_dh(c(NA, Inf, 5), n_steps = 10), 0.5)
+  expect_equal(compute_tfce_dh(c(NA, Inf, 5), n_steps = 10), 0.5)
 })
 
 
-test_that("vw_tfce_dh errors on a degenerate map", {
+test_that("compute_tfce_dh errors on a degenerate map", {
   # NOTE: match a fragment with no space in it. `cli` hard-wraps messages at
   # the console width, so "nothing to integrate" matches at some widths and
   # not others -- which passes locally and fails on CI's 80-column terminal.
-  expect_error(vw_tfce_dh(rep(0, 10)), regexp = "empty or constant")
-  expect_error(vw_tfce_dh(rep(NA_real_, 10)), regexp = "empty or constant")
+  expect_error(compute_tfce_dh(rep(0, 10)), regexp = "empty or constant")
+  expect_error(compute_tfce_dh(rep(NA_real_, 10)), regexp = "empty or constant")
 })
 
 
@@ -178,11 +178,11 @@ test_that("vw_tfce scales as c^(H+1) when the map is rescaled", {
 
   skip_if_not_installed("igraph")
 
-  edges <- vw_mesh_edges("fsaverage3", "lh", verbose = FALSE)
+  edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
   set.seed(42)
   stat <- rnorm(642)
 
-  a <- vw_tfce(stat, edges, dh = vw_tfce_dh(stat), H = 2)
+  a <- vw_tfce(stat, edges, dh = compute_tfce_dh(stat), H = 2)
 
   # Scaling the statistic scales the thresholds *and* dh by the same factor,
   # so the surviving sets (hence cluster sizes) are unchanged and every
@@ -193,7 +193,7 @@ test_that("vw_tfce scales as c^(H+1) when the map is rescaled", {
   # instead of multiplying lets round-off add or drop a step, which showed up
   # here as a single vertex differing by one step's contribution.
   for (cc in c(0.5, 2, 3, 7, 100)) {
-    b <- vw_tfce(cc * stat, edges, dh = vw_tfce_dh(cc * stat), H = 2)
+    b <- vw_tfce(cc * stat, edges, dh = compute_tfce_dh(cc * stat), H = 2)
     expect_equal(b, a * cc^3, tolerance = 1e-10,
                  info = paste("scale factor", cc))
   }
@@ -252,16 +252,16 @@ test_that("vw_tfce rejects an invalid tail", {
 
 
 # ==============================================================================
-# vw_perm_pvalue
+# compute_perm_pvalue
 # ==============================================================================
 
-test_that("vw_perm_pvalue matches a brute-force count", {
+test_that("compute_perm_pvalue matches a brute-force count", {
 
   set.seed(11)
   null_max <- abs(rnorm(200, 2, 1))
   observed <- rnorm(500, 0, 2)
 
-  fast <- vw_perm_pvalue(observed, null_max)
+  fast <- compute_perm_pvalue(observed, null_max)
   slow <- vapply(abs(observed),
                  function(o) (1 + sum(null_max >= o)) / (1 + length(null_max)),
                  numeric(1))
@@ -270,37 +270,37 @@ test_that("vw_perm_pvalue matches a brute-force count", {
 })
 
 
-test_that("vw_perm_pvalue never returns zero and counts ties as extreme", {
+test_that("compute_perm_pvalue never returns zero and counts ties as extreme", {
 
   # More extreme than every permutation -> the resolution limit, not 0
-  expect_equal(vw_perm_pvalue(99, c(5, 5, 1, 1)), 1 / 5)
+  expect_equal(compute_perm_pvalue(99, c(5, 5, 1, 1)), 1 / 5)
 
   # Exactly equal to two permutations -> those count as "at least as extreme"
-  expect_equal(vw_perm_pvalue(5, c(5, 5, 1, 1)), 3 / 5)
+  expect_equal(compute_perm_pvalue(5, c(5, 5, 1, 1)), 3 / 5)
 
   # Less extreme than all of them -> 1
-  expect_equal(vw_perm_pvalue(0, c(5, 5, 1, 1)), 1)
+  expect_equal(compute_perm_pvalue(0, c(5, 5, 1, 1)), 1)
 
   # Bounded for any input
-  p <- vw_perm_pvalue(rnorm(100), abs(rnorm(50)))
+  p <- compute_perm_pvalue(rnorm(100), abs(rnorm(50)))
   expect_true(all(p >= 1 / 51 & p <= 1))
 })
 
 
-test_that("vw_perm_pvalue uses the absolute value (two-sided)", {
-  expect_equal(vw_perm_pvalue(-7, c(5, 1)), vw_perm_pvalue(7, c(5, 1)))
+test_that("compute_perm_pvalue uses the absolute value (two-sided)", {
+  expect_equal(compute_perm_pvalue(-7, c(5, 1)), compute_perm_pvalue(7, c(5, 1)))
 })
 
 
 # ==============================================================================
-# vw_tfce_control
+# tfce_control
 # ==============================================================================
 
-test_that("vw_tfce_control carries sensible defaults", {
+test_that("tfce_control carries sensible defaults", {
 
-  ctl <- vw_tfce_control(terms = "age")
+  ctl <- tfce_control(terms = "age")
 
-  expect_s3_class(ctl, "vw_tfce_control")
+  expect_s3_class(ctl, "tfce_control")
   expect_equal(ctl$terms, "age")
   expect_equal(ctl$nperm, 1000L)
   expect_equal(ctl$tail, 2L)
@@ -311,32 +311,32 @@ test_that("vw_tfce_control carries sensible defaults", {
 })
 
 
-test_that("vw_tfce_control validates its arguments", {
+test_that("tfce_control validates its arguments", {
 
-  expect_error(vw_tfce_control(terms = 1), regexp = "character vector")
-  expect_error(vw_tfce_control(terms = character(0)), regexp = "character vector")
-  expect_error(vw_tfce_control(terms = NA_character_), regexp = "character vector")
+  expect_error(tfce_control(terms = 1), regexp = "character vector")
+  expect_error(tfce_control(terms = character(0)), regexp = "character vector")
+  expect_error(tfce_control(terms = NA_character_), regexp = "character vector")
 
-  expect_error(vw_tfce_control(terms = "a", nperm = 0))
-  expect_error(vw_tfce_control(terms = "a", nperm = 10.5))
-  expect_error(vw_tfce_control(terms = "a", tail = 3))
-  expect_error(vw_tfce_control(terms = "a", n_steps = 1))
-  expect_error(vw_tfce_control(terms = "a", p = 1.5))
+  expect_error(tfce_control(terms = "a", nperm = 0))
+  expect_error(tfce_control(terms = "a", nperm = 10.5))
+  expect_error(tfce_control(terms = "a", tail = 3))
+  expect_error(tfce_control(terms = "a", n_steps = 1))
+  expect_error(tfce_control(terms = "a", p = 1.5))
 
   # Duplicated terms are collapsed
-  expect_equal(vw_tfce_control(terms = c("a", "a", "b"))$terms, c("a", "b"))
+  expect_equal(tfce_control(terms = c("a", "a", "b"))$terms, c("a", "b"))
 })
 
 
-test_that("vw_tfce_control warns when nperm cannot resolve p", {
+test_that("tfce_control warns when nperm cannot resolve p", {
 
   # 20 permutations cannot produce a p-value below 1/21 = 0.048, so a
   # threshold of 0.01 is unreachable
-  expect_message(vw_tfce_control(terms = "a", nperm = 20, p = 0.01),
+  expect_message(tfce_control(terms = "a", nperm = 20, p = 0.01),
                  regexp = "cannot resolve")
 
   # ... but the default pairing is fine
-  expect_silent(vw_tfce_control(terms = "a", nperm = 1000, p = 0.05))
+  expect_silent(tfce_control(terms = "a", nperm = 1000, p = 0.05))
 })
 
 
@@ -354,10 +354,10 @@ test_that("check_tfce_control rejects missing or malformed settings", {
   expect_error(
     check_tfce_control(list(terms = "age"), fs_template = "fsaverage3",
                        hemi = "lh", verbose = FALSE),
-    regexp = "vw_tfce_control")
+    regexp = "tfce_control")
 
   expect_error(
-    check_tfce_control(vw_tfce_control(), fs_template = "fsaverage3",
+    check_tfce_control(tfce_control(), fs_template = "fsaverage3",
                        hemi = "lh", verbose = FALSE),
     regexp = "does not name any term")
 })
@@ -367,7 +367,7 @@ test_that("check_tfce_control passes a valid object through", {
 
   skip_if_not_installed("igraph")
 
-  ctl <- vw_tfce_control(terms = "age", nperm = 10, p = 0.5)
+  ctl <- tfce_control(terms = "age", nperm = 10, p = 0.5)
 
   expect_equal(
     check_tfce_control(ctl, fs_template = "fsaverage3", hemi = "lh",

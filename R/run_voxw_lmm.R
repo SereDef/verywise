@@ -5,7 +5,7 @@
 #' This is is the main function for conducting voxel-wise linear mixed model
 #' analyses on brain morphology. It will first check use inputs, prepare
 #' the phenotype data(list) and run a linear mixed model at each voxel using
-#' the [single_lmm()] function.
+#' the [fit_lmm()] function.
 #'
 #' The function supports analysis of both single and multiple imputed datasets.
 #' --TODO-- It also automatically handles roi masking.
@@ -121,7 +121,7 @@
 #' }
 #'
 #' @seealso
-#' [single_lmm()] for single-voxel modeling
+#' [fit_lmm()] for single-voxel modeling
 #'
 #'
 #' @inheritSection check_mtc Multiple testing correction
@@ -167,7 +167,7 @@ run_voxw_lmm <- function(
 
   if (verbose) cli::cli_progress_step('Check settings and prepare environment', spinner=TRUE)
 
-  outp_dir <- check_path(outp_dir, create_if_not = TRUE)
+  outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
 
   check_numeric_param(brain_template, integer = TRUE, lower = 1)
 
@@ -179,7 +179,7 @@ run_voxw_lmm <- function(
 
   # Other set-up stuff =========================================================
 
-  old_opts <- vw_prepare_session(seed)
+  old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
   start.time <- Sys.time()
@@ -188,7 +188,7 @@ run_voxw_lmm <- function(
 
   # Note: `folder_id = NULL` because this pipeline does not read FreeSurfer
   # subject directories (the brain data comes from a single matrix file)
-  data_list <- vw_load_pheno(pheno, formula = formula, folder_id = NULL,
+  data_list <- load_pheno(pheno, formula = formula, folder_id = NULL,
                              verbose = verbose)
   rm(pheno)
 
@@ -252,14 +252,14 @@ run_voxw_lmm <- function(
   
   # Cache the model frame: `refit_lmm` uses an "update"-based workflow to minimize
   # repeated parsing and model construction overhead
-  model_template <- precompile_model(formula = formula, data_list = data_list, 
+  model_template <- precompile_lmm(formula = formula, data_list = data_list, 
     tmp_y = ss[, 1], measure = measure, weights = weights,
     lmm_control = lmm_control, REML = REML, verbose = verbose)
   
   n_random_groups <- summary(model_template[[1]])$ngrps; storage.mode(n_random_groups) <- "integer"
   n_obs_effective <- sapply(model_template, stats::nobs)
 
-  weights_desc <- vw_describe_weights(weights, stats::weights(model_template[[1]]))
+  weights_desc <- describe_weights(weights, stats::weights(model_template[[1]]))
 
   if (!is.null(weights)) {
     vw_message(c("i" = "weighted model, weights: {.val2 {weights_desc}}"),
@@ -281,7 +281,7 @@ run_voxw_lmm <- function(
   result_path <- file.path(outp_dir, measure)
 
   # Fit statistics: singular_fits, aic, r2_conditional, r2_marginal, icc by group
-  out <- vw_build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
+  out <- build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
     n_resid = n_obs_effective, n_fit_stats = (4L + length(n_random_groups)),
     verbose = verbose)
 
@@ -303,11 +303,11 @@ run_voxw_lmm <- function(
     expr = {
       foreach::foreach(chunk = chunk_seq,
         .packages = c("bigstatsr"),
-        .export = c("vw_fit_chunk", "refit_lmm", "vw_pool", "vw_pool_fast",
+        .export = c("fit_chunk_lmer", "refit_lmm", "pool_vertex", "pool_chunk",
                     "init_progress_tracker", "update_progress_tracker")
     ) %dopar% { # Only parallel if n_cores > 1
 
-      vw_fit_chunk(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
+      fit_chunk_lmer(chunk = chunk, chunk_seq = chunk_seq, brain_data = ss,
         # Loop through imputed datasets and run analyses
         fit_fun = function(y) lapply(model_template, refit_lmm, y = y,
                                      cov_eff = NULL),
@@ -327,13 +327,13 @@ run_voxw_lmm <- function(
                  random_terms = names(n_random_groups),
                  stat_names = c('coef','se','p','fdr','mfit'),
                  verbose = verbose)
-  on.exit(vw_remove_files(result_bk), add = TRUE)
+  on.exit(remove_files(result_bk), add = TRUE)
 
   # TODO: other multiple testing correction? =======================================
-  model_fit_summary <- vw_summarize_model_fit(fitstats = out$mfit, 
+  model_fit_summary <- summarize_lmm_fit(fitstats = out$mfit, 
     random_terms = names(n_random_groups), verbose = verbose)
   
-  model_res_summary <- vw_summarize_model_est(coef = out$coef, term_names = fixed_terms, verbose = verbose)
+  model_res_summary <- summarize_model_est(coef = out$coef, term_names = fixed_terms, verbose = verbose)
 
   if (save_residuals) {
     result_bk <- setdiff(result_bk, out$resid$backingfile)
@@ -341,7 +341,7 @@ run_voxw_lmm <- function(
     vw_message("Residual matrix saved to {.file {out$resid$rds}}",
                verbose = verbose, type = 'note')
   } else {
-    on.exit(vw_remove_files(out$resid$backingfile), add = TRUE)
+    on.exit(remove_files(out$resid$backingfile), add = TRUE)
   }
 
   end.time <- Sys.time()

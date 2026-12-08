@@ -13,16 +13,16 @@ check_tfce_control(
 )
 }
 \arguments{
-\item{tfce_control}{A \code{vw_tfce_control} object, see \code{\link[=vw_tfce_control]{vw_tfce_control()}}, or
+\item{tfce_control}{A \code{tfce_control} object, see \code{\link[=tfce_control]{tfce_control()}}, or
 \code{NULL}.}
 
-\item{fs_template, hemi, FS_HOME}{Passed to \code{\link[=vw_mesh_edges]{vw_mesh_edges()}} to confirm the
+\item{fs_template, hemi, FS_HOME}{Passed to \code{\link[=get_mesh_edges]{get_mesh_edges()}} to confirm the
 mesh can be read (and to warm its cache).}
 
 \item{verbose}{Logical.}
 }
 \value{
-The validated \code{vw_tfce_control} object.
+The validated \code{tfce_control} object.
 }
 \description{
 Checks that a \code{tfce_control} object is usable \emph{before} the models are fitted:

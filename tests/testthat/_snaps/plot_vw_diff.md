@@ -3,7 +3,7 @@
     Code
       plot_vw_diff(lh_a = lh_a_dummy, lh_b = c(1, 2, 3))
     Condition
-      Error in `.hemi_diff()`:
+      Error in `compute_hemi_diff()`:
       ! lh_a and lh_b have different lengths (10242 vs 3).
       i Both maps must be on the same surface template.
 
@@ -12,7 +12,7 @@
     Code
       plot_vw_diff(lh_a = lh_a_dummy, lh_b = NULL)
     Condition
-      Error in `.hemi_diff()`:
+      Error in `compute_hemi_diff()`:
       ! lh_b is NULL
       i You must supply both lh_a and lh_b, for a diff to be calculated.
 
@@ -21,7 +21,7 @@
     Code
       plot_vw_diff(lh_a = data.frame(a = 1), lh_b = lh_b_dummy)
     Condition
-      Error in `.resolve_map()`:
+      Error in `resolve_map()`:
       ! `lh_a` must be a numeric vector or a file path, not <data.frame>.
 
 # computes accurate difference maps from numeric vectors

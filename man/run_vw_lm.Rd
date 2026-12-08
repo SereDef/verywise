@@ -144,9 +144,9 @@ This is the only pipeline that offers \code{"tfce"}, see the section below.
 \code{vignette("09-multiple-testing-correction")} covers how to choose.}
 
 \item{tfce_control}{Settings for \code{mtc = "tfce"}, built with
-\code{\link[=vw_tfce_control]{vw_tfce_control()}}. Required when \code{"tfce" \%in\% mtc}, ignored otherwise.
+\code{\link[=tfce_control]{tfce_control()}}. Required when \code{"tfce" \%in\% mtc}, ignored otherwise.
 At minimum name the term(s) to correct, e.g.
-\code{vw_tfce_control(terms = "age")}.}
+\code{tfce_control(terms = "age")}.}
 
 \item{FS_HOME}{Character string specifying the FreeSurfer home directory.
 Defaults to \code{FREESURFER_HOME} environment variable.}
@@ -252,7 +252,7 @@ expensive parts are pre-computed \strong{once} by \code{\link[=precompile_lm]{pr
 
 Here \eqn{Y} holds a whole \emph{chunk} of vertices (one column per vertex), so
 thousands of models are fitted with a handful of matrix products instead of
-one \code{lm()} call per vertex (see \code{\link[=chunk_lm]{chunk_lm()}}). This is the same strategy used
+one \code{lm()} call per vertex (see \code{\link[=fit_chunk_lm]{fit_chunk_lm()}}). This is the same strategy used
 by \code{QDECR::qdecr_fastlm} and it makes this function roughly two orders of
 magnitude faster than \code{\link[=run_vw_lmm]{run_vw_lmm()}}.
 
@@ -271,7 +271,7 @@ linearly: transformations such as \code{log(vw_thickness)} or
 This is still solved in closed form. The covariates \eqn{Z} (all the terms
 that do not involve the brain) are the same at every vertex, so they are
 projected out \strong{once}; by the Frisch-Waugh-Lovell theorem each vertex then
-only needs the brain columns residualised on \eqn{Z} (see \code{\link[=chunk_lm_bx]{chunk_lm_bx()}}).
+only needs the brain columns residualised on \eqn{Z} (see \code{\link[=fit_chunk_lm_predictor]{fit_chunk_lm_predictor()}}).
 The results are identical to fitting \code{stats::lm()} at every vertex.
 Vertices where the brain measure is constant, or collinear with the
 covariates, cannot be estimated: they are skipped and logged to the
@@ -293,7 +293,7 @@ brain interactions.
 \strong{Multiple Imputation:}
 The function automatically detects and handles multiple imputed datasets
 (created with \code{mice} or similar packages), pooling results according
-to Rubin's rules (see \code{\link[=vw_pool_fast]{vw_pool_fast()}}).
+to Rubin's rules (see \code{\link[=pool_chunk]{pool_chunk()}}).
 
 \strong{Parallel processing:}
 Left and right cortical hemispheres are processed sequentially by default.
@@ -361,7 +361,7 @@ thousands of optimizer runs per permutation.
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
 and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=vw_perm_blocks]{vw_perm_blocks()}}).
+\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
@@ -399,7 +399,7 @@ results <- run_vw_lm(
 
 }
 \seealso{
-\code{\link[=precompile_lm]{precompile_lm()}} and \code{\link[=chunk_lm]{chunk_lm()}} for the computational core,
+\code{\link[=precompile_lm]{precompile_lm()}} and \code{\link[=fit_chunk_lm]{fit_chunk_lm()}} for the computational core,
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for (multi-level) linear mixed models.
 }
 \author{

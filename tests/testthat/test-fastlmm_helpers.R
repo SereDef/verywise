@@ -62,15 +62,15 @@ test_that("unpack_fastlmm_formula rejects crossed and nested groupings", {
 
 
 # ==============================================================================
-# .rowsum_by_group
+# sum_rows_by_group
 # ==============================================================================
 
-test_that(".rowsum_by_group sums rows within groups, in group order", {
+test_that("sum_rows_by_group sums rows within groups, in group order", {
 
   X <- cbind(c(1, 2, 3, 4, 5), c(10, 20, 30, 40, 50))
   g <- c(1L, 2L, 1L, 3L, 2L)
 
-  got <- verywise:::.rowsum_by_group(X, g, 3L)
+  got <- verywise:::sum_rows_by_group(X, g, 3L)
 
   expect_equal(dim(got), c(3L, 2L))
   # group 1 = rows 1,3 | group 2 = rows 2,5 | group 3 = row 4
@@ -80,23 +80,23 @@ test_that(".rowsum_by_group sums rows within groups, in group order", {
 })
 
 
-test_that(".rowsum_by_group orders by group number, not by label text", {
+test_that("sum_rows_by_group orders by group number, not by label text", {
 
   # With >= 10 groups, character sorting would give 1, 10, 11, 2, ...
   # Row k must correspond to group k regardless.
   X <- matrix(seq_len(12), ncol = 1L)
   g <- c(1L, 10L, 11L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 12L)
 
-  got <- verywise:::.rowsum_by_group(X, g, 12L)
+  got <- verywise:::sum_rows_by_group(X, g, 12L)
 
   # group k holds exactly the value at the position where g == k
   for (k in 1:12) expect_equal(got[k, 1], X[which(g == k), 1], info = k)
 })
 
 
-test_that(".rowsum_by_group errors on a non-contiguous group index", {
+test_that("sum_rows_by_group errors on a non-contiguous group index", {
   X <- matrix(1:4, ncol = 1L)
-  expect_error(verywise:::.rowsum_by_group(X, c(1L, 1L, 3L, 3L), 3L),
+  expect_error(verywise:::sum_rows_by_group(X, c(1L, 1L, 3L, 3L), 3L),
                regexp = "not contiguous")
 })
 
@@ -105,7 +105,7 @@ test_that(".rowsum_by_group errors on a non-contiguous group index", {
 # precompile_fastlmm
 # ==============================================================================
 
-# NOTE: the RNG *kind* is pinned, not just the seed. `vw_prepare_session()`
+# NOTE: the RNG *kind* is pinned, not just the seed. `prepare_session()`
 # switches the session to "L'Ecuyer-CMRG" for reproducible parallel streams, and
 # that is global: once any test has run a `run_*` pipeline, `set.seed(seed)`
 # alone draws a different dataset here. Pinning makes these fixtures independent
@@ -203,10 +203,10 @@ test_that("precompile_fastlmm rejects a rank-deficient design", {
 
 
 # ==============================================================================
-# chunk_fastlmm, against lme4
+# fit_chunk_fastlmm, against lme4
 # ==============================================================================
 
-test_that("chunk_fastlmm agrees with lme4::lmer", {
+test_that("fit_chunk_fastlmm agrees with lme4::lmer", {
 
   skip_if_not_installed("lme4")
 
@@ -217,7 +217,7 @@ test_that("chunk_fastlmm agrees with lme4::lmer", {
   ref_fe <- summary(ref)$coefficients
 
   tmpl <- precompile_fastlmm(fml, list(dat), verbose = FALSE)
-  got <- chunk_fastlmm(cbind(dat$y, dat$y), tmpl)
+  got <- fit_chunk_fastlmm(cbind(dat$y, dat$y), tmpl)
 
   # The coefficient difference that matters is the one relative to its own
   # standard error: anything far below 1 is inferentially irrelevant
@@ -243,7 +243,7 @@ test_that("chunk_fastlmm agrees with lme4::lmer", {
 })
 
 
-test_that("chunk_fastlmm tracks lme4 when there is no true random effect", {
+test_that("fit_chunk_fastlmm tracks lme4 when there is no true random effect", {
 
   skip_if_not_installed("lme4")
 
@@ -261,7 +261,7 @@ test_that("chunk_fastlmm tracks lme4 when there is no true random effect", {
   vc <- as.data.frame(lme4::VarCorr(ref))
 
   tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(dat), verbose = FALSE)
-  got <- chunk_fastlmm(cbind(dat$y), tmpl)
+  got <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
   expect_equal(got$mfit[4, 1], vc$vcov[vc$grp == "id"], tolerance = 0.05)
   expect_equal(got$mfit[3, 1], vc$vcov[vc$grp == "Residual"], tolerance = 0.01)
@@ -288,7 +288,7 @@ test_that("the zero boundary is reachable, i.e. lambda is not clamped", {
     d <- data.frame(id = paste0("s", id), age = rnorm(n))
     d$y <- d$age * 0.5 + rnorm(n)          # null: no random intercept
     tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(d), verbose = FALSE)
-    if (chunk_fastlmm(cbind(d$y), tmpl)$mfit[4, 1] == 0) hit_zero <- hit_zero + 1L
+    if (fit_chunk_fastlmm(cbind(d$y), tmpl)$mfit[4, 1] == 0) hit_zero <- hit_zero + 1L
   }
 
   # Under the null roughly half of the draws should land on the boundary; this
@@ -309,7 +309,7 @@ test_that("a fit at lambda = 0 is exactly ordinary least squares", {
   tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(dat), verbose = FALSE,
                              lambda_search = list(grid = 0,
                                                   n_refine_rounds = 0L))
-  got <- chunk_fastlmm(cbind(dat$y), tmpl)
+  got <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
   ols <- stats::lm(y ~ age, data = dat)
 
@@ -336,7 +336,7 @@ test_that("one observation per group leaves lambda unidentifiable", {
     tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(dat), verbose = TRUE),
     regexp = "one observation per group")
 
-  got <- chunk_fastlmm(cbind(dat$y), tmpl)
+  got <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
   ols <- stats::lm(y ~ age, data = dat)
   expect_equal(as.numeric(got$coef[, 1]), as.numeric(coef(ols)),
@@ -366,12 +366,12 @@ test_that("refinement increases the profile likelihood it maximises", {
   Y <- cbind(dat$y)
 
   prof <- Filter(Negate(is.null), lapply(check_lambda_grid(NULL), function(l) {
-    verywise:::.fastlmm_lambda_profile(l, XtX = crossprod(X), G = G,
+    verywise:::compute_lambda_profile(l, XtX = crossprod(X), G = G,
                                        n_per_group = n_per_group)
   }))
 
   ll <- vapply(0:3, function(r) {
-    verywise:::.lambda_search(
+    verywise:::search_lambda(
       XtY = crossprod(X, Y), S = rowsum(Y, grp), YtY = colSums(Y * Y),
       lambda_prof = prof, XtX = crossprod(X), G = G,
       n_per_group = n_per_group, REML = TRUE, df = nrow(X) - p,
@@ -398,7 +398,7 @@ test_that("the refined variance components land close to lme4", {
   ref <- lme4::lmer(fml, data = dat, REML = TRUE)
   vc <- as.data.frame(lme4::VarCorr(ref))
 
-  got <- chunk_fastlmm(cbind(dat$y),
+  got <- fit_chunk_fastlmm(cbind(dat$y),
                        precompile_fastlmm(fml, list(dat), verbose = FALSE))
 
   expect_equal(got$mfit[4, 1], vc$vcov[vc$grp == "id"], tolerance = 0.02)
@@ -406,7 +406,7 @@ test_that("the refined variance components land close to lme4", {
 
   # ... and turning the refinement off must be no better, so it is demonstrably
   # doing something
-  raw <- chunk_fastlmm(cbind(dat$y),
+  raw <- fit_chunk_fastlmm(cbind(dat$y),
                        precompile_fastlmm(fml, list(dat), verbose = FALSE,
                                           lambda_search = list(n_refine_rounds = 0L)))
   ref_tau2 <- vc$vcov[vc$grp == "id"]
@@ -414,7 +414,7 @@ test_that("the refined variance components land close to lme4", {
 })
 
 
-test_that("chunk_fastlmm pools multiple imputed datasets", {
+test_that("fit_chunk_fastlmm pools multiple imputed datasets", {
 
   a <- make_long(n_sub = 30, n_per = 3, seed = 5)
   b <- a; b$age <- b$age + rnorm(nrow(b), 0, 0.05)
@@ -424,27 +424,27 @@ test_that("chunk_fastlmm pools multiple imputed datasets", {
                              verbose = FALSE)
   expect_equal(tmpl$m, 3L)
 
-  got <- chunk_fastlmm(cbind(a$y, a$y), tmpl)
+  got <- fit_chunk_fastlmm(cbind(a$y, a$y), tmpl)
 
   expect_equal(dim(got$coef), c(3L, 2L))
   expect_true(all(is.finite(got$coef)))
 
   # Pooling across imputations inflates the SE relative to any single one
-  single <- chunk_fastlmm(cbind(a$y), precompile_fastlmm(
+  single <- fit_chunk_fastlmm(cbind(a$y), precompile_fastlmm(
     y ~ age + sex + (1 | id), list(a), verbose = FALSE))
   expect_gte(got$se[2, 1], single$se[2, 1] * 0.99)
 })
 
 
 # ==============================================================================
-# vw_lambda_search
+# lambda_search_control
 # ==============================================================================
 
-test_that("vw_lambda_search defaults are the documented grid", {
+test_that("lambda_search_control defaults are the documented grid", {
 
-  ctl <- vw_lambda_search()
+  ctl <- lambda_search_control()
 
-  expect_s3_class(ctl, "vw_lambda_search")
+  expect_s3_class(ctl, "lambda_search_control")
   expect_named(ctl, c("grid", "n_refine", "n_refine_rounds"))
 
   # Zero plus 40 log-spaced values spanning 1e-6 to 1e2
@@ -461,29 +461,29 @@ test_that("vw_lambda_search defaults are the documented grid", {
 })
 
 
-test_that("vw_lambda_search sorts, de-duplicates and validates the grid", {
+test_that("lambda_search_control sorts, de-duplicates and validates the grid", {
 
-  expect_equal(vw_lambda_search(grid = c(2, 0, 1, 2))$grid, c(0, 1, 2))
+  expect_equal(lambda_search_control(grid = c(2, 0, 1, 2))$grid, c(0, 1, 2))
 
-  expect_error(vw_lambda_search(grid = c(0, -1)), "non-negative")
-  expect_error(vw_lambda_search(grid = c(0, NA)), "non-negative")
-  expect_error(vw_lambda_search(grid = numeric(0)), "non-negative")
+  expect_error(lambda_search_control(grid = c(0, -1)), "non-negative")
+  expect_error(lambda_search_control(grid = c(0, NA)), "non-negative")
+  expect_error(lambda_search_control(grid = numeric(0)), "non-negative")
 
-  expect_error(vw_lambda_search(n_refine = -1))
-  expect_error(vw_lambda_search(n_refine_rounds = 2.5))
+  expect_error(lambda_search_control(n_refine = -1))
+  expect_error(lambda_search_control(n_refine_rounds = 2.5))
 })
 
 
 test_that("check_lambda_search accepts an object, a partial list, or NULL", {
 
-  default <- vw_lambda_search()
+  default <- lambda_search_control()
 
   expect_identical(check_lambda_search(NULL), default)
   expect_identical(check_lambda_search(default), default)
 
   # A partial list is completed with the defaults, not left incomplete
   got <- check_lambda_search(list(n_refine_rounds = 0L))
-  expect_s3_class(got, "vw_lambda_search")
+  expect_s3_class(got, "lambda_search_control")
   expect_identical(got$n_refine_rounds, 0L)
   expect_identical(got$n_refine, default$n_refine)
   expect_identical(got$grid, default$grid)
@@ -499,14 +499,14 @@ test_that("check_lambda_search rejects typos rather than ignoring them", {
   expect_error(check_lambda_search(list(0L)), "must be named")
   # See the note in test-tfce_helpers.R: match text that cannot be split by
   # `cli`'s line wrapping
-  expect_error(check_lambda_search(c(0, 1, 2)), "vw_lambda_search")
+  expect_error(check_lambda_search(c(0, 1, 2)), "lambda_search_control")
 })
 
 
 test_that("the lambda_search summary records the settings compactly", {
 
-  smry <- verywise:::.lambda_search_summary(
-    vw_lambda_search(grid = c(0, 1, 2), n_refine_rounds = 0L))
+  smry <- verywise:::summarize_lambda_search(
+    lambda_search_control(grid = c(0, 1, 2), n_refine_rounds = 0L))
 
   expect_equal(smry$n_grid, 3)
   expect_equal(smry$grid_range, c(0, 2))
@@ -514,10 +514,10 @@ test_that("the lambda_search summary records the settings compactly", {
 })
 
 
-test_that("print.vw_lambda_search says whether it refines", {
+test_that("print.lambda_search_control says whether it refines", {
 
   # `cli` writes to the message stream, not stdout
-  expect_message(print(vw_lambda_search()), "81")
-  expect_message(print(vw_lambda_search(n_refine_rounds = 0)),
+  expect_message(print(lambda_search_control()), "81")
+  expect_message(print(lambda_search_control(n_refine_rounds = 0)),
                  "No refinement")
 })

@@ -6,7 +6,7 @@
 #' 
 #' @export
 #' 
-vw_summarize_outp_dir <- function(outp_dir) {
+summarize_results <- function(outp_dir) {
 
   files <- list.files(outp_dir, recursive = TRUE)
 

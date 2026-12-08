@@ -22,14 +22,14 @@
 #' builds a permutation null, enhances the observed statistic map, and writes
 #' family-wise error corrected p-value maps and a cluster map.
 #'
-#' @param out The named list of result containers, see [vw_build_output_fbms()].
+#' @param out The named list of result containers, see [build_output_fbms()].
 #' @param ss The super-subject [bigstatsr::FBM].
 #' @param model_template A `vw_lm_template`, see [precompile_lm()].
 #' @param fixed_terms Character vector of design-matrix column names.
-#' @param control A `vw_tfce_control` object, see [vw_tfce_control()].
+#' @param control A `tfce_control` object, see [tfce_control()].
 #' @param good_verts Integer vector of the vertices that were analysed.
 #' @param chunk_seq List of vertex chunks, see [make_chunk_sequence()].
-#' @param edges Mesh adjacency, see [vw_mesh_edges()].
+#' @param edges Mesh adjacency, see [get_mesh_edges()].
 #' @param result_path Base path of the output files.
 #' @param n_verts Number of vertices in the template.
 #' @param n_cores,seed Parallel processing settings.
@@ -39,14 +39,14 @@
 #' Per term, in order:
 #' \enumerate{
 #'   \item draw `nperm` permutations and pre-compute the Freedman-Lane reduced
-#'     model ([vw_fl_reduced()]);
+#'     model ([fit_reduced_lm()]);
 #'   \item sweep the super-subject matrix **once**, filling a transient
 #'     `nperm` x `n_verts` file-backed matrix of permuted t-maps
-#'     ([vw_perm_tmaps()]);
+#'     ([compute_perm_tmaps()]);
 #'   \item enhance each permuted map and keep only its maximum, giving the null
 #'     distributions of `max|TFCE|` and `max|t|`;
 #'   \item compare the observed maps against those nulls
-#'     ([vw_perm_pvalue()]).
+#'     ([compute_perm_pvalue()]).
 #' }
 #'
 #' The permuted t-maps are buffered on disk because TFCE needs a *whole* map
@@ -64,13 +64,13 @@
 #' @returns A `list` with the updated `out`, a per-term `results` summary and
 #'   the `info` actually used (for the yaml output).
 #'
-#' @seealso [vw_tfce()], [vw_tfce_control()], [vw_tfce_threshold()].
+#' @seealso [vw_tfce()], [tfce_control()], [vw_tfce_threshold()].
 #'
 #' @author Serena Defina, 2026.
 #'
 #' @keywords internal
 #'
-vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
+correct_tfce <- function(out, ss, model_template, fixed_terms, control,
                             good_verts, chunk_seq, edges, result_path, n_verts,
                             n_cores = 1, seed = 3108, verbose = TRUE) {
 
@@ -120,15 +120,15 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
     # differs with `n_cores`, and results would not be reproducible
     perm <- with_seed(seed + k, {
       if (inherits(model_template, "vw_fastlmm_template")) {
-        vw_perm_blocks(model_template$group, control$nperm, type = control$perm_type)
+        make_perm_blocks(model_template$group, control$nperm, type = control$perm_type)
       } else {
-        vw_perm_matrix(model_template$n_obs, control$nperm)
+        make_perm_matrix(model_template$n_obs, control$nperm)
       }
     })
 
     # Only the per-permutation statistic depends on the model, so it is built
     # once here and called per chunk below
-    perm_fun <- vw_perm_fun(model_template, k = k, perm = perm, mfit = out$mfit)
+    perm_fun <- make_perm_fun(model_template, k = k, perm = perm, mfit = out$mfit)
 
     # ---- 2. Permuted t-maps, one sweep of the brain data -------------------
     tperm <- build_output_fbm(result_path, paste0("stack", k, ".tperm"),
@@ -138,7 +138,7 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
     # not each leave a ~650 MB buffer behind. The `on.exit()` is the safety net
     # for an error partway through.
     tperm_bk <- tperm$backingfile
-    on.exit(vw_remove_files(tperm_bk), add = TRUE)
+    on.exit(remove_files(tperm_bk), add = TRUE)
 
     if (verbose) {
       cli::cli_progress_step("Fit permuted models... this may take some time",
@@ -148,8 +148,8 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
     with_parallel(n_cores = n_cores, seed = seed, verbose = FALSE, expr = {
       foreach::foreach(chunk = chunk_seq,
         .packages = c("bigstatsr"),
-        .export = c("vw_perm_tmaps", "vw_pool_fast", "barnard.rubin",
-                    "vw_chol_solve", "vw_chol")
+        .export = c("compute_perm_tmaps", "pool_chunk", "compute_barnard_rubin_df",
+                    "solve_chol", "compute_chol")
       ) %dopar% {
         Y <- ss[keep_rows, chunk, drop = FALSE]
         ok <- is.finite(colSums(Y))
@@ -166,7 +166,7 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
     t_obs <- out$coef[k, ] / out$se[k, ]
     t_obs[!is.finite(t_obs) | !in_mask] <- 0
 
-    dh <- vw_tfce_dh(t_obs, n_steps = control$n_steps)
+    dh <- compute_tfce_dh(t_obs, n_steps = control$n_steps)
 
     tfce_obs <- vw_tfce(t_obs, edges, n_verts = n_verts, E = control$E,
                         H = control$H, dh = dh, tail = control$tail)
@@ -187,7 +187,7 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
         tp <- tperm[pp, ]
         tp[!is.finite(tp) | !in_mask] <- 0
         # NOTE: `dh` comes from the observed map, so every permutation
-        # integrates the same grid (see `vw_tfce_dh()`)
+        # integrates the same grid (see `compute_tfce_dh()`)
         tf <- vw_tfce(tp, edges, n_verts = n_verts, E = control$E,
                       H = control$H, dh = dh, tail = control$tail)
         c(max(abs(tf)), max(abs(tp)))
@@ -200,8 +200,8 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
     null_maxt <- nulls[, 2]
 
     # ---- 5. Family-wise error corrected p-values --------------------------
-    p_tfce <- vw_perm_pvalue(tfce_obs, null_tfce)
-    p_maxt <- vw_perm_pvalue(t_obs, null_maxt)
+    p_tfce <- compute_perm_pvalue(tfce_obs, null_tfce)
+    p_maxt <- compute_perm_pvalue(t_obs, null_maxt)
 
     # Outside the mask nothing was tested
     p_tfce[!in_mask] <- 1
@@ -227,11 +227,11 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
     out$tfce_clust[k, ] <- label
 
     # ---- 7. Write the maps, and the null for later re-thresholding --------
-    save.mgh(as.mgh(tfce_obs), paste0(stack_path, ".tfce.mgh"))
-    save.mgh(as.mgh(p_tfce), paste0(stack_path, ".tfce_p.mgh"))
-    save.mgh(as.mgh(-log10(p_tfce)), paste0(stack_path, ".tfce_-log10p.mgh"))
-    save.mgh(as.mgh(p_maxt), paste0(stack_path, ".maxt_p.mgh"))
-    save.mgh(as.mgh(label), paste0(stack_path, ".tfce.sig.ocn.mgh"))
+    write_mgh(as_mgh(tfce_obs), paste0(stack_path, ".tfce.mgh"))
+    write_mgh(as_mgh(p_tfce), paste0(stack_path, ".tfce_p.mgh"))
+    write_mgh(as_mgh(-log10(p_tfce)), paste0(stack_path, ".tfce_-log10p.mgh"))
+    write_mgh(as_mgh(p_maxt), paste0(stack_path, ".maxt_p.mgh"))
+    write_mgh(as_mgh(label), paste0(stack_path, ".tfce.sig.ocn.mgh"))
 
     saveRDS(list(term = term,
                  stack = k,
@@ -242,12 +242,12 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
                  in_mask = in_mask),
             paste0(stack_path, ".tfce.perm.rds"))
 
-    results[[term]] <- .report_perm_clusters(label = label, coef = out$coef[k, ],
+    results[[term]] <- report_perm_clusters(label = label, coef = out$coef[k, ],
       p_map = p_tfce, nperm = control$nperm, name = term, verbose = verbose)
 
     # Release this term's permuted-t buffer before starting the next one
     rm(tperm)
-    vw_remove_files(tperm_bk)
+    remove_files(tperm_bk)
   }
 
   list(out = out,
@@ -272,7 +272,7 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
 #'
 #' @param x Numeric or logical vector, one value per vertex. Non-zero (and
 #'   non-`NA`) entries are "in the mask" and can form clusters.
-#' @param edges Two-column integer matrix of mesh edges, see [vw_mesh_edges()].
+#' @param edges Two-column integer matrix of mesh edges, see [get_mesh_edges()].
 #' @param n_verts Total number of vertices. Defaults to `length(x)`.
 #'
 #' @details
@@ -301,7 +301,7 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
 #'     progressively cheaper.}
 #' }
 #'
-#' @seealso [vw_tfce()], [vw_mesh_edges()].
+#' @seealso [vw_tfce()], [get_mesh_edges()].
 #'
 #' @examplesIf requireNamespace("igraph", quietly = TRUE)
 #' # A tiny mesh: 1-2-3 form a triangle, 5-6 are joined, 4 and 7 are isolated
@@ -311,10 +311,7 @@ vw_tfce_correct <- function(out, ss, model_template, fixed_terms, control,
 #' cl$size  # 3 2 1
 #'
 #' @author Serena Defina, 2026.
-#'
-#' @keywords internal
 #' @export
-#'
 vw_clusters <- function(x, edges, n_verts = length(x)) {
 
   keep <- !is.na(x) & x != 0
@@ -382,14 +379,11 @@ vw_clusters <- function(x, edges, n_verts = length(x)) {
 #'
 #' @examples
 #' # The largest |t| is 4, so 100 steps of 0.04 reach it exactly
-#' vw_tfce_dh(c(-4, 1, 2))
+#' compute_tfce_dh(c(-4, 1, 2))
 #'
 #' @author Serena Defina, 2026.
-#'
-#' @keywords internal
-#' @export
-#'
-vw_tfce_dh <- function(stat, n_steps = 100) {
+#' @noRd
+compute_tfce_dh <- function(stat, n_steps = 100) {
 
   max_score <- suppressWarnings(max(abs(stat[is.finite(stat)])))
 
@@ -416,11 +410,11 @@ vw_tfce_dh <- function(stat, n_steps = 100) {
 #' the map is thresholded at height \eqn{h}.
 #'
 #' @param stat Numeric vector of vertex-wise statistics (typically t-values).
-#' @param edges Two-column integer matrix of mesh edges, see [vw_mesh_edges()].
+#' @param edges Two-column integer matrix of mesh edges, see [get_mesh_edges()].
 #' @param n_verts Total number of vertices. Defaults to `length(stat)`.
 #' @param E Cluster-extent exponent. Default: 1.
 #' @param H Height exponent. Default: 2.
-#' @param dh Integration step, see [vw_tfce_dh()]. Required: pass the *same*
+#' @param dh Integration step, see [compute_tfce_dh()]. Required: pass the *same*
 #'   value for the observed and all permuted maps.
 #' @param tail `2` for a two-sided statistic (default), `1` for positive only,
 #'   `-1` for negative only.
@@ -443,7 +437,7 @@ vw_tfce_dh <- function(stat, n_steps = 100) {
 #'
 #' @returns A numeric vector of length `n_verts`.
 #'
-#' @seealso [vw_clusters()], [vw_tfce_correct()], [vw_tfce_control()].
+#' @seealso [vw_clusters()], [correct_tfce()], [tfce_control()].
 #'
 #' @references
 #' Smith, S.M. and Nichols, T.E. (2009). Threshold-free cluster enhancement:
@@ -451,23 +445,20 @@ vw_tfce_dh <- function(stat, n_steps = 100) {
 #' cluster inference. *NeuroImage*, 44(1), 83-98.
 #'
 #' @examplesIf requireNamespace("igraph", quietly = TRUE)
-#' edges <- vw_mesh_edges("fsaverage3", "lh", verbose = FALSE)
+#' edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
 #' set.seed(1)
 #' tmap <- rnorm(642)
-#' tfce <- vw_tfce(tmap, edges, dh = vw_tfce_dh(tmap))
+#' tfce <- vw_tfce(tmap, edges, dh = compute_tfce_dh(tmap))
 #' range(tfce)
 #'
 #' @author Serena Defina, 2026.
-#'
-#' @keywords internal
 #' @export
-#'
 vw_tfce <- function(stat, edges, n_verts = length(stat),
                     E = 1, H = 2, dh, tail = 2) {
 
   if (missing(dh) || !is.finite(dh) || dh <= 0) {
     vw_error(c("x" = "{.arg dh} must be a single positive number.",
-               ">" = "Use {.fn vw_tfce_dh} on the observed map, and reuse that
+               ">" = "Use {.fn compute_tfce_dh} on the observed map, and reuse that
                       value for every permutation."))
   }
 
@@ -494,7 +485,7 @@ vw_tfce <- function(stat, edges, n_verts = length(stat),
     # larger or smaller purely from round-off, changing the TFCE value by a
     # whole step. The small relative tolerance does the same job at the top of
     # the range, where `max_score / dh` is an exact integer in theory (that is
-    # how `vw_tfce_dh()` picks `dh`) but not always in floating point.
+    # how `compute_tfce_dh()` picks `dh`) but not always in floating point.
     n_h <- floor(max_score / dh + sqrt(.Machine$double.eps))
 
     if (n_h < 1L) next
@@ -554,7 +545,7 @@ vw_tfce <- function(stat, edges, n_verts = length(stat),
 #'
 #' @keywords internal
 #'
-vw_perm_pvalue <- function(observed, null_max) {
+compute_perm_pvalue <- function(observed, null_max) {
 
   nperm <- length(null_max)
 
@@ -581,12 +572,12 @@ vw_perm_pvalue <- function(observed, null_max) {
 #' @param verbose Logical.
 #'
 #' @returns A `list` with the cluster count and a per-cluster `data.frame`,
-#'   shaped like the `cluster_summary` that `.compute_cluster_stats()` builds
+#'   shaped like the `cluster_summary` that `compute_cluster_stats()` builds
 #'   from FreeSurfer's own output.
 #'
 #' @keywords internal
 #' @noRd
-.report_perm_clusters <- function(label, coef, p_map, nperm, name = '',
+report_perm_clusters <- function(label, coef, p_map, nperm, name = '',
                                   verbose = TRUE) {
 
   n_clusters <- max(label, na.rm = TRUE)
@@ -645,7 +636,7 @@ vw_perm_pvalue <- function(observed, null_max) {
 #' @param term Name of the corrected model term.
 #' @param p New family-wise error threshold. Default: 0.05.
 #' @param fs_template,FS_HOME Needed to load the mesh adjacency, see
-#'   [vw_mesh_edges()].
+#'   [get_mesh_edges()].
 #' @param write Logical. Whether to overwrite the `.tfce.sig.ocn.mgh` cluster
 #'   map on disk. Default: `TRUE`.
 #' @param verbose Logical. Default: `TRUE`.
@@ -660,11 +651,11 @@ vw_perm_pvalue <- function(observed, null_max) {
 #'   per-cluster summary.
 #'
 #' @examplesIf FALSE
-#' # After a run with mtc = "tfce" and vw_tfce_control(terms = "age")
+#' # After a run with mtc = "tfce" and tfce_control(terms = "age")
 #' vw_tfce_threshold(res_dir = "path/to/results", hemi = "lh",
 #'                   measure = "thickness", term = "age", p = 0.01)
 #'
-#' @seealso [vw_tfce_correct()], [vw_tfce_control()].
+#' @seealso [correct_tfce()], [tfce_control()].
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -705,7 +696,7 @@ vw_tfce_threshold <- function(res_dir, hemi, measure, term, p = 0.05,
       "x" = "No saved TFCE permutation null for {.val {term}}.",
       "i" = "Looked for {.file {perm_file}}.",
       ">" = "Re-run with {.code mtc = \"tfce\"} and
-             {.code vw_tfce_control(terms = \"{term}\")}."))
+             {.code tfce_control(terms = \"{term}\")}."))
   }
 
   saved <- readRDS(perm_file)
@@ -716,11 +707,11 @@ vw_tfce_threshold <- function(res_dir, hemi, measure, term, p = 0.05,
     vw_error("Cannot find the corrected p-value map {.file {p_file}}.")
   }
 
-  p_tfce <- load.mgh(p_file)
+  p_tfce <- load_mgh(p_file)
 
   n_verts <- length(p_tfce)
 
-  edges <- vw_mesh_edges(fs_template = fs_template, hemi = hemi,
+  edges <- get_mesh_edges(fs_template = fs_template, hemi = hemi,
                          FS_HOME = FS_HOME, verbose = verbose)
 
   sig <- saved$in_mask & p_tfce <= p
@@ -735,14 +726,14 @@ vw_tfce_threshold <- function(res_dir, hemi, measure, term, p = 0.05,
   }
 
   coef_file <- paste0(stack_path, ".coef.mgh")
-  coef <- if (file.exists(coef_file)) load.mgh(coef_file) else rep(NA_real_, n_verts)
+  coef <- if (file.exists(coef_file)) load_mgh(coef_file) else rep(NA_real_, n_verts)
 
-  summary <- .report_perm_clusters(label = label, coef = coef, p_map = p_tfce,
+  summary <- report_perm_clusters(label = label, coef = coef, p_map = p_tfce,
     nperm = length(saved$null_tfce), name = term, verbose = verbose)
 
   if (write) {
     ocn_file <- paste0(stack_path, ".tfce.sig.ocn.mgh")
-    save.mgh(as.mgh(label), ocn_file)
+    write_mgh(as_mgh(label), ocn_file)
     vw_message("Cluster map written to {.file {basename(ocn_file)}}",
                type = 'note', verbose = verbose)
   }

@@ -20,7 +20,7 @@ singularity is already flagged in \code{model_fit}.}
 The success-shaped \code{list} documented in \code{\link[=refit_lmm]{refit_lmm()}}.
 }
 \description{
-Shared "output formatting" step of \code{\link[=refit_lmm]{refit_lmm()}} and \code{\link[=single_lmm]{single_lmm()}}: it
+Shared "output formatting" step of \code{\link[=refit_lmm]{refit_lmm()}} and \code{\link[=fit_lmm]{fit_lmm()}}: it
 extracts the fixed-effect estimates and their standard errors, the
 (optional) covariance between two terms, the model residuals and the model
 performance metrics described in \code{\link[=refit_lmm]{refit_lmm()}}.

@@ -135,7 +135,7 @@ for (term in c("wisdom")) { #, "age", "sexMale", "(Intercept)")) {
 library(lme4)
 library(microbenchmark)
 
-model_template <- precompile_model(formula = test_formula,
+model_template <- precompile_lmm(formula = test_formula,
   tmp_data = pheno,
   tmp_y = ss1[, 1], measure = 'area',
   lmm_control = lme4::lmerControl(),
@@ -152,18 +152,18 @@ test_formula <- vw_area ~ sex + age + (1 | id)
 
 test_template <- lmer(test_formula, data = pheno)
 
-  # Use the template for single_lmm
-result <- single_lmm(pheno, test_y, 'vw_area', model_template = test_template)
+  # Use the template for fit_lmm
+result <- fit_lmm(pheno, test_y, 'vw_area', model_template = test_template)
 
 
 ps <- profvis::profvis({
-single_lmm(pheno, y = vertex,
+fit_lmm(pheno, y = vertex,
   y_name = "vw_area", model_template = model_template, weights = NULL)
 })
 htmlwidgets::saveWidget(ps, file.path(outp_dir, "profvis_single.html"))
 browseURL(file.path(outp_dir, "profvis_single.html"))
 
-pooled_stats <- vw_pool(list(outp, outp), m = 2, pvalue_method="t-as-z")
+pooled_stats <- pool_vertex(list(outp, outp), m = 2, pvalue_method="t-as-z")
 
 # mb <- microbenchmark(
 #   se_from_summary = {

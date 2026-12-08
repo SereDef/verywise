@@ -6,7 +6,7 @@
 #'
 #' Mirrors the same Python setup as \code{\link{plot_vw_surf}}: calls
 #' \code{py_require()} to ensure the uv environment is ready, then
-#' \code{.vw_surf_init_py()} to load \code{patch_kaleido.py}, and finally
+#' \code{init_surf_python()} to load \code{patch_kaleido.py}, and finally
 #' runs the Python sitrep. If Python cannot be initialised at all, a
 #' partial R-side sitrep is printed instead.
 #'
@@ -38,12 +38,12 @@ plot_sitrep <- function() {
 
   # --- Step 1: initialise the Python environment -----------------------
   # Mirrors plot_vw_surf(): py_require() first (triggers uv env creation),
-  # then .vw_surf_init_py() (loads patch_kaleido + renderer).
+  # then init_surf_python() (loads patch_kaleido + renderer).
   # If either fails, fall back to the R-only partial sitrep.
   py_ready <- tryCatch({
     reticulate::py_require(c("nilearn", "numpy", "matplotlib",
                              "plotly", "kaleido", "choreographer", "logistro"))
-    .vw_surf_init_py()
+    init_surf_python()
     TRUE
   }, error = function(e) FALSE)
 
@@ -51,7 +51,7 @@ plot_sitrep <- function() {
     message("\n[verywise] Could not initialise Python environment.")
     message("  Partial R-side checks follow - fix any issues shown,")
     message("  then re-run plot_sitrep() for the full report.\n")
-    .r_sitrep()
+    print_r_sitrep()
     return(invisible(NULL))
   }
 
@@ -71,7 +71,7 @@ plot_sitrep <- function() {
 # --- R-only partial sitrep --------------------------
 # Called only when Python cannot be initialised at all.
 
-.r_sitrep <- function() {
+print_r_sitrep <- function() {
 
   ok   <- function(msg) paste0("\u001b[32;1m\u2714  ", msg, "\u001b[0m")
   warn <- function(msg) paste0("\u001b[33;1m\u26a0  ", msg, "\u001b[0m")

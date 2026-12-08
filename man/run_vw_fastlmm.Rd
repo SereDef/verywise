@@ -63,7 +63,7 @@ tolerate. Default: \code{20L}.}
 the likelihood. Use \code{REML = FALSE} if you intend to compare models by AIC.}
 
 \item{lambda_search}{Settings for the variance-ratio
-(\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link[=vw_lambda_search]{vw_lambda_search()}} object, a
+(\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link[=lambda_search_control]{lambda_search_control()}} object, a
 named \code{list} of its arguments (\code{grid}, \code{n_refine}, \code{n_refine_rounds}), or
 \code{NULL} (default) for the defaults. See Details.}
 
@@ -81,7 +81,7 @@ strategies), see the section below. Unlike the other mixed-model pipelines
 this one \strong{does} support \code{"tfce"}. Default: \code{"mcz"}.}
 
 \item{tfce_control}{Settings for \code{mtc = "tfce"}, built with
-\code{\link[=vw_tfce_control]{vw_tfce_control()}}. Required when \code{"tfce" \%in\% mtc}.}
+\code{\link[=tfce_control]{tfce_control()}}. Required when \code{"tfce" \%in\% mtc}.}
 
 \item{FS_HOME}{Character string: the FreeSurfer home directory.}
 
@@ -129,7 +129,7 @@ the same shape. The whole fit at a given \eqn{\lambda} then reduces to
 \emph{group sufficient statistics} of the design and the brain data, so a chunk of
 vertices is solved with a handful of matrix products. Only the single
 variance ratio \eqn{\lambda} has to be searched for, which is done on a grid
-and then refined by bracket narrowing (see \code{\link[=chunk_fastlmm]{chunk_fastlmm()}}).
+and then refined by bracket narrowing (see \code{\link[=fit_chunk_fastlmm]{fit_chunk_fastlmm()}}).
 
 This is the same algebra that powers the federated pipeline
 (\code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}}), generalized from study sites to arbitrary grouping
@@ -140,7 +140,7 @@ normal use. \code{lambda_search} groups the three knobs that change them:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{# Grid only, no refinement: faster, but leaves a few percent of
 # discretisation error on the variance components
-lambda_search = vw_lambda_search(n_refine_rounds = 0)
+lambda_search = lambda_search_control(n_refine_rounds = 0)
 
 # A plain named list works too, and is completed with the defaults
 lambda_search = list(grid = seq(0, 5, by = 0.01))
@@ -150,7 +150,7 @@ lambda_search = list(grid = seq(0, 5, by = 0.01))
 points each refinement round places inside the winning bracket, and
 \code{n_refine_rounds} how many times that narrowing repeats. Precision is
 multiplicative in the rounds while the cost is only additive, which is why
-both are exposed rather than one. \code{\link[=vw_lambda_search]{vw_lambda_search()}} has the full account,
+both are exposed rather than one. \code{\link[=lambda_search_control]{lambda_search_control()}} has the full account,
 including when changing them is worth it (rarely) and when the grid itself
 needs widening.
 
@@ -159,7 +159,7 @@ with \code{\link[=run_vw_lmm]{run_vw_lmm()}} to within a few tenths of a percent
 components to about one percent, which is orders of magnitude inside their
 own sampling uncertainty. The residual difference is the discretization of
 \eqn{\lambda}; raise \code{n_refine_rounds} in \code{lambda_search} if you need more,
-though see \code{\link[=vw_lambda_search]{vw_lambda_search()}} for why that is unlikely to matter.
+though see \code{\link[=lambda_search_control]{lambda_search_control()}} for why that is unlikely to matter.
 
 \strong{Not supported.} Observation weights: there is deliberately no
 \code{weights} argument, because the closed form assumes
@@ -195,7 +195,7 @@ thousands of optimizer runs per permutation.
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
 and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=vw_perm_blocks]{vw_perm_blocks()}}).
+\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based

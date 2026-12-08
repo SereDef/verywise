@@ -73,7 +73,7 @@ build_minimal_pheno <- function(data_structure) {
 #' @return The validated (or freshly built) `data.frame`.
 #'
 #' @keywords internal
-validate_pheno <- function(pheno, data_structure, roi_associations) {
+check_sim_pheno <- function(pheno, data_structure, roi_associations) {
   
   if (is.null(pheno)) {
     if (length(roi_associations) > 0) vw_error('If associations are specified a matching phenotype must be provided')
@@ -101,7 +101,7 @@ validate_pheno <- function(pheno, data_structure, roi_associations) {
 
 #' @title Coerce a phenotype column into a numeric predictor
 #' @description
-#' Used by [validate_pheno()] to turn the variables named in `roi_associations`
+#' Used by [check_sim_pheno()] to turn the variables named in `roi_associations`
 #' into something that can be multiplied by a coefficient:
 #' \itemize{
 #'   \item numeric and logical columns are used as they are,
@@ -160,7 +160,7 @@ as_numeric_predictor <- function(x, var = "") {
 #' @return The validated `roi_associations` list (invisibly).
 #'
 #' @keywords internal
-validate_roi_associations <- function(roi_associations, simulate_other_rois) {
+check_roi_associations <- function(roi_associations, simulate_other_rois) {
 
   if (is.null(roi_associations) || length(roi_associations) == 0L) {
     if (!simulate_other_rois) vw_error("simulate_other_rois is FALSE but roi_associations is empty! No data is simulated.") 
@@ -454,10 +454,10 @@ simulate_freesurfer_data <- function(
 
   set.seed(seed)
 
-  check_path(path, create_if_not = TRUE)
+  ensure_dir(path, create_if_not = TRUE)
 
-  roi_associations <- validate_roi_associations(roi_associations = roi_associations, simulate_other_rois = simulate_other_rois)
-  pheno <- validate_pheno(pheno = pheno, data_structure = data_structure, roi_associations = roi_associations)
+  roi_associations <- check_roi_associations(roi_associations = roi_associations, simulate_other_rois = simulate_other_rois)
+  pheno <- check_sim_pheno(pheno = pheno, data_structure = data_structure, roi_associations = roi_associations)
   
   n_verts <- count_vertices(fs_template)
   n_obs <- nrow(pheno)
@@ -524,7 +524,7 @@ simulate_freesurfer_data <- function(
       obs <- pheno$folder_id[i]
       obs_dir <- file.path(path, obs, "surf")
       dir.create(obs_dir, recursive = TRUE, showWarnings = FALSE)
-      save.mgh(as.mgh(ss[i, ]), file.path(obs_dir, mgh_fname))
+      write_mgh(as_mgh(ss[i, ]), file.path(obs_dir, mgh_fname))
     }
 
     # Clean-up: remove bk 
@@ -600,7 +600,7 @@ simulate_longit_dataset <- function(
 
   vw_init_message("Simulating longitudinal dataset", verbose = verbose)
 
-  check_path(path, create_if_not = TRUE)
+  ensure_dir(path, create_if_not = TRUE)
 
   pheno <- simulate_long_pheno_data(
     data_structure = data_structure,

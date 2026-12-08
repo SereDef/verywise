@@ -123,13 +123,13 @@ For troubleshooting, you can use the helper `plot_sitrep()`.
 
 
 ## Extracting mean/median cluster values 
-Sometimes, you may want to extract the mean or the median value of a specific cluster from your results, for example to use this in further analysis. You can do this in `verywise` using the `significant_cluster_stats()` function. 
+Sometimes, you may want to extract the mean or the median value of a specific cluster from your results, for example to use this in further analysis. You can do this in `verywise` using the `extract_cluster_stats()` function. 
 
  <ins>Note</ins>: ideally, you should run your analyses with `save_ss = TRUE` or `save_ss = "path/to/ss"`, or you have called `build_supersubject()` in your pipeline, for this to sun smoothly.
 
 ```{r extract-cluster, eval = FALSE}
 # Extract mean from significant clusters
-df <- significant_cluster_stats(stat = "mean", # or "median"
+df <- extract_cluster_stats(stat = "mean", # or "median"
                                 ss_dir = "path/to/ss_directory", 
                                 res_dir = "path/to/results", 
                                 term = "age", # term of interest 

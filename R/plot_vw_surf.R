@@ -97,7 +97,7 @@ plot_vw_surf <- function(
 
   # --- initialise Python renderer (once per session) -----------------------
 
-  .vw_surf_init_py()
+  init_surf_python()
 
   # --- input validation ----------------------------------------------------
   if (is.null(lh) && is.null(rh))

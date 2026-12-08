@@ -7,16 +7,16 @@
 check_lambda_search(lambda_search)
 }
 \arguments{
-\item{lambda_search}{A \code{vw_lambda_search} object, a named \code{list}, or \code{NULL}.}
+\item{lambda_search}{A \code{lambda_search_control} object, a named \code{list}, or \code{NULL}.}
 }
 \value{
-A validated \code{vw_lambda_search} object.
+A validated \code{lambda_search_control} object.
 }
 \description{
-Accepts either a \code{\link[=vw_lambda_search]{vw_lambda_search()}} object or a plain named \code{list} holding
+Accepts either a \code{\link[=lambda_search_control]{lambda_search_control()}} object or a plain named \code{list} holding
 any subset of its arguments, so both of these work:
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{lambda_search = vw_lambda_search(n_refine_rounds = 0)
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{lambda_search = lambda_search_control(n_refine_rounds = 0)
 lambda_search = list(n_refine_rounds = 0)
 }\if{html}{\out{</div>}}
 

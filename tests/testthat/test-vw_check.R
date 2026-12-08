@@ -85,43 +85,43 @@ test_that("check_data_list validates structure and contents", {
                regexp = "not present in the data")
 })
 
-test_that("check_path creates or checks path correctly", {
+test_that("ensure_dir creates or checks path correctly", {
 
   tmp <- file.path(withr::local_tempdir(), "nonexistent_subdir")
 
-  # check_path errors if directory does not exist
-  expect_error(check_path(tmp), regexp = "does not exist")
+  # ensure_dir errors if directory does not exist
+  expect_error(ensure_dir(tmp), regexp = "does not exist")
 
   tmp2 <- file.path(withr::local_tempdir(), "should_be_created")
   expect_false(dir.exists(tmp2))
   
-  # check_path warns and creates the directory when create_if_not = TRUE
-  expect_no_error(check_path(tmp2, create_if_not = TRUE))
+  # ensure_dir warns and creates the directory when create_if_not = TRUE
+  expect_no_error(ensure_dir(tmp2, create_if_not = TRUE))
   expect_true(dir.exists(tmp2))
 
   tmp3 <- withr::local_tempdir()
-  result <- check_path(tmp3)
+  result <- ensure_dir(tmp3)
   expect_equal(result, tmp3)
 
   outp_dir <- NULL
-  result_default <- check_path(outp_dir)
+  result_default <- ensure_dir(outp_dir)
   expect_true(dir.exists(result_default))
   expect_match(result_default, "verywise_results$")
   unlink(result_default, recursive = TRUE)  # cleanup
 
 })
 
-test_that("check_stack_file writes or validates stack_names.txt", {
+test_that("write_stack_names writes or validates stack_names.txt", {
   fixed_terms <- c("age", "sex")
 
   tmp <- tempfile()
   dir.create(tmp)
 
-  expect_silent(check_stack_file(fixed_terms, tmp))
+  expect_silent(write_stack_names(fixed_terms, tmp))
 
   # Tamper file
   writeLines("corrupted", file.path(tmp, "stack_names.txt"))
-  expect_error(check_stack_file(fixed_terms, tmp),
+  expect_error(write_stack_names(fixed_terms, tmp),
                regexp = "file already exists.*different than expected")
 })
 
@@ -207,20 +207,20 @@ test_that("check_numeric_param: passes for valid inputs", {
                                        integer = TRUE, set = c(2, 3, 4)))
 })
 
-# Note: check_freesurfer_setup modifies environment variables and calls system
+# Note: setup_freesurfer modifies environment variables and calls system
 # commands, so it's best tested in an integration
 
-# test_that("check_freesurfer_setup errors when FreeSurfer home is not set up", {
+# test_that("setup_freesurfer errors when FreeSurfer home is not set up", {
 #
 #   skip_if(Sys.getenv("FREESURFER_HOME") != "")
 #
-#   expect_error(check_freesurfer_setup(""),
+#   expect_error(setup_freesurfer(""),
 #                regexp = 'FREESURFER_HOME needs to be specified or set up')
-#   expect_error(check_freesurfer_setup(NULL),
+#   expect_error(setup_freesurfer(NULL),
 #                regexp = 'FREESURFER_HOME needs to be specified or set up')
 #
 #   not_fs_home <- tmp()
-#   expect_error(check_freesurfer_setup(not_fs_home),
+#   expect_error(setup_freesurfer(not_fs_home),
 #                regexp = 'not a FREESURFER_HOME directory')
 # })
 
@@ -292,41 +292,41 @@ test_that("check_mtc gives the registered reason for refusing tfce", {
 })
 
 # ==============================================================================
-# vw_pval_transform
+# get_pval_transforms
 # ==============================================================================
 
-test_that("vw_pval_transform maps strategies to the extra output maps", {
+test_that("get_pval_transforms maps strategies to the extra output maps", {
   # FDR needs its own adjusted map
-  expect_equal(vw_pval_transform("fdr"), "fdr")
+  expect_equal(get_pval_transforms("fdr"), "fdr")
   # both cluster-wise methods read the -log10(p) map, and only need it once
-  expect_equal(vw_pval_transform("mcz"), "-log10p")
-  expect_equal(vw_pval_transform("rft"), "-log10p")
-  expect_equal(vw_pval_transform(c("mcz", "rft")), "-log10p")
+  expect_equal(get_pval_transforms("mcz"), "-log10p")
+  expect_equal(get_pval_transforms("rft"), "-log10p")
+  expect_equal(get_pval_transforms(c("mcz", "rft")), "-log10p")
   # combinations
-  expect_equal(vw_pval_transform(c("fdr", "rft")), c("-log10p", "fdr"))
-  expect_equal(vw_pval_transform(c("fdr", "mcz", "rft")), c("-log10p", "fdr"))
+  expect_equal(get_pval_transforms(c("fdr", "rft")), c("-log10p", "fdr"))
+  expect_equal(get_pval_transforms(c("fdr", "mcz", "rft")), c("-log10p", "fdr"))
   # tfce builds its own maps from the permutation null
-  expect_equal(vw_pval_transform("tfce"), character(0))
+  expect_equal(get_pval_transforms("tfce"), character(0))
 })
 
-test_that("check_freesurfer_setup() errors clearly without FREESURFER_HOME", {
+test_that("setup_freesurfer() errors clearly without FREESURFER_HOME", {
   withr::local_envvar(FREESURFER_HOME = "")
-  expect_snapshot(error = TRUE, check_freesurfer_setup(NULL, verbose = FALSE))
-  expect_snapshot(error = TRUE, check_freesurfer_setup("", verbose = FALSE))
+  expect_snapshot(error = TRUE, setup_freesurfer(NULL, verbose = FALSE))
+  expect_snapshot(error = TRUE, setup_freesurfer("", verbose = FALSE))
 })
 
-test_that("check_freesurfer_setup() rejects a directory that is not FreeSurfer", {
+test_that("setup_freesurfer() rejects a directory that is not FreeSurfer", {
   not_fs <- withr::local_tempdir(pattern = "with space")
-  expect_snapshot(error = TRUE, check_freesurfer_setup(not_fs, verbose = FALSE),
+  expect_snapshot(error = TRUE, setup_freesurfer(not_fs, verbose = FALSE),
                   transform = \(x) gsub(not_fs, "<dir>", x, fixed = TRUE))
 })
 
-test_that("check_freesurfer_setup() accepts a FreeSurfer path containing spaces", {
+test_that("setup_freesurfer() accepts a FreeSurfer path containing spaces", {
   fs_home <- skip_if_no_freesurfer()
   linked <- file.path(withr::local_tempdir(pattern = "fs home"), "freesurfer")
   file.symlink(fs_home, linked)
   withr::local_envvar(FREESURFER_HOME = Sys.getenv("FREESURFER_HOME"),
                       PATH = Sys.getenv("PATH"))
-  expect_no_error(check_freesurfer_setup(linked, verbose = FALSE))
+  expect_no_error(setup_freesurfer(linked, verbose = FALSE))
   expect_equal(Sys.getenv("FREESURFER_HOME"), linked)
 })

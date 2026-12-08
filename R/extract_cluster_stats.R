@@ -25,7 +25,7 @@
 #'   contains one column for each computed statistic, indexed by the subject's folder ID.
 #'
 #' @examplesIf dir.exists("path/to/ss_dir")
-#' result <- significant_cluster_stats(
+#' result <- extract_cluster_stats(
 #'   stat = "mean", 
 #'   ss_dir = "path/to/ss_dir", 
 #'   res_dir = "path/to/res_dir", 
@@ -36,7 +36,7 @@
 #'
 #' @export
 #' 
-significant_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
+extract_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi,
                                       mtc = c("mcz", "rft", "tfce"),
                                       mcz_thr = 30) {
   # Match mesh arguments
@@ -82,7 +82,7 @@ significant_cluster_stats <- function(stat, ss_dir, res_dir, term, measure, hemi
                       ({length(ocn_map_file)} found)."))
   }
 
-  clusters <- load.mgh(ocn_map_file)
+  clusters <- load_mgh(ocn_map_file)
 
   if (max(clusters) == 0) {
     vw_message(c("i" = "No significant clusters found."))

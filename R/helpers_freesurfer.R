@@ -1,4 +1,4 @@
-check_freesurfer_setup <- function(FS_HOME, verbose=TRUE) {
+setup_freesurfer <- function(FS_HOME, verbose=TRUE) {
 
   # Set up the necessary FreeSurfer global variables
   # NOTE: `||` (not `|`) so that a NULL `FS_HOME` short-circuits instead of

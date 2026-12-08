@@ -17,7 +17,7 @@
 #'
 #' @keywords internal
 #'
-vw_estimate_smoothness <- function(result_path, hemi, mask, fs_template,
+estimate_smoothness <- function(result_path, hemi, mask, fs_template,
                                    verbose = TRUE) {
 
   # Estimate full-width half maximum (using FreeSurfer)
@@ -26,9 +26,9 @@ vw_estimate_smoothness <- function(result_path, hemi, mask, fs_template,
                         mask = mask,
                         fs_template = fs_template)
 
-  # Clamp to the range cluster-wise correction can use, see `vw_clamp_fwhm()`,
+  # Clamp to the range cluster-wise correction can use, see `clamp_fwhm()`,
   # which also reports when the estimate had to be adjusted
-  fwhm_clamped <- vw_clamp_fwhm(fwhm, verbose = verbose)
+  fwhm_clamped <- clamp_fwhm(fwhm, verbose = verbose)
 
   if (isTRUE(all.equal(fwhm, fwhm_clamped))) {
     vw_message("Estimated smoothness = {.val {fwhm}}", type = 'note', verbose = verbose)
@@ -49,7 +49,7 @@ vw_estimate_smoothness <- function(result_path, hemi, mask, fs_template,
 #' @param stack_paths Character vector of stack paths to correct (one per model
 #'   term).
 #' @param hemi,fs_template Hemisphere and FreeSurfer template.
-#' @param fwhm Smoothness estimate, see [vw_estimate_smoothness()].
+#' @param fwhm Smoothness estimate, see [estimate_smoothness()].
 #' @param FS_HOME FreeSurfer home directory.
 #' @param method Which cluster-wise correction to apply: `"mcz"` (FreeSurfer
 #'   Monte Carlo simulations) or `"rft"` (Gaussian random field theory), see
@@ -71,7 +71,7 @@ vw_estimate_smoothness <- function(result_path, hemi, mask, fs_template,
 #'
 #' @keywords internal
 #'
-vw_correct_clusters <- function(result_path, stack_paths, hemi, fwhm, FS_HOME,
+correct_clusters <- function(result_path, stack_paths, hemi, fwhm, FS_HOME,
                                 mcz_thr, cwp_thr, fs_template, n_verts,
                                 method = c("mcz", "rft"),
                                 save_optional_cluster_info = FALSE,
@@ -205,7 +205,7 @@ estimate_fwhm <- function(result_path,
 #'
 #' @keywords internal
 #'
-vw_clamp_fwhm <- function(fwhm, verbose = TRUE) {
+clamp_fwhm <- function(fwhm, verbose = TRUE) {
 
   if (length(fwhm) != 1L || !is.numeric(fwhm) || !is.finite(fwhm)) {
     vw_error(c("x" = "Could not determine the data smoothness (FWHM).",
@@ -246,7 +246,7 @@ vw_clamp_fwhm <- function(fwhm, verbose = TRUE) {
 #'
 #' Pulled out of [compute_clusters()] so that the pipelines can ask the question
 #' *before* committing to a method, and fall back to `"rft"` when the answer is
-#' no (see [vw_correct_and_summarize()]).
+#' no (see [correct_and_summarize()]).
 #'
 #' @returns A `list` with the `file` path and a logical `available`.
 #'
@@ -254,7 +254,7 @@ vw_clamp_fwhm <- function(fwhm, verbose = TRUE) {
 #'
 #' @keywords internal
 #'
-.csd_table <- function(FS_HOME, fs_template, hemi, fwhm, csd_sign = "abs",
+find_csd_table <- function(FS_HOME, fs_template, hemi, fwhm, csd_sign = "abs",
                        mcz_thr = 30) {
 
   # Format the threshold and the FWHM the way the table tree does.
@@ -360,12 +360,12 @@ compute_clusters <- function(stack_path,
   # point benefits: the `run_*` pipelines, `run_vw_meta()` (which averages the
   # FWHM of its input studies instead of estimating one), and anyone calling
   # this function directly.
-  fwhm <- vw_clamp_fwhm(fwhm)
+  fwhm <- clamp_fwhm(fwhm)
 
   # ── Method-specific arguments and output prefix ─────────────────────────────
   if (method == "mcz") {
 
-    csd <- .csd_table(FS_HOME = FS_HOME, fs_template = fs_template, hemi = hemi,
+    csd <- find_csd_table(FS_HOME = FS_HOME, fs_template = fs_template, hemi = hemi,
                       fwhm = fwhm, csd_sign = csd_sign, mcz_thr = mcz_thr)
 
     if (!csd$available) {
@@ -482,7 +482,7 @@ compute_clusters <- function(stack_path,
       stats::setNames(real_errors, rep("x", length(real_errors)))), verbose = TRUE)
   }
   
-  ocn_map <- load.mgh(outp_files[["ocn"]])
+  ocn_map <- load_mgh(outp_files[["ocn"]])
 
   return(ocn_map)
 }

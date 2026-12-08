@@ -141,7 +141,7 @@ build_supersubject <- function(subj_dir,
    verbose = verbose,
    expr = {
      failed_to_load <- foreach::foreach(
-      i = seq_along(files_found), .combine = "c", .export = "load.mgh"
+      i = seq_along(files_found), .combine = "c", .export = "load_mgh"
      ) %dopar% {
        
        file_path <- files_found[i]
@@ -149,9 +149,9 @@ build_supersubject <- function(subj_dir,
 
        tryCatch({
          if (fs_template != data_resolution$fs_template) {
-           ss[i, ] <- load.mgh(file_path)[1:n_verts]
+           ss[i, ] <- load_mgh(file_path)[1:n_verts]
          } else {  # avoid sub-setting if not necessary
-           ss[i, ] <- load.mgh(file_path)
+           ss[i, ] <- load_mgh(file_path)
          }
        }, error = function(e) {
          # Track failed observations

@@ -1,11 +1,11 @@
 # ==============================================================================
-# vw_perm_matrix
+# make_perm_matrix
 # ==============================================================================
 
-test_that("vw_perm_matrix draws permutations and their inverses", {
+test_that("make_perm_matrix draws permutations and their inverses", {
 
   set.seed(1)
-  pm <- vw_perm_matrix(n_obs = 12, nperm = 7)
+  pm <- make_perm_matrix(n_obs = 12, nperm = 7)
 
   expect_equal(dim(pm$perm), c(7L, 12L))
   expect_equal(dim(pm$inv), c(7L, 12L))
@@ -20,15 +20,15 @@ test_that("vw_perm_matrix draws permutations and their inverses", {
 })
 
 
-test_that("vw_perm_matrix is reproducible under a fixed seed", {
-  set.seed(99); a <- vw_perm_matrix(20, 5)
-  set.seed(99); b <- vw_perm_matrix(20, 5)
+test_that("make_perm_matrix is reproducible under a fixed seed", {
+  set.seed(99); a <- make_perm_matrix(20, 5)
+  set.seed(99); b <- make_perm_matrix(20, 5)
   expect_identical(a, b)
 })
 
 
 # ==============================================================================
-# vw_perm_tmaps
+# compute_perm_tmaps
 #
 # These are the tests that matter most: the permuted t-statistics are obtained
 # from a closed-form rearrangement of Freedman-Lane rather than by refitting,
@@ -38,7 +38,7 @@ test_that("vw_perm_matrix is reproducible under a fixed seed", {
 # Build a design through the real `precompile_lm()` code path
 make_template <- function(n, p, m = 1L, weighted = FALSE, seed = 1) {
 
-  # Pin the RNG *kind* as well as the seed: `vw_prepare_session()` switches the
+  # Pin the RNG *kind* as well as the seed: `prepare_session()` switches the
   # session to "L'Ecuyer-CMRG" globally, so a pipeline test running first would
   # otherwise change the data drawn here.
   withr::local_seed(seed, .rng_kind = "Mersenne-Twister")
@@ -109,7 +109,7 @@ naive_perm_tmaps <- function(template, k, perm, Y) {
     se[[i]] <- ss
   }
 
-  vw_pool_fast(qhat = qhat, se = se, m = m, df_com = template$df,
+  pool_chunk(qhat = qhat, se = se, m = m, df_com = template$df,
                pvalue_method = "t")$t
 }
 
@@ -120,10 +120,10 @@ expect_matches_naive <- function(n, p, k, m, weighted, V = 40L, nperm = 15L) {
 
   set.seed(7)
   Y <- matrix(rnorm(n * V), n, V)
-  pm <- vw_perm_matrix(n, nperm)
+  pm <- make_perm_matrix(n, nperm)
 
-  prep <- vw_fl_reduced(template, k = k, perm_inv = pm$inv)
-  got <- vw_perm_tmaps(Y, prep, m = m)
+  prep <- fit_reduced_lm(template, k = k, perm_inv = pm$inv)
+  got <- compute_perm_tmaps(Y, prep, m = m)
 
   ref <- naive_perm_tmaps(template, k = k, perm = pm$perm, Y = Y)
 
@@ -132,12 +132,12 @@ expect_matches_naive <- function(n, p, k, m, weighted, V = 40L, nperm = 15L) {
 }
 
 
-test_that("vw_perm_tmaps equals naive refits, unweighted", {
+test_that("compute_perm_tmaps equals naive refits, unweighted", {
   expect_matches_naive(n = 120, p = 4, k = 3, m = 1, weighted = FALSE)
 })
 
 
-test_that("vw_perm_tmaps equals naive refits, WEIGHTED", {
+test_that("compute_perm_tmaps equals naive refits, WEIGHTED", {
   # The weighted case is the one that catches getting the whitening and the
   # permutation in the wrong order: sqrt(w) belongs to an observation row, but
   # permutation moves residuals between rows, so the two do not commute.
@@ -146,7 +146,7 @@ test_that("vw_perm_tmaps equals naive refits, WEIGHTED", {
 })
 
 
-test_that("vw_perm_tmaps equals naive refits for every column position", {
+test_that("compute_perm_tmaps equals naive refits for every column position", {
   # First column (the intercept), a middle one, and the last
   expect_matches_naive(n = 120, p = 4, k = 1, m = 1, weighted = TRUE)
   expect_matches_naive(n = 120, p = 4, k = 2, m = 1, weighted = TRUE)
@@ -154,19 +154,19 @@ test_that("vw_perm_tmaps equals naive refits for every column position", {
 })
 
 
-test_that("vw_perm_tmaps equals naive refits with multiple imputation", {
+test_that("compute_perm_tmaps equals naive refits with multiple imputation", {
   expect_matches_naive(n = 120, p = 4, k = 3, m = 3, weighted = FALSE)
   expect_matches_naive(n = 120, p = 4, k = 3, m = 3, weighted = TRUE)
 })
 
 
-test_that("vw_perm_tmaps handles an intercept-only model", {
+test_that("compute_perm_tmaps handles an intercept-only model", {
   # p = 1 leaves the reduced model empty, so the residuals are the data itself
   expect_matches_naive(n = 80, p = 1, k = 1, m = 1, weighted = TRUE)
 })
 
 
-test_that("vw_perm_tmaps equals naive refits with small n and many terms", {
+test_that("compute_perm_tmaps equals naive refits with small n and many terms", {
   expect_matches_naive(n = 30, p = 8, k = 5, m = 2, weighted = TRUE, V = 20L)
 })
 
@@ -177,8 +177,8 @@ test_that("perm_block does not change the result", {
 
   set.seed(3)
   Y <- matrix(rnorm(100 * 25), 100, 25)
-  pm <- vw_perm_matrix(100, 17)
-  prep <- vw_fl_reduced(template, k = 2, perm_inv = pm$inv)
+  pm <- make_perm_matrix(100, 17)
+  prep <- fit_reduced_lm(template, k = 2, perm_inv = pm$inv)
 
   # Blocking only bounds the memory of one intermediate product: it must not
   # change the statistic.
@@ -188,36 +188,36 @@ test_that("perm_block does not change the result", {
   # one (~2e-16 relative) and whether it appears at all depends on the BLAS:
   # this passed on Accelerate (macOS) and failed on OpenBLAS (CI) when it was
   # written as `expect_identical`.
-  ref <- vw_perm_tmaps(Y, prep, m = 1, perm_block = 250L)
+  ref <- compute_perm_tmaps(Y, prep, m = 1, perm_block = 250L)
 
-  expect_equal(vw_perm_tmaps(Y, prep, m = 1, perm_block = 1L), ref)
-  expect_equal(vw_perm_tmaps(Y, prep, m = 1, perm_block = 5L), ref)
-  expect_equal(vw_perm_tmaps(Y, prep, m = 1, perm_block = 1000L), ref)
+  expect_equal(compute_perm_tmaps(Y, prep, m = 1, perm_block = 1L), ref)
+  expect_equal(compute_perm_tmaps(Y, prep, m = 1, perm_block = 5L), ref)
+  expect_equal(compute_perm_tmaps(Y, prep, m = 1, perm_block = 1000L), ref)
 })
 
 
 # ==============================================================================
-# vw_fl_reduced
+# fit_reduced_lm
 # ==============================================================================
 
-test_that("vw_fl_reduced rejects an out-of-range column", {
+test_that("fit_reduced_lm rejects an out-of-range column", {
 
   template <- make_template(n = 50, p = 3)
-  pm <- vw_perm_matrix(50, 3)
+  pm <- make_perm_matrix(50, 3)
 
-  expect_error(vw_fl_reduced(template, k = 0, perm_inv = pm$inv),
+  expect_error(fit_reduced_lm(template, k = 0, perm_inv = pm$inv),
                regexp = "outside the design matrix")
-  expect_error(vw_fl_reduced(template, k = 4, perm_inv = pm$inv),
+  expect_error(fit_reduced_lm(template, k = 4, perm_inv = pm$inv),
                regexp = "outside the design matrix")
 })
 
 
-test_that("vw_fl_reduced drops exactly the tested column", {
+test_that("fit_reduced_lm drops exactly the tested column", {
 
   template <- make_template(n = 50, p = 4)
-  pm <- vw_perm_matrix(50, 3)
+  pm <- make_perm_matrix(50, 3)
 
-  prep <- vw_fl_reduced(template, k = 2, perm_inv = pm$inv)
+  prep <- fit_reduced_lm(template, k = 2, perm_inv = pm$inv)
 
   expect_length(prep, 1L)
   expect_equal(ncol(prep[[1]]$Xr), 3L)
@@ -232,12 +232,12 @@ test_that("vw_fl_reduced drops exactly the tested column", {
 })
 
 
-test_that("vw_fl_reduced leaves the reduced model empty for p = 1", {
+test_that("fit_reduced_lm leaves the reduced model empty for p = 1", {
 
   template <- make_template(n = 40, p = 1)
-  pm <- vw_perm_matrix(40, 3)
+  pm <- make_perm_matrix(40, 3)
 
-  prep <- vw_fl_reduced(template, k = 1, perm_inv = pm$inv)
+  prep <- fit_reduced_lm(template, k = 1, perm_inv = pm$inv)
 
   expect_equal(ncol(prep[[1]]$Xr), 0L)
   expect_null(prep[[1]]$Hr)
@@ -254,29 +254,29 @@ test_that("the permuted t-maps reproduce the unpermuted fit under the identity",
   Y <- matrix(rnorm(90 * 10), 90, 10)
 
   identity_perm <- matrix(seq_len(90), nrow = 1L)
-  prep <- vw_fl_reduced(template, k = 3, perm_inv = identity_perm)
+  prep <- fit_reduced_lm(template, k = 3, perm_inv = identity_perm)
 
-  got <- vw_perm_tmaps(Y, prep, m = 1)
+  got <- compute_perm_tmaps(Y, prep, m = 1)
 
   # Reference: the ordinary weighted least squares t for column 3
-  fit <- chunk_lm(Y, template, pvalue_method = "t")
+  fit <- fit_chunk_lm(Y, template, pvalue_method = "t")
   expected <- fit$coef[3, ] / fit$se[3, ]
 
   expect_equal(as.numeric(got[1, ]), as.numeric(expected), tolerance = 1e-8)
 })
 
 # ==============================================================================
-# vw_perm_blocks (restricted / exchangeability-block permutation)
+# make_perm_blocks (restricted / exchangeability-block permutation)
 # ==============================================================================
 
 # sizes: group1=3, group2=2, group3=2, group4=3, group5=1
 block_group <- c(1L, 1L, 1L, 2L, 2L, 3L, 3L, 4L, 4L, 4L, 5L)
 
-test_that("vw_perm_blocks returns valid permutations and inverses", {
+test_that("make_perm_blocks returns valid permutations and inverses", {
 
   set.seed(1)
   for (ty in c("within_between", "within", "between", "free")) {
-    pm <- vw_perm_blocks(block_group, nperm = 5, type = ty)
+    pm <- make_perm_blocks(block_group, nperm = 5, type = ty)
     expect_equal(dim(pm$perm), c(5L, length(block_group)), info = ty)
     for (i in 1:5) {
       expect_setequal(pm$perm[i, ], seq_along(block_group))
@@ -289,7 +289,7 @@ test_that("vw_perm_blocks returns valid permutations and inverses", {
 test_that("'within' keeps every observation inside its own group", {
 
   set.seed(2)
-  pm <- vw_perm_blocks(block_group, nperm = 20, type = "within")
+  pm <- make_perm_blocks(block_group, nperm = 20, type = "within")
 
   for (i in 1:20) {
     # The group of the donor observation must equal the group of the target
@@ -301,7 +301,7 @@ test_that("'within' keeps every observation inside its own group", {
 test_that("'between' swaps whole groups and keeps within-group order", {
 
   set.seed(3)
-  pm <- vw_perm_blocks(block_group, nperm = 20, type = "between")
+  pm <- make_perm_blocks(block_group, nperm = 20, type = "between")
 
   for (i in 1:20) {
     p <- pm$perm[i, ]
@@ -322,7 +322,7 @@ test_that("'between' swaps whole groups and keeps within-group order", {
 test_that("'between' never mixes groups of different sizes", {
 
   set.seed(4)
-  pm <- vw_perm_blocks(block_group, nperm = 50, type = "between")
+  pm <- make_perm_blocks(block_group, nperm = 50, type = "between")
   sizes <- table(block_group)
 
   for (i in 1:50) {
@@ -339,7 +339,7 @@ test_that("a group with a unique size stays in place under 'between'", {
 
   set.seed(5)
   # group 5 is the only singleton, so it has no exchangeable partner
-  pm <- vw_perm_blocks(block_group, nperm = 20, type = "between")
+  pm <- make_perm_blocks(block_group, nperm = 20, type = "between")
   singleton <- which(block_group == 5L)
 
   for (i in 1:20) expect_equal(pm$perm[i, singleton], singleton)
@@ -349,7 +349,7 @@ test_that("a group with a unique size stays in place under 'between'", {
 test_that("'within_between' both reorders and swaps", {
 
   set.seed(6)
-  pm <- vw_perm_blocks(block_group, nperm = 200, type = "within_between")
+  pm <- make_perm_blocks(block_group, nperm = 200, type = "within_between")
 
   # Donor groups must still match on size
   for (i in 1:200) {
@@ -368,13 +368,13 @@ test_that("'within_between' both reorders and swaps", {
 })
 
 
-test_that("vw_perm_blocks warns when no two groups share a size", {
+test_that("make_perm_blocks warns when no two groups share a size", {
 
   # Sizes 1, 2, 3: nothing can be exchanged as a whole block.
   # NOTE: match a short phrase. cli wraps long messages, so a regexp spanning
   # what looks like one sentence can fall across a line break and never match.
   g <- c(1L, 2L, 2L, 3L, 3L, 3L)
-  expect_message(vw_perm_blocks(g, nperm = 2, type = "between"),
+  expect_message(make_perm_blocks(g, nperm = 2, type = "between"),
                  regexp = "No two groups")
 })
 
@@ -382,7 +382,7 @@ test_that("vw_perm_blocks warns when no two groups share a size", {
 test_that("'free' ignores the grouping", {
 
   set.seed(7)
-  pm <- vw_perm_blocks(block_group, nperm = 50, type = "free")
+  pm <- make_perm_blocks(block_group, nperm = 50, type = "free")
 
   # With unrestricted permutation the group structure is generally destroyed
   broken <- vapply(seq_len(50), function(i) {
@@ -394,13 +394,13 @@ test_that("'free' ignores the grouping", {
 
 
 # ==============================================================================
-# .fastlmm_perm_tmaps
+# compute_perm_tmaps_fastlmm
 #
 # Checked against generalized least squares done the slow, explicit way: build
 # V, invert it, and refit each permuted outcome.
 # ==============================================================================
 
-test_that(".fastlmm_perm_tmaps equals explicit GLS refits", {
+test_that("compute_perm_tmaps_fastlmm equals explicit GLS refits", {
 
   set.seed(21)
   id <- rep(seq_len(25), each = 3)
@@ -414,13 +414,13 @@ test_that(".fastlmm_perm_tmaps equals explicit GLS refits", {
   k <- 2L                       # age
   V <- 12L
   Y <- matrix(rnorm(n * V), n, V)
-  pm <- vw_perm_blocks(tmpl$group, nperm = 5, type = "within_between")
+  pm <- make_perm_blocks(tmpl$group, nperm = 5, type = "within_between")
 
   lam <- 0.42
-  reduced <- verywise:::.fastlmm_drop_column(tmpl, k)
+  reduced <- verywise:::drop_fastlmm_column(tmpl, k)
 
   # icc_resolution tiny, so no vertices are merged into shared-variance groups
-  got <- verywise:::.fastlmm_perm_tmaps(Y, rep(lam, V), tmpl, reduced, k,
+  got <- verywise:::compute_perm_tmaps_fastlmm(Y, rep(lam, V), tmpl, reduced, k,
                                         pm$perm, icc_resolution = 1e-9)
 
   # ---- explicit reference ------------------------------------------------
@@ -448,7 +448,7 @@ test_that(".fastlmm_perm_tmaps equals explicit GLS refits", {
 })
 
 
-test_that(".fastlmm_perm_tmaps reproduces the real fit under the identity", {
+test_that("compute_perm_tmaps_fastlmm reproduces the real fit under the identity", {
 
   set.seed(22)
   id <- rep(seq_len(20), each = 3)
@@ -461,8 +461,8 @@ test_that(".fastlmm_perm_tmaps reproduces the real fit under the identity", {
   Y <- matrix(rnorm(n * 6L), n, 6L)
   lam <- 0.3
 
-  got <- verywise:::.fastlmm_perm_tmaps(
-    Y, rep(lam, 6L), tmpl, verywise:::.fastlmm_drop_column(tmpl, k), k,
+  got <- verywise:::compute_perm_tmaps_fastlmm(
+    Y, rep(lam, 6L), tmpl, verywise:::drop_fastlmm_column(tmpl, k), k,
     matrix(seq_len(n), nrow = 1L), icc_resolution = 1e-9)
 
   grp <- tmpl$group
@@ -492,15 +492,15 @@ test_that("grouping vertices by ICC resolution does not change much", {
   k <- 2L
   V <- 10L
   Y <- matrix(rnorm(n * V), n, V)
-  pm <- vw_perm_blocks(tmpl$group, nperm = 3, type = "within")
-  red <- verywise:::.fastlmm_drop_column(tmpl, k)
+  pm <- make_perm_blocks(tmpl$group, nperm = 3, type = "within")
+  red <- verywise:::drop_fastlmm_column(tmpl, k)
 
   # Variance ratios spread over a narrow range
   lambda <- seq(0.30, 0.34, length.out = V)
 
-  exact <- verywise:::.fastlmm_perm_tmaps(Y, lambda, tmpl, red, k, pm$perm,
+  exact <- verywise:::compute_perm_tmaps_fastlmm(Y, lambda, tmpl, red, k, pm$perm,
                                           icc_resolution = 1e-9)
-  coarse <- verywise:::.fastlmm_perm_tmaps(Y, lambda, tmpl, red, k, pm$perm,
+  coarse <- verywise:::compute_perm_tmaps_fastlmm(Y, lambda, tmpl, red, k, pm$perm,
                                            icc_resolution = 0.01)
 
   # The t-statistics are barely sensitive to the exact variance ratio

@@ -107,33 +107,33 @@ test_that("folder_id values are unique per observation", {
 })
 
 # ===========================================================================
-# validate_pheno
+# check_sim_pheno
 # ===========================================================================
-test_that("validate_pheno builds minimal pheno when pheno=NULL and no assocs", {
-  out <- validate_pheno(NULL, ds_single, list())
+test_that("check_sim_pheno builds minimal pheno when pheno=NULL and no assocs", {
+  out <- check_sim_pheno(NULL, ds_single, list())
   expect_s3_class(out, "data.frame")
   expect_true("folder_id" %in% names(out))
 })
 
-test_that("validate_pheno errors when pheno=NULL but associations exist", {
+test_that("check_sim_pheno errors when pheno=NULL but associations exist", {
   assoc <- list(temporalpole = c(age = 0.3))
-  expect_error(validate_pheno(NULL, ds_single, assoc))
+  expect_error(check_sim_pheno(NULL, ds_single, assoc))
 })
 
-test_that("validate_pheno errors when required column is missing", {
+test_that("check_sim_pheno errors when required column is missing", {
   pheno <- data.frame(folder_id = "a/sub-1_ses-01")   # no 'age' column
   assoc <- list(temporalpole = c(age = 0.3))
-  expect_error(validate_pheno(pheno, ds_single, assoc))
+  expect_error(check_sim_pheno(pheno, ds_single, assoc))
 })
 
-test_that("validate_pheno passes a valid pheno through unchanged", {
+test_that("check_sim_pheno passes a valid pheno through unchanged", {
   pheno <- data.frame(folder_id = "a/sub-1_ses-01", age = 10)
   assoc <- list(temporalpole = c(age = 0.3))
-  out <- validate_pheno(pheno, ds_single, assoc)
+  out <- check_sim_pheno(pheno, ds_single, assoc)
   expect_identical(out, pheno)
 })
 
-test_that("validate_pheno dummy-codes binary categorical predictors", {
+test_that("check_sim_pheno dummy-codes binary categorical predictors", {
 
   # Regression test: a categorical predictor used to be coerced with
   # as.numeric(as.character(.)), turning "Male"/"Female" into NA (with only a
@@ -144,17 +144,17 @@ test_that("validate_pheno dummy-codes binary categorical predictors", {
                  levels = c("Male", "Female")),
     stringsAsFactors = FALSE)
 
-  out <- expect_silent(validate_pheno(pheno, ds_single, list(temporalpole = c(sex = 0.5))))
+  out <- expect_silent(check_sim_pheno(pheno, ds_single, list(temporalpole = c(sex = 0.5))))
 
   expect_type(out$sex, "double")
   expect_equal(out$sex, c(0, 1, 0, 1))          # first level is the reference
   expect_identical(out$folder_id, pheno$folder_id)  # not a predictor: untouched
 })
 
-test_that("validate_pheno handles the other predictor types", {
+test_that("check_sim_pheno handles the other predictor types", {
 
   assoc <- list(temporalpole = c(x = 1))
-  v <- function(x) validate_pheno(
+  v <- function(x) check_sim_pheno(
     data.frame(folder_id = paste0("a/sub-", seq_along(x), "_ses-01"), x = x),
     ds_single, assoc)$x
 
@@ -188,7 +188,7 @@ test_that("simulate_freesurfer_data simulates a real binary-predictor effect", {
   roi <- locate_roi("temporalpole", n_verts = 10242, hemi = "lh", verbose = FALSE)
 
   Y <- vapply(pheno$folder_id, function(f) {
-    load.mgh(file.path(path, f, "surf", "lh.thickness.fwhm10.fsaverage5.mgh"))[roi]
+    load_mgh(file.path(path, f, "surf", "lh.thickness.fwhm10.fsaverage5.mgh"))[roi]
   }, numeric(sum(roi)))
 
   # The ROI must contain usable data, not NaN
@@ -202,24 +202,24 @@ test_that("simulate_freesurfer_data simulates a real binary-predictor effect", {
 })
 
 # ===========================================================================
-# validate_roi_associations
+# check_roi_associations
 # ===========================================================================
-test_that("validate_roi_associations allows empty list when simulate_other_rois=TRUE", {
-  expect_equal(validate_roi_associations(list(), simulate_other_rois = TRUE), list())
+test_that("check_roi_associations allows empty list when simulate_other_rois=TRUE", {
+  expect_equal(check_roi_associations(list(), simulate_other_rois = TRUE), list())
 })
 
-test_that("validate_roi_associations errors on empty list when simulate_other_rois=FALSE", {
-  expect_error(validate_roi_associations(list(), simulate_other_rois = FALSE))
+test_that("check_roi_associations errors on empty list when simulate_other_rois=FALSE", {
+  expect_error(check_roi_associations(list(), simulate_other_rois = FALSE))
 })
 
-test_that("validate_roi_associations errors on duplicated ROI names", {
+test_that("check_roi_associations errors on duplicated ROI names", {
   assoc <- list(temporalpole = c(age = 0.3), temporalpole = c(age = 0.5))
-  expect_error(validate_roi_associations(assoc, simulate_other_rois = FALSE))
+  expect_error(check_roi_associations(assoc, simulate_other_rois = FALSE))
 })
 
-test_that("validate_roi_associations errors on non-numeric association vector", {
+test_that("check_roi_associations errors on non-numeric association vector", {
   assoc <- list(temporalpole = c(age = "high"))
-  expect_error(validate_roi_associations(assoc, simulate_other_rois = FALSE))
+  expect_error(check_roi_associations(assoc, simulate_other_rois = FALSE))
 })
 
 # ===========================================================================
@@ -352,7 +352,7 @@ test_that("simulate_freesurfer_data vertex values are positive (pmax floor appli
   )
   # Read back one file and check all active vertices are > 0
   first_file <- list.files(tmp, pattern = "\\.mgh$", recursive = TRUE, full.names = TRUE)[[1]]
-  vals <- load.mgh(first_file)
+  vals <- load_mgh(first_file)
   active_vals <- vals[vals != 0]
   expect_true(all(active_vals >= 0.001))
 })

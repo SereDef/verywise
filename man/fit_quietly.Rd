@@ -16,7 +16,7 @@ failed), \code{error} (\code{NULL} or the error message) and \code{warning} (a p
 zero-length character vector of warning / message strings).
 }
 \description{
-Thin wrapper used by \code{\link[=refit_lmm]{refit_lmm()}} and \code{\link[=single_lmm]{single_lmm()}}, which are called
+Thin wrapper used by \code{\link[=refit_lmm]{refit_lmm()}} and \code{\link[=fit_lmm]{fit_lmm()}}, which are called
 inside parallel loops (over vertices) where conditions must be \emph{returned}
 rather than signalled.
 }

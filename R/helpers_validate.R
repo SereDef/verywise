@@ -8,7 +8,7 @@ check_formula <- function(formula, measure_control = TRUE,
   # a `vw_` surface metric
   if (!measure_control) return(gsub("vw_", "", all.vars(formula)[1]))
 
-  brain <- vw_brain_role(formula)
+  brain <- get_brain_role(formula)
 
   if (brain$role == "exposure" && !allow_exposure) {
     vw_error(c(
@@ -72,7 +72,7 @@ check_measure <- function(measure,
 #'
 #' @keywords internal
 #'
-vw_validate_common <- function(seed, chunk_size, n_cores,
+check_common_args <- function(seed, chunk_size, n_cores,
                                mtc = "fdr",
                                fwhm = NULL,
                                mcz_thr = 30,
@@ -99,7 +99,7 @@ vw_validate_common <- function(seed, chunk_size, n_cores,
       check_numeric_param(mcz_thr, lower = 10, upper = 50)
     }
 
-    check_freesurfer_setup(FS_HOME, verbose = verbose)
+    setup_freesurfer(FS_HOME, verbose = verbose)
   }
 
   check_cores(n_cores)
@@ -150,7 +150,7 @@ check_data_frame <- function(data, folder_id, formula) {
 
   # Everything except the brain measure (outcome or exposure), which is not in
   # the phenotype data
-  terms <- setdiff(all.vars(formula), vw_brain_role(formula)$var)
+  terms <- setdiff(all.vars(formula), get_brain_role(formula)$var)
   missing_vars <- !(terms %in% names(data))
 
   if (any(missing_vars)) {
@@ -185,7 +185,7 @@ check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
 
   if (file.exists(ss_path)) {
     # Exact match — validate rownames file too
-    .check_rownames_present(path, ss_file)
+    check_rownames_present(path, ss_file)
     return(ss_file)
   }
 
@@ -207,13 +207,13 @@ check_ss_exists <- function(path, hemi, measure, fs_template = "fsaverage") {
   found_tmpl <- sub("^[^.]+\\.[^.]+\\.(fsaverage[^.]*)\\.supersubject\\.rds$",
                     "\\1", found_file)
 
-  .check_rownames_present(path, found_file)
+  check_rownames_present(path, found_file)
   return(found_file)  # caller gets the real filename, including real template
 }
 
 
 # Internal helper — avoids repeating the rownames check
-.check_rownames_present <- function(path, ss_file) {
+check_rownames_present <- function(path, ss_file) {
   rn_file <- sub("\\.fsaverage[^.]*\\.supersubject\\.rds$", ".ss.rownames.csv", ss_file)
   rn_path <- file.path(path, rn_file)
   if (!file.exists(rn_path)) {
@@ -339,7 +339,7 @@ check_numeric_param <- function(param, lower = -Inf, upper = Inf,
 #' For repeated measures, observations are also not freely exchangeable.
 #' [run_vw_fastlmm()] handles that with restricted permutation, shuffling within
 #' and between the exchangeability blocks its grouping factor induces (see
-#' [vw_perm_blocks()]).
+#' [make_perm_blocks()]).
 #'
 #' \strong{Why the cluster-wise methods are restricted in two pipelines.}
 #' [run_voxw_lmm()] works on volumes, while the machinery here is surface-based
@@ -441,13 +441,13 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
 #' Failing here costs seconds. Failing after the model fitting step would throw
 #' away however long that took.
 #'
-#' @param tfce_control A `vw_tfce_control` object, see [vw_tfce_control()], or
+#' @param tfce_control A `tfce_control` object, see [tfce_control()], or
 #'   `NULL`.
-#' @param fs_template,hemi,FS_HOME Passed to [vw_mesh_edges()] to confirm the
+#' @param fs_template,hemi,FS_HOME Passed to [get_mesh_edges()] to confirm the
 #'   mesh can be read (and to warm its cache).
 #' @param verbose Logical.
 #'
-#' @returns The validated `vw_tfce_control` object.
+#' @returns The validated `tfce_control` object.
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -461,18 +461,18 @@ check_tfce_control <- function(tfce_control, fs_template, hemi,
     vw_error(c(
       "x" = "{.code mtc} includes {.val tfce}, but no {.arg tfce_control} was given.",
       ">" = "TFCE needs a permutation run per term, so the term(s) to correct
-             must be named: {.code tfce_control = vw_tfce_control(terms = \"age\")}."))
+             must be named: {.code tfce_control = tfce_control(terms = \"age\")}."))
   }
 
-  if (!inherits(tfce_control, "vw_tfce_control")) {
-    vw_error(c("x" = "{.arg tfce_control} must be built with {.fn vw_tfce_control}.",
+  if (!inherits(tfce_control, "tfce_control")) {
+    vw_error(c("x" = "{.arg tfce_control} must be built with {.fn tfce_control}.",
                "i" = "Got {.cls {class(tfce_control)}}."))
   }
 
   if (is.null(tfce_control$terms)) {
     vw_error(c(
       "x" = "{.arg tfce_control} does not name any term to correct.",
-      ">" = "Set {.code vw_tfce_control(terms = ...)} using the names in the
+      ">" = "Set {.code tfce_control(terms = ...)} using the names in the
              {.file stack_names.txt} output file."))
   }
 
@@ -481,7 +481,7 @@ check_tfce_control <- function(tfce_control, fs_template, hemi,
 
   # Confirm the mesh is readable (and cache it, so the workers do not each
   # parse the surface file)
-  vw_mesh_edges(fs_template = fs_template, hemi = hemi, FS_HOME = FS_HOME,
+  get_mesh_edges(fs_template = fs_template, hemi = hemi, FS_HOME = FS_HOME,
                 verbose = verbose)
 
   tfce_control
@@ -490,17 +490,17 @@ check_tfce_control <- function(tfce_control, fs_template, hemi,
 
 check_lambda_grid <- function(lambda_grid) {
 
-  # The default grid is written once, in the signature of `vw_lambda_search()`,
-  # where `?vw_lambda_search` and `args()` show it. Read it from there rather
+  # The default grid is written once, in the signature of `lambda_search_control()`,
+  # where `?lambda_search_control` and `args()` show it. Read it from there rather
   # than keeping a second copy here that could drift.
   if (is.null(lambda_grid)) {
-    lambda_grid <- eval(formals(vw_lambda_search)$grid)
+    lambda_grid <- eval(formals(lambda_search_control)$grid)
   } else {
     lambda_grid <- as.numeric(lambda_grid)
     if (!length(lambda_grid) || any(!is.finite(lambda_grid)) ||
         any(lambda_grid < 0)) {
       vw_error(c("x" = "{.arg grid} must be finite and non-negative.",
-                 "i" = "See {.fn vw_lambda_search}."))
+                 "i" = "See {.fn lambda_search_control}."))
     }
     lambda_grid <- sort(unique(lambda_grid))
   }
@@ -512,19 +512,19 @@ check_lambda_grid <- function(lambda_grid) {
 #' @title Validate the variance-ratio search settings
 #'
 #' @description
-#' Accepts either a [vw_lambda_search()] object or a plain named `list` holding
+#' Accepts either a [lambda_search_control()] object or a plain named `list` holding
 #' any subset of its arguments, so both of these work:
 #'
 #' ```r
-#' lambda_search = vw_lambda_search(n_refine_rounds = 0)
+#' lambda_search = lambda_search_control(n_refine_rounds = 0)
 #' lambda_search = list(n_refine_rounds = 0)
 #' ```
 #'
 #' A partial list is completed with the defaults. `NULL` gives the defaults.
 #'
-#' @param lambda_search A `vw_lambda_search` object, a named `list`, or `NULL`.
+#' @param lambda_search A `lambda_search_control` object, a named `list`, or `NULL`.
 #'
-#' @returns A validated `vw_lambda_search` object.
+#' @returns A validated `lambda_search_control` object.
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -532,20 +532,20 @@ check_lambda_grid <- function(lambda_grid) {
 #'
 check_lambda_search <- function(lambda_search) {
 
-  if (is.null(lambda_search)) return(vw_lambda_search())
+  if (is.null(lambda_search)) return(lambda_search_control())
 
-  if (inherits(lambda_search, "vw_lambda_search")) return(lambda_search)
+  if (inherits(lambda_search, "lambda_search_control")) return(lambda_search)
 
   if (!is.list(lambda_search)) {
     vw_error(c(
-      "x" = "{.arg lambda_search} must be built with {.fn vw_lambda_search},
+      "x" = "{.arg lambda_search} must be built with {.fn lambda_search_control},
              or be a named list of its arguments.",
       "i" = "Got {.cls {class(lambda_search)}}.",
       ">" = "A bare grid now goes in the {.field grid} element:
              {.code lambda_search = list(grid = ...)}."))
   }
 
-  known <- names(formals(vw_lambda_search))
+  known <- names(formals(lambda_search_control))
   given <- names(lambda_search)
 
   if (is.null(given) || any(!nzchar(given))) {
@@ -561,10 +561,10 @@ check_lambda_search <- function(lambda_search) {
     vw_error(c("x" = "Unknown {.arg lambda_search} element{?s}:
                       {.field {unknown}}.",
                "i" = "Expected {.or {.field {known}}}.",
-               ">" = "See {.fn vw_lambda_search}."))
+               ">" = "See {.fn lambda_search_control}."))
   }
 
-  do.call(vw_lambda_search, lambda_search)
+  do.call(lambda_search_control, lambda_search)
 }
 
 
@@ -592,7 +592,7 @@ check_hemi <- function(hemi, fs_template) {
     if (!file.exists(hemi)) vw_error("{hemi_name} file not found: {.file {hemi}}")
     
     if (grepl('\\.mgh$', hemi, ignore.case = TRUE)) {
-      hemi <- load.mgh(hemi)
+      hemi <- load_mgh(hemi)
     } else {
       # nilearn.surface.load_surf_data()
       nilearn_surf_ext <- c("\\.mgz$", "\\.gii$", "\\.nii$",

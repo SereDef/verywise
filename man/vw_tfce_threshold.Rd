@@ -29,7 +29,7 @@ original analysis.}
 \item{p}{New family-wise error threshold. Default: 0.05.}
 
 \item{fs_template, FS_HOME}{Needed to load the mesh adjacency, see
-\code{\link[=vw_mesh_edges]{vw_mesh_edges()}}.}
+\code{\link[=get_mesh_edges]{get_mesh_edges()}}.}
 
 \item{write}{Logical. Whether to overwrite the \code{.tfce.sig.ocn.mgh} cluster
 map on disk. Default: \code{TRUE}.}
@@ -53,13 +53,13 @@ threshold. So re-thresholding is just "which vertices have
 }
 \examples{
 \dontshow{if (FALSE) withAutoprint(\{ # examplesIf}
-# After a run with mtc = "tfce" and vw_tfce_control(terms = "age")
+# After a run with mtc = "tfce" and tfce_control(terms = "age")
 vw_tfce_threshold(res_dir = "path/to/results", hemi = "lh",
                   measure = "thickness", term = "age", p = 0.01)
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=vw_tfce_correct]{vw_tfce_correct()}}, \code{\link[=vw_tfce_control]{vw_tfce_control()}}.
+\code{\link[=correct_tfce]{correct_tfce()}}, \code{\link[=tfce_control]{tfce_control()}}.
 }
 \author{
 Serena Defina, 2026.

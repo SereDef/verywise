@@ -16,7 +16,7 @@
 #'
 #' @keywords internal
 #' 
-vw_chol <- function(A, tol = 1e-12) {
+compute_chol <- function(A, tol = 1e-12) {
 
   R <- tryCatch(chol(A), error = function(e) NULL)
   
@@ -48,7 +48,7 @@ vw_chol <- function(A, tol = 1e-12) {
 #' substitution. This is numerically preferable to forming \eqn{A^{-1}} explicitly.
 #'
 #' @param R Upper-triangular matrix. Cholesky factor of \eqn{A} as returned by
-#'   \code{\link{vw_chol}} or \code{\link[base]{chol}}.
+#'   \code{\link{compute_chol}} or \code{\link[base]{chol}}.
 #' @param B Numeric matrix (or vector). Right-hand side; must have the same
 #'   number of rows as \code{R}.
 #'
@@ -56,7 +56,7 @@ vw_chol <- function(A, tol = 1e-12) {
 #'
 #' @keywords internal
 #' 
-vw_chol_solve <- function(R, B) {
+solve_chol <- function(R, B) {
   # Solve A X = B given chol(A)=R'R; base R: chol2inv(R) %*% B is ok for small p.
   # Use forwardsolve/backsolve for better numeric behavior.
   y <- forwardsolve(t(R), B, upper.tri = FALSE, transpose = FALSE)
@@ -74,7 +74,7 @@ vw_chol_solve <- function(R, B) {
 #'
 #' @keywords internal
 #' @noRd
-.batched_sym_inv <- function(S) {
+invert_sym_batched <- function(S) {
 
   q <- nrow(S)
   out <- matrix(list(), q, q)
@@ -135,7 +135,7 @@ vw_chol_solve <- function(R, B) {
 #'
 #' @keywords internal
 #' @noRd
-.rowsum_by_group <- function(X, group, n_groups) {
+sum_rows_by_group <- function(X, group, n_groups) {
 
   out <- rowsum(X, group = group, reorder = TRUE)
 

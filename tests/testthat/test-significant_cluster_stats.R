@@ -1,39 +1,39 @@
-# Unit tests for the significant_cluster_stats function
-test_that("significant_cluster_stats handles invalid directories", {
+# Unit tests for the extract_cluster_stats function
+test_that("extract_cluster_stats handles invalid directories", {
   subj_dir <- test_path("fixtures", "fs7")
 
-  expect_error(significant_cluster_stats("mean", "invalid_ss_dir", 
+  expect_error(extract_cluster_stats("mean", "invalid_ss_dir", 
                                          file.path(subj_dir, 'results'), 
                                          "wisdom", "area", "lh"), 
                "Super-subject directory does not exist")
   
-  expect_error(significant_cluster_stats("mean", file.path(subj_dir, 'ss'),
+  expect_error(extract_cluster_stats("mean", file.path(subj_dir, 'ss'),
                                          "invalid_res_dir", "wisdom", "thickness", "rh"), 
                "Results directory does not exist")
 })
 
-test_that("We significant_cluster_stats with missing stack_names.txt", {
+test_that("We extract_cluster_stats with missing stack_names.txt", {
   subj_dir <- test_path("fixtures", "fs7")
 
   expect_snapshot(error = TRUE,
-    significant_cluster_stats("mean", file.path(subj_dir, 'ss'),
+    extract_cluster_stats("mean", file.path(subj_dir, 'ss'),
                               file.path(subj_dir), "wisdom", "area", "lh"),
     transform = \(x) gsub(subj_dir, "<fs7>", x, fixed = TRUE))
 })
 
-test_that("significant_cluster_stats with invalid term", {
+test_that("extract_cluster_stats with invalid term", {
   subj_dir <- test_path("fixtures", "fs7")
 
   expect_snapshot(error = TRUE,
-    significant_cluster_stats("mean", file.path(subj_dir, 'ss'),
+    extract_cluster_stats("mean", file.path(subj_dir, 'ss'),
                               file.path(subj_dir, 'results'),
                               "invalid_term", "thickness", "lh"))
 })
 
-test_that("significant_cluster_stats works when clusters are found", {
+test_that("extract_cluster_stats works when clusters are found", {
   subj_dir <- test_path("fixtures", "fs7")
   
-  med_area = significant_cluster_stats(stat = 'median',
+  med_area = extract_cluster_stats(stat = 'median',
                             ss_dir = file.path(subj_dir, 'ss'),
                             res_dir = file.path(subj_dir, 'results'),
                             term='wisdom',
@@ -45,10 +45,10 @@ test_that("significant_cluster_stats works when clusters are found", {
   expect_gt(ncol(med_area), 1)  # there are multiple columns
 })
 
-test_that("significant_cluster_stats works when clusters are not found", {
+test_that("extract_cluster_stats works when clusters are not found", {
   subj_dir <- test_path("fixtures", "fs7")
   
-  med_area = significant_cluster_stats(stat = 'median',
+  med_area = extract_cluster_stats(stat = 'median',
                             ss_dir = file.path(subj_dir, 'ss'),
                             res_dir = file.path(subj_dir, 'results'),
                             term='sexMale',
@@ -58,14 +58,14 @@ test_that("significant_cluster_stats works when clusters are not found", {
   expect_null(med_area)  # No significant clusters should return NULL
 })
 
-test_that("significant_cluster_stats finds the cluster map of the requested mtc", {
+test_that("extract_cluster_stats finds the cluster map of the requested mtc", {
   subj_dir <- test_path("fixtures", "fs7")
   res_dir <- withr::local_tempdir()
   file.copy(list.files(file.path(subj_dir, "results"), full.names = TRUE), res_dir)
 
   # No random field theory map yet
   expect_snapshot(error = TRUE,
-    significant_cluster_stats("mean", file.path(subj_dir, "ss"), res_dir,
+    extract_cluster_stats("mean", file.path(subj_dir, "ss"), res_dir,
                               term = "wisdom", measure = "area", hemi = "lh",
                               mtc = "rft"),
     transform = \(x) gsub(res_dir, "<res_dir>", x, fixed = TRUE))
@@ -74,10 +74,10 @@ test_that("significant_cluster_stats finds the cluster map of the requested mtc"
   mcz_maps <- list.files(res_dir, pattern = "cache", full.names = TRUE)
   file.rename(mcz_maps, sub("cache", "grf", mcz_maps))
 
-  from_rft <- significant_cluster_stats("mean", file.path(subj_dir, "ss"), res_dir,
+  from_rft <- extract_cluster_stats("mean", file.path(subj_dir, "ss"), res_dir,
                                         term = "wisdom", measure = "area",
                                         hemi = "lh", mtc = "rft")
-  from_mcz <- significant_cluster_stats("mean", file.path(subj_dir, "ss"),
+  from_mcz <- extract_cluster_stats("mean", file.path(subj_dir, "ss"),
                                         file.path(subj_dir, "results"),
                                         term = "wisdom", measure = "area",
                                         hemi = "lh")

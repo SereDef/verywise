@@ -174,7 +174,7 @@ limits)
 }
 }
 \seealso{
-\code{\link{chunk_Ymats}} for vertex-chunk modeling,
+\code{\link{compute_site_moments}} for vertex-chunk modeling,
 }
 \author{
 Serena Defina, 2026.

@@ -136,7 +136,7 @@ Results are also automatically saved to disk in --TODO-- format.
 This is is the main function for conducting voxel-wise linear mixed model
 analyses on brain morphology. It will first check use inputs, prepare
 the phenotype data(list) and run a linear mixed model at each voxel using
-the \code{\link[=single_lmm]{single_lmm()}} function.
+the \code{\link[=fit_lmm]{fit_lmm()}} function.
 
 The function supports analysis of both single and multiple imputed datasets.
 --TODO-- It also automatically handles roi masking.
@@ -183,7 +183,7 @@ thousands of optimizer runs per permutation.
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
 and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=vw_perm_blocks]{vw_perm_blocks()}}).
+\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based
@@ -208,7 +208,7 @@ them.
 }
 
 \seealso{
-\code{\link[=single_lmm]{single_lmm()}} for single-voxel modeling
+\code{\link[=fit_lmm]{fit_lmm()}} for single-voxel modeling
 }
 \author{
 Serena Defina, 2026.

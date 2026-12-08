@@ -79,7 +79,7 @@ environment variable.}
 \item{save_optional_cluster_info}{Logical, see \code{\link{compute_clusters}}.}
 
 \item{lambda_search}{Settings for the variance-ratio
-(\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{vw_lambda_search}}
+(\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{lambda_search_control}}
 object, a named \code{list} of its arguments (\code{grid},
 \code{n_refine}, \code{n_refine_rounds}), or \code{NULL} (default) for
 the defaults. See Details.}
@@ -142,7 +142,7 @@ normal use. \code{lambda_search} groups the three knobs that change them:
 
 \preformatted{
 # Grid only, no refinement (the behaviour before version 1.3.10)
-lambda_search = vw_lambda_search(n_refine_rounds = 0)
+lambda_search = lambda_search_control(n_refine_rounds = 0)
 
 # A plain named list works too, and is completed with the defaults
 lambda_search = list(grid = seq(0, 5, by = 0.01))
@@ -152,7 +152,7 @@ lambda_search = list(grid = seq(0, 5, by = 0.01))
 how many points each refinement round places inside the winning bracket, and
 \code{n_refine_rounds} how many times that narrowing repeats. Precision is
 multiplicative in the rounds while the cost is only additive, which is why
-both are exposed rather than one. See \code{\link{vw_lambda_search}}.
+both are exposed rather than one. See \code{\link{lambda_search_control}}.
 
 Note that this is the \emph{same} search \code{\link{run_vw_fastlmm}} uses, only
 grouped by site rather than by participant, so the two pipelines take the
@@ -207,8 +207,8 @@ which means refitting the model under many relabellings of data the
 aggregator does not have.
 }
 \seealso{
-\code{\link{chunk_dlmm}}, \code{\link{decompress_site_payloads}},
-\code{\link{vw_logLL}}
+\code{\link{fit_chunk_fed}}, \code{\link{decompress_site_payloads}},
+\code{\link{compute_loglik}}
 }
 \author{
 Serena Defina, 2026.

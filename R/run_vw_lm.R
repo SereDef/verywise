@@ -114,9 +114,9 @@
 #'   This is the only pipeline that offers `"tfce"`, see the section below.
 #'   `vignette("09-multiple-testing-correction")` covers how to choose.
 #' @param tfce_control Settings for `mtc = "tfce"`, built with
-#'   [vw_tfce_control()]. Required when `"tfce" %in% mtc`, ignored otherwise.
+#'   [tfce_control()]. Required when `"tfce" %in% mtc`, ignored otherwise.
 #'   At minimum name the term(s) to correct, e.g.
-#'   `vw_tfce_control(terms = "age")`.
+#'   `tfce_control(terms = "age")`.
 #' @param FS_HOME Character string specifying the FreeSurfer home directory.
 #'   Defaults to `FREESURFER_HOME` environment variable.
 #' @param fwhm Numeric value specifying the full-width half-maximum for
@@ -185,7 +185,7 @@
 #'
 #' Here \eqn{Y} holds a whole *chunk* of vertices (one column per vertex), so
 #' thousands of models are fitted with a handful of matrix products instead of
-#' one `lm()` call per vertex (see [chunk_lm()]). This is the same strategy used
+#' one `lm()` call per vertex (see [fit_chunk_lm()]). This is the same strategy used
 #' by `QDECR::qdecr_fastlm` and it makes this function roughly two orders of
 #' magnitude faster than [run_vw_lmm()].
 #'
@@ -204,7 +204,7 @@
 #' This is still solved in closed form. The covariates \eqn{Z} (all the terms
 #' that do not involve the brain) are the same at every vertex, so they are
 #' projected out **once**; by the Frisch-Waugh-Lovell theorem each vertex then
-#' only needs the brain columns residualised on \eqn{Z} (see [chunk_lm_bx()]).
+#' only needs the brain columns residualised on \eqn{Z} (see [fit_chunk_lm_predictor()]).
 #' The results are identical to fitting `stats::lm()` at every vertex.
 #' Vertices where the brain measure is constant, or collinear with the
 #' covariates, cannot be estimated: they are skipped and logged to the
@@ -226,7 +226,7 @@
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
 #' (created with `mice` or similar packages), pooling results according
-#' to Rubin's rules (see [vw_pool_fast()]).
+#' to Rubin's rules (see [pool_chunk()]).
 #'
 #' \strong{Parallel processing:}
 #' Left and right cortical hemispheres are processed sequentially by default.
@@ -275,7 +275,7 @@
 #'     `chunk_size` and `n_cores` based on your system specifications.
 #' }
 #'
-#' @seealso [precompile_lm()] and [chunk_lm()] for the computational core,
+#' @seealso [precompile_lm()] and [fit_chunk_lm()] for the computational core,
 #' [run_vw_lmm()] for (multi-level) linear mixed models.
 #'
 #' @examples
@@ -339,7 +339,7 @@ run_vw_lm <- function(
   measure <- check_formula(formula, allow_exposure = TRUE)
   # Is the brain the outcome (`vw_thickness ~ age`) or the exposure
   # (`bmi ~ vw_thickness + age`)?
-  brain <- vw_brain_role(formula)
+  brain <- get_brain_role(formula)
   brain_is_exposure <- brain$role == "exposure"
 
   model_desc <- if (brain_is_exposure) {
@@ -354,10 +354,10 @@ run_vw_lm <- function(
   }
 
   if (brain_is_exposure) {
-    vw_message('* Exposure: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+    vw_message('* Exposure: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
     vw_message('* Outcome:  {.val2 {brain$outcome}}', verbose = verbose)
   } else {
-    vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+    vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
   }
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
@@ -367,8 +367,8 @@ run_vw_lm <- function(
   # Path specifications
   if (verbose) cli::cli_progress_step('Input and output paths', spinner=TRUE)
 
-  subj_dir <- check_path(subj_dir)
-  outp_dir <- check_path(outp_dir, create_if_not = TRUE)
+  subj_dir <- ensure_dir(subj_dir)
+  outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
 
   ss_file <- check_ss_exists(subj_dir, hemi, measure, fs_template)
 
@@ -383,20 +383,20 @@ run_vw_lm <- function(
                                       verbose = verbose)
   }
 
-  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
     cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
 
   if (verbose) cli::cli_progress_done()
 
-  old_opts <- vw_prepare_session(seed)
+  old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
   start.time <- Sys.time()
 
   # Read phenotype data (if not already loaded) ================================
 
-  data_list <- vw_load_pheno(pheno, formula = formula, folder_id = folder_id,
+  data_list <- load_pheno(pheno, formula = formula, folder_id = folder_id,
                              verbose = verbose)
   rm(pheno)
 
@@ -410,7 +410,7 @@ run_vw_lm <- function(
 
   # Check that the stacks are not overwritten by mistake and
   # Save the stack names (i.e. fixed terms) to a lookup file
-  check_stack_file(fixed_terms, outp_dir)
+  write_stack_names(fixed_terms, outp_dir)
 
   folder_ids <- data1[, folder_id, drop=TRUE] # ensure this is always a character vector
 
@@ -420,10 +420,10 @@ run_vw_lm <- function(
 
   vw_message("Brain data processing", type='step', verbose = verbose)
 
-  ss_loc <- vw_resolve_ss_dir(save_ss, outp_dir)
+  ss_loc <- resolve_ss_dir(save_ss, outp_dir)
   if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
 
-  ss <- vw_get_supersubject(
+  ss <- get_supersubject(
     subj_dir = subj_dir,
     ss_file = ss_file,
     folder_ids = folder_ids,
@@ -438,7 +438,7 @@ run_vw_lm <- function(
     verbose = verbose)
 
   # Select the vertices to analyze and split them into chunks ==================
-  verts <- vw_select_vertices(ss, hemi = hemi, fs_template = fs_template,
+  verts <- select_vertices(ss, hemi = hemi, fs_template = fs_template,
     apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
     verbose = verbose)
 
@@ -448,7 +448,7 @@ run_vw_lm <- function(
   vw_n <- verts$n_verts
 
   # Ensure phenotype and ss row order matches ==================================
-  data_list <- check_row_match(ss_file = ss$bk, pheno = data_list,
+  data_list <- match_rows(ss_file = ss$bk, pheno = data_list,
                                folder_ids = folder_ids)
 
   # Number of terms
@@ -484,7 +484,7 @@ run_vw_lm <- function(
     verbose = verbose)
 
   # With the brain as exposure, the permutation null is only exact for the
-  # brain term itself (see `vw_perm_fun.vw_lm_bx_template()`): check this now,
+  # brain term itself (see `make_perm_fun.vw_lm_bx_template()`): check this now,
   # rather than after the whole fit
   if (brain_is_exposure && "tfce" %in% mtc) {
     brain_terms <- fixed_terms[model_template$brain_cols]
@@ -498,7 +498,7 @@ run_vw_lm <- function(
     }
   }
 
-  weights_desc <- vw_describe_weights(weights, model_template$w[[1]])
+  weights_desc <- describe_weights(weights, model_template$w[[1]])
 
   if (!is.null(weights)) {
     vw_message(c("i" = "weighted least squares, weights: {.val2 {weights_desc}}"),
@@ -516,7 +516,7 @@ run_vw_lm <- function(
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
   # Fit statistics: r2, r2_adjusted, residual SD, aic
-  out <- vw_build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
+  out <- build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
     n_resid = n_obs_effective, n_fit_stats = length(LM_FIT_STATS),
     with_cov = !is.null(cov_terms), verbose = verbose)
 
@@ -539,9 +539,9 @@ run_vw_lm <- function(
     expr = {
       foreach::foreach(chunk = chunk_seq,
         .packages = c("bigstatsr"),
-        .export = c("chunk_lm", "chunk_lm_bx", ".batched_sym_inv",
-                    ".bx_vcov_entry", ".pool_cov", "vw_pool_fast",
-                    "barnard.rubin", "init_progress_tracker")
+        .export = c("fit_chunk_lm", "fit_chunk_lm_predictor", "invert_sym_batched",
+                    "compute_vcov_entry_predictor", "pool_cov", "pool_chunk",
+                    "compute_barnard_rubin_df", "init_progress_tracker")
     ) %dopar% { # Only parallel if n_cores > 1
 
       # Progress updates
@@ -567,7 +567,7 @@ run_vw_lm <- function(
       if (length(chunk) > 0L) {
 
         # Solve all models in this chunk at once & pool over imputed datasets
-        out_stats <- chunk_lm(Y = Y, template = model_template,
+        out_stats <- fit_chunk_lm(Y = Y, template = model_template,
           cov_eff = cov_terms, pvalue_method = pvalue_method)
 
         # With the brain as exposure, some vertices cannot be estimated (e.g.
@@ -598,7 +598,7 @@ run_vw_lm <- function(
   # Post-processing ============================================================
   vw_message("Post-processing", type='step', verbose = verbose)
 
-  pval_trans <- vw_pval_transform(mtc)
+  pval_trans <- get_pval_transforms(mtc)
 
   # Save model statistics into separate .mgh files
   result_bk <- convert_to_mgh(out, result_path,
@@ -607,17 +607,17 @@ run_vw_lm <- function(
                  stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
                  save_resid = save_residuals,
                  verbose = verbose)
-  on.exit(vw_remove_files(result_bk), add = TRUE)
+  on.exit(remove_files(result_bk), add = TRUE)
 
   # Print the model fit summary before the (possibly slow) correction step, so
   # that the console output keeps reading "fit, then estimates"
-  model_fit_summary <- vw_summarize_lm_fit(fitstats = out$mfit, verbose = verbose)
+  model_fit_summary <- summarize_lm_fit(fitstats = out$mfit, verbose = verbose)
 
   # Cluster-wise correction (using FreeSurfer) =================================
   # `mtc` may request several methods; each gets its own cluster container.
   # Note: this has to run before the residuals.mgh file is removed below, since
   # the smoothness estimation reads it.
-  corrected <- vw_correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -636,25 +636,25 @@ run_vw_lm <- function(
 
   out <- corrected$out
 
-  on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
+  on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
   # Threshold-free cluster enhancement ========================================
   # Unlike the cluster-wise methods, this needs the brain data again (to build
   # a permutation null), so it runs here rather than inside
-  # `vw_correct_and_summarize()`.
+  # `correct_and_summarize()`.
   tfce_info <- ''
   tfce_results <- ''
 
   if ("tfce" %in% mtc) {
 
-    tfce_out <- vw_tfce_correct(out = out,
+    tfce_out <- correct_tfce(out = out,
       ss = ss,
       model_template = model_template,
       fixed_terms = fixed_terms,
       control = tfce_control,
       good_verts = good_verts,
       chunk_seq = chunk_seq,
-      edges = vw_mesh_edges(fs_template = fs_template, hemi = hemi,
+      edges = get_mesh_edges(fs_template = fs_template, hemi = hemi,
                             FS_HOME = FS_HOME, verbose = FALSE),
       result_path = result_path,
       n_verts = vw_n,

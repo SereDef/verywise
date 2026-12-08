@@ -12,11 +12,11 @@ test_formula  <- vw_area ~ sex + age + wisdom + (1 | id)
 test_control  <- lme4::lmerControl(calc.derivs = FALSE)
 
 
-# ── single_lmm ────────────────────────────────────────────────────────────────
+# ── fit_lmm ────────────────────────────────────────────────────────────────
 
-test_that("single_lmm returns correct structure", {
+test_that("fit_lmm returns correct structure", {
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp          = pheno,
     y            = test_y,
     y_name       = "vw_area",
@@ -43,9 +43,9 @@ test_that("single_lmm returns correct structure", {
   expect_null(result$cov)
 })
 
-test_that("single_lmm extracts the covariance between two terms", {
+test_that("fit_lmm extracts the covariance between two terms", {
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp          = pheno,
     y            = test_y,
     y_name       = "vw_area",
@@ -62,9 +62,9 @@ test_that("single_lmm extracts the covariance between two terms", {
   expect_equal(result$cov, unname(as.matrix(stats::vcov(fit))[2, 3]))
 })
 
-test_that("single_lmm model_fit has finite AIC and valid R2/ICC range", {
+test_that("fit_lmm model_fit has finite AIC and valid R2/ICC range", {
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp           = pheno,
     y             = test_y,
     y_name        = "vw_area",
@@ -82,13 +82,13 @@ test_that("single_lmm model_fit has finite AIC and valid R2/ICC range", {
   expect_true(all(perf_metrics[valid] >= 0 & perf_metrics[valid] <= 1))
 })
 
-test_that("single_lmm singular fit is flagged in model_fit[1]", {
+test_that("fit_lmm singular fit is flagged in model_fit[1]", {
 
   # Use a large-signal y that is identical across all obs → variance absorbed
   # by random intercept collapses → reliable singular fit without vcov crash
   singular_y <- rep(mean(test_y), n_obs) + rnorm(n_obs, sd = 1e-8)
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp           = pheno,
     y             = singular_y,
     y_name        = "vw_area",
@@ -100,12 +100,12 @@ test_that("single_lmm singular fit is flagged in model_fit[1]", {
   expect_true(result$model_fit[1] %in% c(0, 1))  # graceful, not an error
 })
 
-test_that("single_lmm returns error element on fitting failure", {
+test_that("fit_lmm returns error element on fitting failure", {
 
   # Trigger a genuine lmer error by passing a y of wrong length
   bad_y <- test_y[-1]  # one observation short
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp           = pheno,
     y             = bad_y,
     y_name        = "vw_area",
@@ -118,14 +118,14 @@ test_that("single_lmm returns error element on fitting failure", {
   expect_type(result$error, "character")
 })
 
-test_that("single_lmm captures warnings for rank-deficient model", {
+test_that("fit_lmm captures warnings for rank-deficient model", {
 
   pheno_collinear <- pheno
   pheno_collinear$age2 <- pheno_collinear$age   # perfectly collinear
 
   collinear_formula <- vw_area ~ sex + age + age2 + wisdom + (1 | id)
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp           = pheno_collinear,
     y             = test_y,
     y_name        = "vw_area",
@@ -138,11 +138,11 @@ test_that("single_lmm captures warnings for rank-deficient model", {
   expect_match(result$warning[1], regexp = "rank deficient so dropping 1 column")
 })
 
-test_that("single_lmm handles numeric weights without error", {
+test_that("fit_lmm handles numeric weights without error", {
 
   weights_vec <- rep(1, n_obs)
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp           = pheno,
     y             = test_y,
     y_name        = "vw_area",
@@ -155,11 +155,11 @@ test_that("single_lmm handles numeric weights without error", {
   expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
 })
 
-test_that("single_lmm handles column-name weights without error", {
+test_that("fit_lmm handles column-name weights without error", {
 
   pheno$my_weight <- 1
 
-  result <- single_lmm(
+  result <- fit_lmm(
     imp           = pheno,
     y             = test_y,
     y_name        = "vw_area",
@@ -257,16 +257,16 @@ test_that("refit_lmm covariance is symmetric in term order", {
   expect_equal(result_ab$cov, result_ba$cov, tolerance = 1e-10)
 })
 
-# ── precompile_model ──────────────────────────────────────────────────────────
+# ── precompile_lmm ──────────────────────────────────────────────────────────
 
-test_that("precompile_model returns a list of lmerMod objects", {
+test_that("precompile_lmm returns a list of lmerMod objects", {
 
   pheno$vw_area <- test_y
 
   # Wrap pheno in a list to mimic imp2list() output (3 imputations)
   data_list <- list(pheno, pheno, pheno)
 
-  result <- precompile_model(
+  result <- precompile_lmm(
     formula   = test_formula,
     data_list = data_list,
     tmp_y     = test_y,
@@ -279,11 +279,11 @@ test_that("precompile_model returns a list of lmerMod objects", {
   expect_true(all(sapply(result, inherits, "lmerMod")))
 })
 
-test_that("precompile_model output contains vw_<measure> as the response variable", {
+test_that("precompile_lmm output contains vw_<measure> as the response variable", {
 
   data_list <- list(pheno, pheno)
 
-  result <- precompile_model(
+  result <- precompile_lmm(
     formula   = test_formula,
     data_list = data_list,
     tmp_y     = test_y,

@@ -13,7 +13,7 @@
 #'
 #' @keywords internal
 #'
-vw_prepare_session <- function(seed) {
+prepare_session <- function(seed) {
 
   # Avoid bigstatsr warning about lost precision (float vs. double)
   old_opts <- options(bigstatsr.downcast.warning = FALSE)

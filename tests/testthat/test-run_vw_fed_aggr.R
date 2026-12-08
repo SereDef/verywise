@@ -1,7 +1,7 @@
 # NOTE on resolution. The federated fixture is generated with
 # `roi_subset = "frontalpole"` at *fsaverage* resolution, so only the 272
 # vertices of that ROI hold data and every other vertex is exactly 0 (which
-# `vw_select_vertices()` then drops). Asking for a lower-resolution template
+# `select_vertices()` then drops). Asking for a lower-resolution template
 # downsamples by keeping the first N vertex indices, and the frontal pole sits
 # late in the fsaverage ordering: fsaverage3 would leave just 2 usable
 # vertices, fsaverage4 five. So these tests run at the fixture's native
@@ -99,7 +99,7 @@ test_that("the federated estimates and FDR map are internally consistent", {
   expect_true(all(p >= 0 & p <= 1))
 
   # Benjamini-Hochberg can only ever raise a p-value
-  fdr <- load.mgh(file.path(outp_dir, "lh.area.stack2.fdr.mgh"))[fitted]
+  fdr <- load_mgh(file.path(outp_dir, "lh.area.stack2.fdr.mgh"))[fitted]
   expect_true(all(fdr >= p - 1e-6))
 
   # Unfitted vertices keep their initial values, so they stay distinguishable
@@ -224,7 +224,7 @@ test_that("the federated aggregator reports the same statistics as run_vw_fastlm
 })
 
 
-test_that("chunk_dlmm matches chunk_fastlmm on the same model", {
+test_that("fit_chunk_fed matches fit_chunk_fastlmm on the same model", {
 
   # The federated solver groups by site and the fast LMM by participant, but
   # the algebra is shared. Given the same data they must agree.
@@ -240,7 +240,7 @@ test_that("chunk_dlmm matches chunk_fastlmm on the same model", {
 
   # fast LMM, sites as the grouping factor
   tmpl <- precompile_fastlmm(y ~ age + sex + (1 | site), list(dat), verbose = FALSE)
-  fast <- chunk_fastlmm(cbind(dat$y), tmpl)
+  fast <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
   # federated, the same model via per-site sufficient statistics
   X <- stats::model.matrix(~ age + sex, dat)
@@ -256,10 +256,10 @@ test_that("chunk_dlmm matches chunk_fastlmm on the same model", {
   XtX <- crossprod(X)
   G <- do.call(cbind, X1)
   prof <- Filter(Negate(is.null), lapply(check_lambda_grid(NULL), function(l) {
-    verywise:::.fastlmm_lambda_profile(l, XtX = XtX, G = G, n_per_group = n_k)
+    verywise:::compute_lambda_profile(l, XtX = XtX, G = G, n_per_group = n_k)
   }))
 
-  fed <- chunk_dlmm(prof, X1, XtY, sumY, YtY, n_terms = p, chunk_size = 1,
+  fed <- fit_chunk_fed(prof, X1, XtY, sumY, YtY, n_terms = p, chunk_size = 1,
                     n_sites = K, REML = TRUE, df = n - p,
                     XtX = XtX, n_per_group = n_k)
 
@@ -344,7 +344,7 @@ test_that("run_vw_fed_aggr writes next to the payloads by default and leaves unf
 
   expect_true(file.exists(file.path(work, "lh.area.stack1.coef.mgh")))
 
-  coef <- load.mgh(file.path(work, "lh.area.stack1.coef.mgh"))
+  coef <- load_mgh(file.path(work, "lh.area.stack1.coef.mgh"))
   fitted <- is.finite(res$mfit[1, ])
   expect_all_true(is.finite(coef[fitted]))
   expect_all_true(is.na(coef[!fitted]))

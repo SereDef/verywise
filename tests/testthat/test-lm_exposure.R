@@ -33,7 +33,7 @@ expect_matches_lm <- function(formula, weights = NULL, cov = NULL) {
 
   tpl <- precompile_lm(formula, list(td$pheno), weights = weights,
                        verbose = FALSE)
-  res <- chunk_lm(td$Y[tpl$keep, ], tpl, cov_eff = cov)
+  res <- fit_chunk_lm(td$Y[tpl$keep, ], tpl, cov_eff = cov)
   ref <- ref_bx_lm(formula, td$pheno, td$Y, weights = weights)
 
   expect_s3_class(tpl, "vw_lm_bx_template")
@@ -62,16 +62,16 @@ expect_matches_lm <- function(formula, weights = NULL, cov = NULL) {
 # ==============================================================================
 test_that("the brain can be found on either side of the formula", {
 
-  expect_equal(vw_brain_role(vw_thickness ~ age)$role, "outcome")
+  expect_equal(get_brain_role(vw_thickness ~ age)$role, "outcome")
 
-  b <- vw_brain_role(bmi ~ vw_area * sex + age)
+  b <- get_brain_role(bmi ~ vw_area * sex + age)
   expect_equal(b$role, "exposure")
   expect_equal(b$var, "vw_area")
   expect_equal(b$outcome, "bmi")
 
-  expect_error(vw_brain_role(vw_area ~ vw_thickness + age), "both sides")
-  expect_error(vw_brain_role(bmi ~ vw_area + vw_thickness), "More than one")
-  expect_error(vw_brain_role(bmi + age ~ vw_area), "single")
+  expect_error(get_brain_role(vw_area ~ vw_thickness + age), "both sides")
+  expect_error(get_brain_role(bmi ~ vw_area + vw_thickness), "More than one")
+  expect_error(get_brain_role(bmi + age ~ vw_area), "single")
 })
 
 test_that("check_formula only allows the brain as exposure when asked", {
@@ -100,7 +100,7 @@ test_that("unpack_formula includes the brain terms", {
 })
 
 # ==============================================================================
-test_that("chunk_lm reproduces stats::lm with the brain as exposure", {
+test_that("fit_chunk_lm reproduces stats::lm with the brain as exposure", {
   expect_matches_lm(bmi ~ vw_thickness + age + sex)
 })
 
@@ -136,7 +136,7 @@ test_that("observations with a missing outcome are dropped", {
   tpl <- precompile_lm(bmi ~ vw_thickness + age, list(td$pheno), verbose = FALSE)
   expect_identical(tpl$keep, setdiff(seq_len(nrow(td$pheno)), c(2L, 5L, 9L)))
 
-  res <- chunk_lm(td$Y[tpl$keep, ], tpl)
+  res <- fit_chunk_lm(td$Y[tpl$keep, ], tpl)
   ref <- ref_bx_lm(bmi ~ vw_thickness + age, td$pheno, td$Y)
 
   expect_equal(res$coef, sapply(ref, stats::coef), tolerance = 1e-8,
@@ -159,12 +159,12 @@ test_that("multiple imputation pools the per-imputation fits", {
 
   f <- bmi ~ vw_thickness + age + sex
   tpl <- precompile_lm(f, data_list, verbose = FALSE)
-  res <- chunk_lm(td$Y, tpl, cov_eff = c(2L, 3L))
+  res <- fit_chunk_lm(td$Y, tpl, cov_eff = c(2L, 3L))
 
   refs <- lapply(data_list, function(d) ref_bx_lm(f, d, td$Y))
   qhat <- lapply(refs, function(r) sapply(r, stats::coef))
   se <- lapply(refs, function(r) sapply(r, function(x) sqrt(diag(stats::vcov(x)))))
-  pooled <- vw_pool_fast(qhat, se, m = 3, df_com = tpl$df)
+  pooled <- pool_chunk(qhat, se, m = 3, df_com = tpl$df)
 
   expect_equal(res$coef, pooled$coef, tolerance = 1e-8, ignore_attr = TRUE)
   expect_equal(res$se, pooled$se, tolerance = 1e-8, ignore_attr = TRUE)
@@ -178,7 +178,7 @@ test_that("degenerate vertices are flagged and dropped", {
   td$Y[, 7] <- 2 * td$pheno$age  # collinear with a covariate
 
   tpl <- precompile_lm(bmi ~ vw_thickness + age, list(td$pheno), verbose = FALSE)
-  res <- chunk_lm(td$Y, tpl)
+  res <- fit_chunk_lm(td$Y, tpl)
 
   expect_identical(which(!res$ok), c(3L, 7L))
   expect_equal(ncol(res$coef), ncol(td$Y) - 2L)
@@ -243,7 +243,7 @@ naive_bx_perm <- function(formula, data_list, Y, perm, weights = NULL) {
     }
   }
 
-  vw_pool_fast(qhat, se, m = length(data_list), df_com = tpl$df)$t
+  pool_chunk(qhat, se, m = length(data_list), df_com = tpl$df)$t
 }
 
 test_that("permuted t-maps equal naive Freedman-Lane refits", {
@@ -254,11 +254,11 @@ test_that("permuted t-maps equal naive Freedman-Lane refits", {
   data_list <- list(td$pheno, transform(td$pheno, bmi = bmi + 0.1 * age))
 
   withr::local_seed(2)
-  pm <- vw_perm_matrix(60, 8)
+  pm <- make_perm_matrix(60, 8)
 
   for (w in list(NULL, "w")) {
     tpl <- precompile_lm(f, data_list, weights = w, verbose = FALSE)
-    perm_fun <- vw_perm_fun(tpl, k = tpl$brain_cols, perm = pm)
+    perm_fun <- make_perm_fun(tpl, k = tpl$brain_cols, perm = pm)
 
     got <- perm_fun(td$Y, seq_len(ncol(td$Y)))
     ref <- naive_bx_perm(f, data_list, td$Y, perm = pm$perm, weights = w)
@@ -270,13 +270,13 @@ test_that("permuted t-maps equal naive Freedman-Lane refits", {
 test_that("permutations refuse non-brain terms and brain interactions", {
 
   d <- make_bx_data()$pheno
-  pm <- vw_perm_matrix(nrow(d), 5)
+  pm <- make_perm_matrix(nrow(d), 5)
 
   tpl <- precompile_lm(bmi ~ vw_thickness + age, list(d), verbose = FALSE)
-  expect_error(vw_perm_fun(tpl, k = 3L, perm = pm), "only test the brain term")
+  expect_error(make_perm_fun(tpl, k = 3L, perm = pm), "only test the brain term")
 
   tpl2 <- precompile_lm(bmi ~ vw_thickness * sex, list(d), verbose = FALSE)
-  expect_error(vw_perm_fun(tpl2, k = 2L, perm = pm), "without brain interactions")
+  expect_error(make_perm_fun(tpl2, k = 2L, perm = pm), "without brain interactions")
 })
 
 # ==============================================================================
@@ -299,7 +299,7 @@ test_that("run_vw_lm runs with the brain as exposure", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = c("fdr", "tfce"),
-    tfce_control = vw_tfce_control(terms = "vw_area", nperm = 20, n_steps = 25),
+    tfce_control = tfce_control(terms = "vw_area", nperm = 20, n_steps = 25),
     FS_HOME = "",
     n_cores = 1,
     verbose = FALSE
@@ -384,7 +384,7 @@ test_that("run_vw_lm refuses TFCE on covariates with the brain as exposure", {
       hemi = "lh",
       fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = vw_tfce_control(terms = "age", nperm = 20),
+      tfce_control = tfce_control(terms = "age", nperm = 20),
       FS_HOME = "",
       verbose = FALSE
     ),

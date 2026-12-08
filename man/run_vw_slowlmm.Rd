@@ -182,7 +182,7 @@ This is an alternative to the main function for conducting vertex-wise
 linear mixed model analyses on brain surface metrics.
 This is almost identical to \code{\link[=run_vw_lmm]{run_vw_lmm()}} but it estimates a linear
 mixed model from scratch at each vertex (instead of refitting from a template)
-This is done using the \code{\link[=single_lmm]{single_lmm()}} function.
+This is done using the \code{\link[=fit_lmm]{fit_lmm()}} function.
 
 Use this pipeline when you have reason to believe that the random effect
 structure is very different across vertices. In all test I have run so far,
@@ -219,7 +219,7 @@ thousands of optimizer runs per permutation.
 For repeated measures, observations are also not freely exchangeable.
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} handles that with restricted permutation, shuffling within
 and between the exchangeability blocks its grouping factor induces (see
-\code{\link[=vw_perm_blocks]{vw_perm_blocks()}}).
+\code{\link[=make_perm_blocks]{make_perm_blocks()}}).
 
 \strong{Why the cluster-wise methods are restricted in two pipelines.}
 \code{\link[=run_voxw_lmm]{run_voxw_lmm()}} works on volumes, while the machinery here is surface-based

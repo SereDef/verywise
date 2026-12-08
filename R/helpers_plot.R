@@ -68,8 +68,7 @@ resolve_mesh <- function(fs_template, fs_home, verbose = TRUE) {
 #' @return A named list containing:
 #'   * `coef`: The numeric vector of loaded coefficients.
 #'   * `mask`: A logical vector indicating significant vertices, or `NULL`.
-#' @export
-#'
+#' @noRd
 load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
 
   coef_file <- file.path(res_dir, paste(hemi, measure, stack, "coef.mgh", sep = "."))
@@ -79,7 +78,7 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
     return(list(coef = NULL, mask = NULL))
   }
 
-  coef <- load.mgh(coef_file)
+  coef <- load_mgh(coef_file)
 
   if (is.null(threshold)) return(list(coef = coef, mask = NULL))
 
@@ -90,7 +89,7 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
 
     method <- if (identical(threshold, "cws")) NULL else sub("^cws_", "", threshold)
 
-    ocn <- .load_threshold_file(type='OCN', res_dir=res_dir, hemi=hemi,
+    ocn <- load_threshold_file(type='OCN', res_dir=res_dir, hemi=hemi,
                                 measure=measure, stack=stack, method=method)
 
     # keep only vertices belonging to a significant cluster (ocn is a
@@ -100,16 +99,16 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
   } else if (is.character(threshold)) {
 
     if (startsWith(threshold, "fdr")) {
-      fdr <- .load_threshold_file(type='FDR', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
+      fdr <- load_threshold_file(type='FDR', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
       if (!is.null(fdr)) eval(str2lang(threshold)) else NULL
     } else if (startsWith(threshold, "tfce")) {
-      tfce <- .load_threshold_file(type='TFCE', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
+      tfce <- load_threshold_file(type='TFCE', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
       if (!is.null(tfce)) eval(str2lang(threshold)) else NULL
     } else if (startsWith(threshold, "maxt")) {
-      maxt <- .load_threshold_file(type='MAXT', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
+      maxt <- load_threshold_file(type='MAXT', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
       if (!is.null(maxt)) eval(str2lang(threshold)) else NULL
     } else if (startsWith(threshold, "p")) {
-      p <- .load_threshold_file(type='P', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
+      p <- load_threshold_file(type='P', res_dir=res_dir, hemi=hemi, measure=measure, stack=stack)
       if (!is.null(p)) eval(str2lang(threshold)) else NULL
     } else {
       vw_message("Invalid threshold specified: {threshold}. We currently support
@@ -143,7 +142,7 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
 #'
 #' @keywords internal
 #' @noRd
-.load_threshold_file <- function(type, res_dir, hemi, measure, stack,
+load_threshold_file <- function(type, res_dir, hemi, measure, stack,
                                  method = NULL) {
 
   # Cluster maps are tagged with the method that produced them, see
@@ -162,7 +161,7 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
     OCN = paste0("\\.(", ocn_infix, ")\\..*\\.sig\\.ocn\\.mgh$"),
     FDR = "\\.fdr\\.mgh$",
     P = "\\.p\\.mgh$",
-    # Permutation-based family-wise error maps, written by `vw_tfce_correct()`.
+    # Permutation-based family-wise error maps, written by `correct_tfce()`.
     # NOTE: these have to be anchored at the `_`, or the `P` pattern above would
     # also match them.
     TFCE = "\\.tfce_p\\.mgh$",
@@ -188,20 +187,20 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
     file <- file[1]
   }
 
-  return(load.mgh(file))
+  return(load_mgh(file))
 }
 
 
 # Session-level init flag
 # Avoids querying reticulate::py (which is NULL before first Python call).
-.vw_surf_env <- new.env(parent = emptyenv())
+surf_py_env <- new.env(parent = emptyenv())
 
 
-.vw_surf_env$ready <- FALSE
+surf_py_env$ready <- FALSE
 
 
-.vw_surf_init_py <- function() {
-  if (isTRUE(.vw_surf_env$ready)) return(invisible(NULL))
+init_surf_python <- function() {
+  if (isTRUE(surf_py_env$ready)) return(invisible(NULL))
 
   # Ensure reticulate is available
   require_packages('reticulate', call_fn = 'plot_vw_surf')
@@ -254,6 +253,6 @@ load_and_mask_coef <- function(hemi, measure, stack, res_dir, threshold) {
     )
   )
   
-  .vw_surf_env$ready <- TRUE
+  surf_py_env$ready <- TRUE
   invisible(NULL)
 }

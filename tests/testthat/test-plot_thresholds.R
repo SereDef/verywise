@@ -13,7 +13,7 @@ local_fake_result_dir <- function(n = 642, env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)
 
   write_map <- function(what, values) {
-    save.mgh(as.mgh(values),
+    write_mgh(as_mgh(values),
              file.path(dir, paste("lh", "area", "stack1", what, "mgh",
                                   sep = ".")))
   }
@@ -32,9 +32,9 @@ local_fake_result_dir <- function(n = 642, env = parent.frame()) {
 
   # Cluster labels, as `mri_surfcluster --ocn` writes them: 0 outside, a
   # positive integer label inside
-  save.mgh(as.mgh(c(rep(1L, 13), rep(0L, n - 13))),
+  write_mgh(as_mgh(c(rep(1L, 13), rep(0L, n - 13))),
            file.path(dir, "lh.area.stack1.cache.th30.abs.sig.ocn.mgh"))
-  save.mgh(as.mgh(c(rep(1L, 17), rep(0L, n - 17))),
+  write_mgh(as_mgh(c(rep(1L, 17), rep(0L, n - 17))),
            file.path(dir, "lh.area.stack1.grf.th30.abs.sig.ocn.mgh"))
 
   dir
@@ -77,7 +77,7 @@ test_that("the uncorrected p threshold does not pick up tfce_p or maxt_p", {
 test_that("a tfce threshold with no permutation output falls back to no mask", {
 
   dir <- withr::local_tempdir()
-  save.mgh(as.mgh(rnorm(642)), file.path(dir, "lh.area.stack1.coef.mgh"))
+  write_mgh(as_mgh(rnorm(642)), file.path(dir, "lh.area.stack1.coef.mgh"))
 
   expect_message(
     res <- load_and_mask_coef("lh", "area", "stack1", dir, "tfce < 0.05"),

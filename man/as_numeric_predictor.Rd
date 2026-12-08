@@ -15,7 +15,7 @@ as_numeric_predictor(x, var = "")
 A numeric vector of the same length as \code{x}.
 }
 \description{
-Used by \code{\link[=validate_pheno]{validate_pheno()}} to turn the variables named in \code{roi_associations}
+Used by \code{\link[=check_sim_pheno]{check_sim_pheno()}} to turn the variables named in \code{roi_associations}
 into something that can be multiplied by a coefficient:
 \itemize{
 \item numeric and logical columns are used as they are,

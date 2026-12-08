@@ -204,7 +204,7 @@ knitr::include_graphics("img/03-output-structure.png", dpi=200)
 
 Each fixed effect term you have included in the model, will get its set of vertex-wise coefficients, SEs, p-values and (optionally) significant clusters. The `stack_names.txt` file contains the mapping that you (and `verywise`) an use to identify which stack corresponds to what term. 
 
-These are all `mgh` files that you can read using FreeSurfer or `verywise` itself (with **`load.mgh()`**).
+These are all `mgh` files that you can read using FreeSurfer or `verywise` itself (with **`load_mgh()`**).
 
 > Note: a "compressed version" of this output is on its way! If you would like something else to be outputted, let us know! 
 
@@ -236,7 +236,7 @@ the third one trades flexibility for speed.
 These two run the same optimizer and are both maximally flexible in terms of model 
 specification. The difference is that `run_vw_lmm` saves time by compiling the model 
 once and updating it at each vertex (via `refit_lmm()`), whereas `run_vw_slowlmm` 
-rebuilds the model every time (via `single_lmm()`).
+rebuilds the model every time (via `fit_lmm()`).
 
 If you suspect the random-effect structure to be genuinely different across vertices
 use `run_vw_slowlmm`, to avoid the template reuse masking that variability. Otherwise
@@ -285,12 +285,12 @@ stages:
 2. **Refinement.** Each vertex's winner is bracketed between its two grid
    neighbours, and that bracket is narrowed.
 
-`vw_lambda_search()` groups the three knobs:
+`lambda_search_control()` groups the three knobs:
 
 ```{r lambda-search, eval=FALSE}
 run_vw_fastlmm(
   ...,
-  lambda_search = vw_lambda_search(
+  lambda_search = lambda_search_control(
     grid = NULL,          # NULL = the default grid above
     n_refine = 8,         # new values tried inside the bracket, per round
     n_refine_rounds = 2   # how many times to narrow it

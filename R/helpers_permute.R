@@ -5,7 +5,7 @@
 # A permutation test needs the whole statistic map refitted hundreds of times.
 # Done naively that is `nperm` x `n_vertices` model fits, which is hopeless at
 # 163,842 vertices. For a single-level model it collapses into a handful of
-# matrix products: see `vw_perm_tmaps()` for the derivation.
+# matrix products: see `compute_perm_tmaps()` for the derivation.
 #
 # The nuisance-adjustment strategy is Freedman-Lane, as used by FSL's
 # `randomise`: fit the model *without* the tested term, permute its residuals,
@@ -17,14 +17,14 @@
 #'
 #' @description
 #' Draws `nperm` independent permutations of `n_obs` observations, and their
-#' inverses (which is what [vw_perm_tmaps()] actually indexes with).
+#' inverses (which is what [compute_perm_tmaps()] actually indexes with).
 #'
 #' @param n_obs Number of observations.
 #' @param nperm Number of permutations.
 #'
 #' @details
 #' Uses the session RNG, which the `run_*` functions have already seeded
-#' reproducibly via `vw_prepare_session()`.
+#' reproducibly via `prepare_session()`.
 #'
 #' @returns A `list` with the `nperm` x `n_obs` integer matrices `perm` (each
 #'   row a permutation) and `inv` (each row its inverse).
@@ -33,7 +33,7 @@
 #'
 #' @keywords internal
 #'
-vw_perm_matrix <- function(n_obs, nperm) {
+make_perm_matrix <- function(n_obs, nperm) {
 
   perm <- matrix(NA_integer_, nrow = nperm, ncol = n_obs)
 
@@ -113,14 +113,14 @@ vw_perm_matrix <- function(n_obs, nperm) {
 #'
 #' @keywords internal
 #'
-vw_perm_blocks <- function(group, nperm,
+make_perm_blocks <- function(group, nperm,
                            type = c("within_between", "within", "between", "free")) {
 
   type <- match.arg(type)
 
   n <- length(group)
 
-  if (type == "free") return(vw_perm_matrix(n, nperm))
+  if (type == "free") return(make_perm_matrix(n, nperm))
 
   # Row positions of each group, and how many observations it has
   pos <- split(seq_len(n), group)
@@ -177,12 +177,12 @@ vw_perm_blocks <- function(group, nperm,
 #' Returns a closure `function(Y, chunk)` giving the t-statistic of the tested
 #' term under every permutation, for one chunk of vertices. This is the only
 #' part of the TFCE machinery that depends on the model, so
-#' [vw_tfce_correct()] takes it as an argument rather than branching on the
-#' model type itself (the same pattern as `fit_fun` in [vw_fit_chunk()]).
+#' [correct_tfce()] takes it as an argument rather than branching on the
+#' model type itself (the same pattern as `fit_fun` in [fit_chunk_lmer()]).
 #'
 #' @param template A `vw_lm_template` or `vw_fastlmm_template`.
 #' @param k Integer index of the design-matrix column being tested.
-#' @param perm The output of [vw_perm_matrix()] or [vw_perm_blocks()].
+#' @param perm The output of [make_perm_matrix()] or [make_perm_blocks()].
 #' @param mfit The model fit statistics container, used by the mixed model to
 #'   read the unpermuted variance ratio of each vertex.
 #' @param ... Passed to the methods.
@@ -194,14 +194,14 @@ vw_perm_blocks <- function(group, nperm,
 #'
 #' @keywords internal
 #'
-vw_perm_fun <- function(template, k, perm, mfit = NULL, ...) {
-  UseMethod("vw_perm_fun")
+make_perm_fun <- function(template, k, perm, mfit = NULL, ...) {
+  UseMethod("make_perm_fun")
 }
 
 
 #' @export
 #' @keywords internal
-vw_perm_fun.default <- function(template, k, perm, mfit = NULL, ...) {
+make_perm_fun.default <- function(template, k, perm, mfit = NULL, ...) {
   vw_error("Permutation testing is not implemented for
            {.cls {class(template)[1]}} models.")
 }
@@ -209,18 +209,18 @@ vw_perm_fun.default <- function(template, k, perm, mfit = NULL, ...) {
 
 #' @export
 #' @keywords internal
-vw_perm_fun.vw_lm_template <- function(template, k, perm, mfit = NULL, ...) {
+make_perm_fun.vw_lm_template <- function(template, k, perm, mfit = NULL, ...) {
 
-  prep <- vw_fl_reduced(template, k = k, perm_inv = perm$inv)
+  prep <- fit_reduced_lm(template, k = k, perm_inv = perm$inv)
   m <- template$m
 
-  function(Y, chunk) vw_perm_tmaps(Y, prep, m = m)
+  function(Y, chunk) compute_perm_tmaps(Y, prep, m = m)
 }
 
 
 #' @export
 #' @keywords internal
-vw_perm_fun.vw_lm_bx_template <- function(template, k, perm, mfit = NULL, ...) {
+make_perm_fun.vw_lm_bx_template <- function(template, k, perm, mfit = NULL, ...) {
 
   # Freedman-Lane with the brain as exposure. When the tested column is the
   # *only* brain-dependent one, the reduced ("nuisance only") model is y ~ Z:
@@ -284,7 +284,7 @@ vw_perm_fun.vw_lm_bx_template <- function(template, k, perm, mfit = NULL, ...) {
       se[[i]] <- sqrt(rss / df / S_rep)
     }
 
-    tmap <- vw_pool_fast(qhat = qhat, se = se, m = m, df_com = df,
+    tmap <- pool_chunk(qhat = qhat, se = se, m = m, df_com = df,
                          pvalue_method = "t")$t
     tmap[!is.finite(tmap)] <- 0
     tmap
@@ -294,7 +294,7 @@ vw_perm_fun.vw_lm_bx_template <- function(template, k, perm, mfit = NULL, ...) {
 
 #' @export
 #' @keywords internal
-vw_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
+make_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
                                             icc_resolution = 0.01, ...) {
 
   if (is.null(mfit)) {
@@ -304,10 +304,10 @@ vw_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
 
   # Reduced ("nuisance only") design: the tested column dropped, the random
   # intercept kept
-  reduced <- .fastlmm_drop_column(template, k)
+  reduced <- drop_fastlmm_column(template, k)
 
   function(Y, chunk) {
-    .fastlmm_perm_tmaps(Y = Y,
+    compute_perm_tmaps_fastlmm(Y = Y,
                         lambda = mfit[1, chunk],
                         template = template,
                         reduced = reduced,
@@ -322,7 +322,7 @@ vw_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
 #'
 #' @description
 #' Prepares the reduced ("nuisance only") model for testing one term, plus the
-#' permutation-indexed design vectors that [vw_perm_tmaps()] multiplies the
+#' permutation-indexed design vectors that [compute_perm_tmaps()] multiplies the
 #' brain data by.
 #'
 #' Nothing here depends on the brain data, so this is computed once per tested
@@ -330,7 +330,7 @@ vw_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
 #'
 #' @param template A `vw_lm_template`, see [precompile_lm()].
 #' @param k Integer index of the design-matrix **column** being tested.
-#' @param perm_inv The `inv` matrix from [vw_perm_matrix()].
+#' @param perm_inv The `inv` matrix from [make_perm_matrix()].
 #'
 #' @details
 #' The tested term is identified by its column in the design matrix, not by a
@@ -352,13 +352,13 @@ vw_perm_fun.vw_fastlmm_template <- function(template, k, perm, mfit = NULL,
 #'   weight-scaled orthonormal basis `Qsw`, and the scalars needed to turn those
 #'   into a t-statistic.
 #'
-#' @seealso [vw_perm_tmaps()], [precompile_lm()].
+#' @seealso [compute_perm_tmaps()], [precompile_lm()].
 #'
 #' @author Serena Defina, 2026.
 #'
 #' @keywords internal
 #'
-vw_fl_reduced <- function(template, k, perm_inv) {
+fit_reduced_lm <- function(template, k, perm_inv) {
 
   p <- template$n_terms
 
@@ -392,7 +392,7 @@ vw_fl_reduced <- function(template, k, perm_inv) {
     # ---- Permutation-indexed design vectors --------------------------------
     # Row k of the full projection H. Note H %*% X = I, so this row annihilates
     # every *other* column of X, which is why the nuisance fitted values drop
-    # out of the permuted coefficient entirely (see `vw_perm_tmaps()`).
+    # out of the permuted coefficient entirely (see `compute_perm_tmaps()`).
     hk <- template$H[[i]][k, ]
 
     # Orthonormal basis of the column space of the whitened design, scaled by
@@ -421,7 +421,7 @@ vw_fl_reduced <- function(template, k, perm_inv) {
 #'
 #' @param Y Numeric matrix of brain data: one **row per observation** (already
 #'   restricted and ordered to `template$keep`) and one **column per vertex**.
-#' @param prep The output of [vw_fl_reduced()].
+#' @param prep The output of [fit_reduced_lm()].
 #' @param m Number of (imputed) datasets.
 #' @param perm_block Number of permutations handled per matrix product. Trades
 #'   memory for speed, see Details. Default: 250.
@@ -450,12 +450,12 @@ vw_fl_reduced <- function(template, k, perm_inv) {
 #' keeping the products big enough for BLAS to be worth it.
 #'
 #' Results are pooled across imputed datasets with Rubin's rules, exactly as the
-#' unpermuted fit is (see [vw_pool_fast()]).
+#' unpermuted fit is (see [pool_chunk()]).
 #'
 #' @returns A numeric matrix of t-statistics with one row per permutation and
 #'   one column per vertex in the chunk.
 #'
-#' @seealso [vw_fl_reduced()], [vw_tfce_correct()].
+#' @seealso [fit_reduced_lm()], [correct_tfce()].
 #'
 #' @references
 #' Freedman, D. and Lane, D. (1983). A nonstochastic interpretation of reported
@@ -469,7 +469,7 @@ vw_fl_reduced <- function(template, k, perm_inv) {
 #'
 #' @keywords internal
 #'
-vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
+compute_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
 
   nperm <- nrow(prep[[1]]$G)
   n_vert <- ncol(Y)
@@ -524,7 +524,7 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
   }
 
   # Pool over imputed datasets with Rubin's rules, as the unpermuted fit does
-  pooled <- vw_pool_fast(qhat = qhat, se = se, m = m, df_com = prep[[1]]$df,
+  pooled <- pool_chunk(qhat = qhat, se = se, m = m, df_com = prep[[1]]$df,
                          pvalue_method = "t")
 
   tmap <- pooled$t
@@ -544,7 +544,7 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
 #'
 #' @keywords internal
 #' @noRd
-.fastlmm_drop_column <- function(template, k) {
+drop_fastlmm_column <- function(template, k) {
 
   lapply(template$fits, function(fit) {
     Xr <- fit$X[, -k, drop = FALSE]
@@ -565,7 +565,7 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
 #' @param Y Numeric matrix of brain data (observations x vertices).
 #' @param lambda Numeric vector: the unpermuted variance ratio of each vertex.
 #' @param template The full `vw_fastlmm_template`.
-#' @param reduced The reduced design, see `.fastlmm_drop_column()`.
+#' @param reduced The reduced design, see `drop_fastlmm_column()`.
 #' @param k Integer index of the tested design column.
 #' @param perm The `nperm` x `n_obs` permutation matrix.
 #' @param icc_resolution Numeric. Vertices whose intraclass correlation agrees
@@ -595,7 +595,7 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
 #'
 #' @keywords internal
 #' @noRd
-.fastlmm_perm_tmaps <- function(Y, lambda, template, reduced, k, perm,
+compute_perm_tmaps_fastlmm <- function(Y, lambda, template, reduced, k, perm,
                                 icc_resolution = 0.01) {
 
   nperm <- nrow(perm)
@@ -633,11 +633,11 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
       lam <- mean(lambda[sel], na.rm = TRUE)
       if (!is.finite(lam)) next
 
-      lp_full <- .fastlmm_lambda_profile(lam, XtX = fit$XtX, G = fit$G,
+      lp_full <- compute_lambda_profile(lam, XtX = fit$XtX, G = fit$G,
                                          n_per_group = template$n_per_group,
                                          ridge = template$ridge,
                                          chol_tol = template$chol_tol)
-      lp_red <- .fastlmm_lambda_profile(lam, XtX = red$XtX, G = red$G,
+      lp_red <- compute_lambda_profile(lam, XtX = red$XtX, G = red$G,
                                         n_per_group = template$n_per_group,
                                         ridge = template$ridge,
                                         chol_tol = template$chol_tol)
@@ -647,9 +647,9 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
       Ys <- Y[, sel, drop = FALSE]
 
       # ---- Reduced model: marginal fitted values and residuals -------------
-      S_r <- .rowsum_by_group(Ys, group, K)
+      S_r <- sum_rows_by_group(Ys, group, K)
       B_r <- crossprod(red$X, Ys) - lp_red$GW %*% S_r
-      beta_r <- vw_chol_solve(lp_red$R, B_r)
+      beta_r <- solve_chol(lp_red$R, B_r)
 
       F0 <- red$X %*% beta_r
       R0 <- Ys - F0
@@ -659,9 +659,9 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
 
         Ystar <- F0 + R0[perm[pp, ], , drop = FALSE]
 
-        S_s <- .rowsum_by_group(Ystar, group, K)
+        S_s <- sum_rows_by_group(Ystar, group, K)
         Bmat <- crossprod(fit$X, Ystar) - lp_full$GW %*% S_s
-        beta <- vw_chol_solve(lp_full$R, Bmat)
+        beta <- solve_chol(lp_full$R, Bmat)
 
         Cvec <- colSums(Ystar * Ystar) - colSums(lp_full$w * S_s * S_s)
         Q <- Cvec - colSums(beta * Bmat)
@@ -676,7 +676,7 @@ vw_perm_tmaps <- function(Y, prep, m = length(prep), perm_block = 250L) {
     se_l[[i]] <- se_k
   }
 
-  pooled <- vw_pool_fast(qhat = qhat, se = se_l, m = m, df_com = df,
+  pooled <- pool_chunk(qhat = qhat, se = se_l, m = m, df_com = df,
                          pvalue_method = "t")
 
   tmap <- pooled$t

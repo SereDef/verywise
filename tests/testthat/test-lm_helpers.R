@@ -77,11 +77,11 @@ test_that("precompile_lm template matches the model it describes", {
 })
 
 # ==============================================================================
-test_that("chunk_lm reproduces stats::lm (unweighted)", {
+test_that("fit_chunk_lm reproduces stats::lm (unweighted)", {
 
   td <- make_test_data()
   tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno), verbose = FALSE)
-  out <- chunk_lm(td$Y, tpl)
+  out <- fit_chunk_lm(td$Y, tpl)
 
   ref <- ref_lm(td$Y, td$pheno)
 
@@ -103,12 +103,12 @@ test_that("chunk_lm reproduces stats::lm (unweighted)", {
   expect_null(out$cov)
 })
 
-test_that("chunk_lm reproduces stats::lm (weighted)", {
+test_that("fit_chunk_lm reproduces stats::lm (weighted)", {
 
   td <- make_test_data()
   tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno),
                        weights = "w", verbose = FALSE)
-  out <- chunk_lm(td$Y, tpl)
+  out <- fit_chunk_lm(td$Y, tpl)
 
   ref <- ref_lm(td$Y, td$pheno, weights = td$pheno$w)
 
@@ -125,15 +125,15 @@ test_that("chunk_lm reproduces stats::lm (weighted)", {
   # A numeric weights vector should give the same answer as the column name
   tpl2 <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno),
                         weights = td$pheno$w, verbose = FALSE)
-  expect_equal(chunk_lm(td$Y, tpl2)$coef, out$coef)
+  expect_equal(fit_chunk_lm(td$Y, tpl2)$coef, out$coef)
 })
 
-test_that("chunk_lm reproduces stats::lm without an intercept", {
+test_that("fit_chunk_lm reproduces stats::lm without an intercept", {
 
   td <- make_test_data()
   tpl <- precompile_lm(vw_thickness ~ 0 + age + sex, list(td$pheno),
                        verbose = FALSE)
-  out <- chunk_lm(td$Y, tpl)
+  out <- fit_chunk_lm(td$Y, tpl)
 
   ref <- ref_lm(td$Y, td$pheno, rhs = "0 + age + sex")
 
@@ -156,18 +156,18 @@ test_that("precompile_lm drops incomplete observations like stats::lm", {
   expect_identical(tpl$keep, which(stats::complete.cases(pheno[c("age", "sex")])))
   expect_equal(tpl$n_obs, td$n - 3L)
 
-  out <- chunk_lm(td$Y[tpl$keep, , drop = FALSE], tpl)
+  out <- fit_chunk_lm(td$Y[tpl$keep, , drop = FALSE], tpl)
   ref <- ref_lm(td$Y, pheno)
 
   expect_identical(tpl$df, stats::df.residual(ref[[1]]))
   expect_equal(out$coef, sapply(ref, stats::coef), ignore_attr = TRUE)
 })
 
-test_that("chunk_lm extracts the covariance between two terms", {
+test_that("fit_chunk_lm extracts the covariance between two terms", {
 
   td <- make_test_data()
   tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno), verbose = FALSE)
-  out <- chunk_lm(td$Y, tpl, cov_eff = c(2, 3))
+  out <- fit_chunk_lm(td$Y, tpl, cov_eff = c(2, 3))
 
   ref <- ref_lm(td$Y, td$pheno)
 
@@ -175,13 +175,13 @@ test_that("chunk_lm extracts the covariance between two terms", {
   expect_equal(out$cov[1, ], sapply(ref, function(m) stats::vcov(m)[2, 3]))
 })
 
-test_that("chunk_lm p-values follow the requested method", {
+test_that("fit_chunk_lm p-values follow the requested method", {
 
   td <- make_test_data()
   tpl <- precompile_lm(vw_thickness ~ age * sex, list(td$pheno), verbose = FALSE)
 
-  out_t <- chunk_lm(td$Y, tpl, pvalue_method = "t")
-  out_z <- chunk_lm(td$Y, tpl, pvalue_method = "t-as-z")
+  out_t <- fit_chunk_lm(td$Y, tpl, pvalue_method = "t")
+  out_z <- fit_chunk_lm(td$Y, tpl, pvalue_method = "t-as-z")
 
   tval <- out_t$coef / out_t$se
 
@@ -209,7 +209,7 @@ test_that("multiple imputation pooling follows Rubin's rules", {
   tpl <- precompile_lm(vw_thickness ~ age * sex, data_list, verbose = FALSE)
   expect_identical(tpl$m, 4L)
 
-  out <- chunk_lm(td$Y, tpl)
+  out <- fit_chunk_lm(td$Y, tpl)
 
   # Compare against mice::pool on the equivalent lm fits, vertex by vertex
   for (j in seq_len(td$k)) {
@@ -227,29 +227,29 @@ test_that("multiple imputation pooling follows Rubin's rules", {
   # Fit statistics and residuals are averaged across imputed datasets
   mfit_each <- lapply(data_list, function(d) {
     tpl_i <- precompile_lm(vw_thickness ~ age * sex, list(d), verbose = FALSE)
-    chunk_lm(td$Y, tpl_i)$mfit
+    fit_chunk_lm(td$Y, tpl_i)$mfit
   })
   expect_equal(out$mfit, Reduce(`+`, mfit_each) / 4)
 })
 
-test_that("vw_pool_fast matches vw_pool on the same input", {
+test_that("pool_chunk matches pool_vertex on the same input", {
 
   # 3 imputations, 2 terms, 4 vertices
   set.seed(42)
   qhat <- lapply(1:3, function(i) matrix(stats::rnorm(8), nrow = 2))
   se <- lapply(1:3, function(i) matrix(stats::runif(8, 0.1, 0.5), nrow = 2))
 
-  fast <- vw_pool_fast(qhat, se, m = 3, pvalue_method = "t-as-z")
+  fast <- pool_chunk(qhat, se, m = 3, pvalue_method = "t-as-z")
 
   for (v in 1:4) {
-    # Re-shape into the one-vertex-at-a-time format vw_pool expects
+    # Re-shape into the one-vertex-at-a-time format pool_vertex expects
     out_stats <- lapply(1:3, function(i) {
       list(stats = data.frame(term = c("a", "b"),
                               qhat = qhat[[i]][, v],
                               se = se[[i]][, v]),
            resid = c(0, 0), model_fit = c(0), warning = character(0))
     })
-    slow <- vw_pool(out_stats, m = 3, n_terms = 2)
+    slow <- pool_vertex(out_stats, m = 3, n_terms = 2)
 
     expect_equal(fast$coef[, v], slow$coef)
     expect_equal(fast$se[, v], slow$se)

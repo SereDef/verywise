@@ -53,7 +53,7 @@ with_seed <- function(seed, expr) {
 }
 
 
-check_path <- function(dir_path, create_if_not = FALSE) { # file_exists = NULL
+ensure_dir <- function(dir_path, create_if_not = FALSE) { # file_exists = NULL
 
   param_name <- deparse(substitute(dir_path))
 
@@ -92,7 +92,7 @@ check_path <- function(dir_path, create_if_not = FALSE) { # file_exists = NULL
 #'
 #' @description
 #' [file.remove()] warns for every path that does not exist. The clean-up lists
-#' built by [vw_cluster_files_to_remove()] are *candidates*: which of them were
+#' built by [list_cluster_files_to_remove()] are *candidates*: which of them were
 #' actually produced depends on the correction methods requested, so missing
 #' entries are expected rather than exceptional.
 #'
@@ -104,7 +104,7 @@ check_path <- function(dir_path, create_if_not = FALSE) { # file_exists = NULL
 #'
 #' @keywords internal
 #'
-vw_remove_files <- function(paths) {
+remove_files <- function(paths) {
   paths <- paths[!is.na(paths)]
   existing <- paths[file.exists(paths)]
   if (!length(existing)) return(invisible(logical(0)))

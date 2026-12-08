@@ -37,9 +37,7 @@ vw_init_message <- function(model_type, verbose = TRUE) {
 #' @param verbose Logical (default `TRUE`).
 #' @param type  Optional override: `"info"`, `"step"`, `"bullet"`,
 #'   `"warning"`, `"success"`, `"note"`, `"sub"`.
-#' 
-#' @export
-#' 
+#' @noRd
 vw_message <- function(..., verbose = TRUE, type = NULL) {
   if (!verbose) return(invisible(NULL))
 
@@ -73,21 +71,21 @@ vw_message <- function(..., verbose = TRUE, type = NULL) {
   msg <- gsub("\n+$", "", msg)
 
   if (!is.null(type)) {
-    .cli_format(type, msg, .envir = env)
+    format_cli_message(type, msg, .envir = env)
     return(invisible(NULL))
   }
 
   # Quick patters for common message types
   if (grepl("^\\s{0,3}[*]\\s", msg)) {
     clean <- trimws(sub("^\\s*[*]\\s*", "", msg))
-    .cli_format("bullet", clean, .envir = env)
+    format_cli_message("bullet", clean, .envir = env)
   } else if (grepl("^\\s{0,4}[!]\\s", msg)) {
     clean <- trimws(sub("^\\s*[!]\\s*", "", msg))
-    .cli_format("warning", clean, .envir = env)
+    format_cli_message("warning", clean, .envir = env)
   } else if (grepl("^NOTE:", msg)) {
-    .cli_format("note", msg, .envir = env)
+    format_cli_message("note", msg, .envir = env)
   } else {
-    .cli_format("info", msg, .envir = env)
+    format_cli_message("info", msg, .envir = env)
   }
 
   invisible(NULL)
@@ -124,7 +122,7 @@ vw_error <- function(msg, ..., call = rlang::caller_env()) {
 # ---------------------------------------------------------------------------
 
 #' @keywords internal
-.cli_format <- function(type, msg, .envir) {
+format_cli_message <- function(type, msg, .envir) {
   switch(
     type,
     step    = {cli::cli_text("") # one blank line before the rule
@@ -133,7 +131,7 @@ vw_error <- function(msg, ..., call = rlang::caller_env()) {
     warning = cli::cli_alert_warning(msg, .envir = .envir),
     danger  = cli::cli_alert_danger(msg, .envir = .envir),
     note    = cli::cli_alert_info(msg, .envir = .envir),
-    table   = .cli_table(msg),
+    table   = print_cli_table(msg),
     bullet  = cli::cli_bullets(c("*" = msg), .envir = .envir),
     sub     = cli::cli_bullets(c(" " = msg), .envir = .envir),
     info    = cli::cli_text(msg, .envir = .envir)
@@ -143,7 +141,7 @@ vw_error <- function(msg, ..., call = rlang::caller_env()) {
 
 
 #' @keywords internal
-.cli_table <- function(tab, title = NULL) {
+print_cli_table <- function(tab, title = NULL) {
   lev <- names(tab)
   cnt <- as.integer(tab)
 

@@ -6,7 +6,7 @@
 #' and renders the result on a standard fsaverage surface via
 #' [plot_vw_surf()].
 #'
-#' Surface maps are loaded directly in R using [load.mgh()] without any
+#' Surface maps are loaded directly in R using [load_mgh()] without any
 #' Python dependency at the file-loading stage. The `Python/nilearn` rendering
 #' backend is invoked only through [plot_vw_surf()].
 #'

@@ -11,10 +11,9 @@
 #' @param pheno_str A character string specifying the file path.
 #' @param verbose (default = TRUE).
 #'
-#' @export
 #' @return A data frame containing the loaded data
-#'
-load_pheno_file <- function(pheno_str, verbose=TRUE) {
+#' @noRd
+read_pheno_file <- function(pheno_str, verbose=TRUE) {
 
   # Check that specified file exists
   if (!file.exists(pheno_str)) stop(paste0(pheno_str, " file not found."))
@@ -68,11 +67,11 @@ load_pheno_file <- function(pheno_str, verbose=TRUE) {
 #'
 #' @keywords internal
 #'
-vw_load_pheno <- function(pheno, formula, folder_id = "folder_id", verbose = TRUE) {
+load_pheno <- function(pheno, formula, folder_id = "folder_id", verbose = TRUE) {
 
   if (verbose) cli::cli_progress_step('Load and transform phenotype', spinner = TRUE)
 
-  if (is.character(pheno)) pheno <- load_pheno_file(pheno)
+  if (is.character(pheno)) pheno <- read_pheno_file(pheno)
 
   # Transform to list of dataframes (imputed and single datasets alike)
   data_list <- imp2list(pheno)

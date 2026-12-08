@@ -62,7 +62,7 @@ surface measure, optionally applies cluster-wise significance (CWS) masking,
 and renders the result on a standard fsaverage surface via
 \code{\link[=plot_vw_surf]{plot_vw_surf()}}.
 
-Surface maps are loaded directly in R using \code{\link[=load.mgh]{load.mgh()}} without any
+Surface maps are loaded directly in R using \code{\link[=load_mgh]{load_mgh()}} without any
 Python dependency at the file-loading stage. The \code{Python/nilearn} rendering
 backend is invoked only through \code{\link[=plot_vw_surf]{plot_vw_surf()}}.
 }

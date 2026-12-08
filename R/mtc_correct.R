@@ -38,7 +38,7 @@ MTC_TFCE_SUPPORT <- c(
   run_vw_fed_aggr   = "nodata",
   # Not a pipeline: an internal helper that re-validates an `mtc` its caller
   # has already checked, so it places no restriction of its own.
-  vw_pval_transform = "yes"
+  get_pval_transforms = "yes"
 )
 
 
@@ -64,9 +64,9 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' intermediate files the caller should delete on exit.
 #'
 #' When no cluster-wise method is requested (e.g. `mtc = "fdr"`), it falls back
-#' to `vw_summarize_model_est()` and returns empty clean-up information.
+#' to `summarize_model_est()` and returns empty clean-up information.
 #'
-#' @param out The named list of result containers, see [vw_build_output_fbms()].
+#' @param out The named list of result containers, see [build_output_fbms()].
 #'   Cluster containers are added to it under the names in `clust_names`.
 #' @param mtc Character vector of correction strategies, see [check_mtc()].
 #' @param result_path Base path of the output files.
@@ -76,7 +76,7 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' @param hemi,fs_template Hemisphere and FreeSurfer template.
 #' @param n_verts Number of vertices in the template.
 #' @param fwhm Smoothness estimate. If `NULL` (default) it is estimated from the
-#'   model residuals with [vw_estimate_smoothness()]; pass a value when it comes
+#'   model residuals with [estimate_smoothness()]; pass a value when it comes
 #'   from elsewhere (as in [run_vw_meta()], which averages the input studies).
 #' @param good_verts Vertices to use when estimating the smoothness. Only
 #'   needed when `fwhm` is `NULL`.
@@ -109,14 +109,14 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #'     asked for.}
 #'   \item{`methods`}{the methods that produced clusters.}
 #'   \item{`files_to_remove`}{character vector for the caller to pass to
-#'     [vw_remove_files()] in an `on.exit()` call.}
+#'     [remove_files()] in an `on.exit()` call.}
 #' }
 #'
 #' @author Serena Defina, 2026.
 #'
 #' @keywords internal
 #'
-vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
+correct_and_summarize <- function(out, mtc, result_path, outp_dir,
                                      term_names, stack_paths,
                                      hemi, fs_template, n_verts,
                                      fwhm = NULL, good_verts = NULL,
@@ -137,12 +137,12 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
   # nothing to clean up
   if (!length(cluster_methods)) {
     return(list(out = out,
-                results = vw_summarize_model_est(coef = out$coef,
+                results = summarize_model_est(coef = out$coef,
                                                  term_names = term_names,
                                                  verbose = verbose),
                 cluster_correction = '',
                 fwhm = fwhm,
-                mtc = .mtc_applied(mtc, character(0)),
+                mtc = get_applied_mtc(mtc, character(0)),
                 methods = character(0),
                 files_to_remove = character(0)))
   }
@@ -150,12 +150,12 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
   # Estimate full-width half maximum (using FreeSurfer). Shared by every
   # cluster-wise method, so this only happens once per run.
   fwhm <- if (is.null(fwhm)) {
-    vw_estimate_smoothness(result_path = result_path, hemi = hemi,
+    estimate_smoothness(result_path = result_path, hemi = hemi,
       mask = good_verts, fs_template = fs_template, verbose = verbose)
   } else {
     # Supplied by the caller (e.g. averaged over studies in `run_vw_meta()`), so
     # clamp it here, once, rather than once per method inside `compute_clusters()`
-    vw_clamp_fwhm(fwhm, verbose = verbose)
+    clamp_fwhm(fwhm, verbose = verbose)
   }
 
   # Monte Carlo correction needs a simulation table for this exact combination
@@ -168,7 +168,7 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
   # table path depends on it.
   if ("mcz" %in% cluster_methods) {
 
-    csd <- .csd_table(FS_HOME = FS_HOME, fs_template = fs_template, hemi = hemi,
+    csd <- find_csd_table(FS_HOME = FS_HOME, fs_template = fs_template, hemi = hemi,
                       fwhm = fwhm, mcz_thr = mcz_thr)
 
     if (!csd$available) {
@@ -195,7 +195,7 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
 
   for (method in cluster_methods) {
 
-    ct_vw <- vw_correct_clusters(result_path = result_path,
+    ct_vw <- correct_clusters(result_path = result_path,
       stack_paths = stack_paths,
       hemi = hemi,
       fwhm = fwhm,
@@ -216,7 +216,7 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
 
     out[[clust_names[[method]]]] <- ct_vw
 
-    results[[method]] <- vw_summarize_model_clusters(coef = out$coef,
+    results[[method]] <- summarize_model_clusters(coef = out$coef,
       clust = ct_vw, term_names = term_names, result_path = result_path,
       stack_paths = stack_paths, method = method, verbose = verbose)
 
@@ -233,19 +233,19 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
   # even when every method bailed out (e.g. `mcz` without the CSD tables for the
   # estimated smoothness). Only the cluster backing files depend on a method
   # having actually succeeded.
-  files_to_remove <- vw_cluster_files_to_remove(result_path, outp_dir,
+  files_to_remove <- list_cluster_files_to_remove(result_path, outp_dir,
     clust_name = if (remove_clust_bk && length(done)) clust_names[done] else NULL,
     masks = remove_masks)
 
   # Every requested method bailed out: report plain estimates instead
   if (!length(done)) {
     return(list(out = out,
-                results = vw_summarize_model_est(coef = out$coef,
+                results = summarize_model_est(coef = out$coef,
                                                  term_names = term_names,
                                                  verbose = verbose),
                 cluster_correction = '',
                 fwhm = fwhm,
-                mtc = .mtc_applied(mtc, character(0)),
+                mtc = get_applied_mtc(mtc, character(0)),
                 methods = character(0),
                 files_to_remove = files_to_remove))
   }
@@ -254,7 +254,7 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
        results = results,
        cluster_correction = info,
        fwhm = fwhm,
-       mtc = .mtc_applied(mtc, done),
+       mtc = get_applied_mtc(mtc, done),
        methods = done,
        files_to_remove = files_to_remove)
 }
@@ -282,9 +282,9 @@ vw_correct_and_summarize <- function(out, mtc, result_path, outp_dir,
 #'
 #' @keywords internal
 #'
-vw_pval_transform <- function(mtc) {
+get_pval_transforms <- function(mtc) {
 
-  mtc <- check_mtc(mtc, call_fn = "vw_pval_transform")
+  mtc <- check_mtc(mtc, call_fn = "get_pval_transforms")
 
   # Always a character vector (possibly empty), never NULL, so that callers can
   # splice it into `stat_names` without type surprises
@@ -307,7 +307,7 @@ vw_pval_transform <- function(mtc) {
 #'
 #' @keywords internal
 #' @noRd
-.mtc_applied <- function(mtc, done) {
+get_applied_mtc <- function(mtc, done) {
   applied <- c(setdiff(mtc, MTC_CLUSTER_METHODS), done)
   MTC_METHODS[MTC_METHODS %in% applied]
 }
@@ -332,7 +332,7 @@ vw_pval_transform <- function(mtc) {
 #'
 #' @keywords internal
 #'
-vw_cluster_files_to_remove <- function(result_path, outp_dir,
+list_cluster_files_to_remove <- function(result_path, outp_dir,
                                        clust_name = MTC_CLUST_NAMES,
                                        masks = FALSE) {
 

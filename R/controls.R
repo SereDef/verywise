@@ -66,22 +66,22 @@
 #'   and no amount of refinement will find it. The default spans
 #'   \eqn{\lambda \in [10^{-6}, 10^2]}, i.e. an ICC from essentially 0 to 0.99.
 #'
-#' @returns An object of class `vw_lambda_search`: a `list` with `grid`,
+#' @returns An object of class `lambda_search_control`: a `list` with `grid`,
 #'   `n_refine` and `n_refine_rounds`.
 #'
 #' @seealso [run_vw_fastlmm()], [run_vw_fed_aggr()].
 #'
 #' @examples
-#' vw_lambda_search()
+#' lambda_search_control()
 #'
 #' # Grid only, no refinement
-#' vw_lambda_search(n_refine_rounds = 0)
+#' lambda_search_control(n_refine_rounds = 0)
 #'
 #' @author Serena Defina, 2026.
 #'
 #' @export
 #'
-vw_lambda_search <- function(grid = c(0, 10^seq(-6, 2, length.out = 40)),
+lambda_search_control <- function(grid = c(0, 10^seq(-6, 2, length.out = 40)),
                              n_refine = 8L,
                              n_refine_rounds = 2L) {
 
@@ -92,13 +92,13 @@ vw_lambda_search <- function(grid = c(0, 10^seq(-6, 2, length.out = 40)),
     list(grid = check_lambda_grid(grid),
          n_refine = as.integer(n_refine),
          n_refine_rounds = as.integer(n_refine_rounds)),
-    class = "vw_lambda_search")
+    class = "lambda_search_control")
 }
 
 
 #' @title Print the variance-ratio search settings
 #'
-#' @param x A `vw_lambda_search` object.
+#' @param x A `lambda_search_control` object.
 #' @param ... Ignored.
 #'
 #' @returns `x`, invisibly.
@@ -109,11 +109,11 @@ vw_lambda_search <- function(grid = c(0, 10^seq(-6, 2, length.out = 40)),
 #'
 #' @export
 #'
-print.vw_lambda_search <- function(x, ...) {
+print.lambda_search_control <- function(x, ...) {
 
   refining <- x$n_refine > 0L && x$n_refine_rounds > 0L
 
-  cli::cli_text("{.cls vw_lambda_search}")
+  cli::cli_text("{.cls lambda_search_control}")
   cli::cli_bullets(c(
     "*" = paste0("grid:            ", length(x$grid), " values in [",
                  signif(min(x$grid), 3), ", ", signif(max(x$grid), 3), "]"),
@@ -153,26 +153,26 @@ print.vw_lambda_search <- function(x, ...) {
 #' @param perm_type Permutation scheme, used only by the mixed-model pipeline
 #'   [run_vw_fastlmm()], where observations are not freely exchangeable. One of
 #'   `"within_between"` (default), `"within"`, `"between"` or `"free"`, see
-#'   [vw_perm_blocks()]. Ignored by [run_vw_lm()], which permutes freely because
+#'   [make_perm_blocks()]. Ignored by [run_vw_lm()], which permutes freely because
 #'   it has no grouping factor.
 #'
-#' @returns An object of class `vw_tfce_control`: a validated `list` with one
+#' @returns An object of class `tfce_control`: a validated `list` with one
 #'   element per argument.
 #'
 #' @seealso [run_vw_lm()], [vw_tfce()], [vw_tfce_threshold()].
 #'
 #' @examples
 #' # Correct a single term with the defaults
-#' vw_tfce_control(terms = "age")
+#' tfce_control(terms = "age")
 #'
 #' # A cheaper configuration, e.g. while tuning a model
-#' vw_tfce_control(terms = c("age", "sexMale"), nperm = 200, n_steps = 50)
+#' tfce_control(terms = c("age", "sexMale"), nperm = 200, n_steps = 50)
 #'
 #' @author Serena Defina, 2026.
 #'
 #' @export
 #'
-vw_tfce_control <- function(terms = NULL,
+tfce_control <- function(terms = NULL,
                             nperm = 1000,
                             tail = 2,
                             E = 1,
@@ -217,13 +217,13 @@ vw_tfce_control <- function(terms = NULL,
          n_steps = as.integer(n_steps),
          p = p,
          perm_type = perm_type),
-    class = "vw_tfce_control")
+    class = "tfce_control")
 }
 
 
 #' @export
-print.vw_tfce_control <- function(x, ...) {
-  cli::cli_text("{.cls vw_tfce_control}")
+print.tfce_control <- function(x, ...) {
+  cli::cli_text("{.cls tfce_control}")
   cli::cli_bullets(c(
     "*" = paste0("terms:   ", if (is.null(x$terms)) "<none>" else paste(x$terms, collapse = ", ")),
     "*" = paste0("nperm:   ", x$nperm),

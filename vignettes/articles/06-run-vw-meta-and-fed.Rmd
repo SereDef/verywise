@@ -108,7 +108,7 @@ tot_res <- run_vw_fed_aggr(
 
 See [the `run_vw_fastlmm` section](03-run-vw-lmm.html#tuning-the-variance-ratio-search)
 for what the three knobs (`grid`, `n_refine`, `n_refine_rounds`) do and when
-changing them is worth it, or `?vw_lambda_search`. Two notes specific to the
+changing them is worth it, or `?lambda_search_control`. Two notes specific to the
 federated case:
 
 - **Sites are few.** $\hat\lambda$ has a sampling standard error of order

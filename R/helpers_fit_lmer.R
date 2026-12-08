@@ -39,10 +39,8 @@
 #'
 #' @importFrom lme4 lmer fixef isSingular VarCorr
 #' @importFrom stats vcov residuals AIC var predict
-#' 
-#' @export
-#'
-single_lmm <- function(imp, y, y_name, model_formula = NULL,
+#' @noRd
+fit_lmm <- function(imp, y, y_name, model_formula = NULL,
     REML, lmm_control, weights = NULL, cov_eff = NULL){
 
   if (!is.null(weights) && !is.numeric(weights)) {
@@ -79,7 +77,7 @@ single_lmm <- function(imp, y, y_name, model_formula = NULL,
 #' used inside parallel loops (over vertices).
 #'
 #' @param model_template_i Pre-compiled model object for (MI) dataset `i`, generated
-#'   using [precompile_model()]. The random-effects structure is reused as-is; only 
+#'   using [precompile_lmm()]. The random-effects structure is reused as-is; only 
 #'   the response vector is replaced.
 #' @param y A numeric vector of outcome values representing a single vertex from the
 #'   super-subject matrix.
@@ -137,7 +135,7 @@ single_lmm <- function(imp, y, y_name, model_formula = NULL,
 #' }{R2_conditional = (var_fix + var_rand) / (var_fix + var_rand + var_resid)}
 #'
 #' Division-by-zero or other numeric edge cases in ICC and R\eqn{^2} are handled
-#' by the internal helper [safe_calc()].
+#' by the internal helper [calc_safely()].
 #' 
 #' @references
 #' Nakagawa, S., & Schielzeth, H. (2013). A general and simple method for
@@ -145,13 +143,11 @@ single_lmm <- function(imp, y, y_name, model_formula = NULL,
 #' *Methods in Ecology and Evolution*, 4(2), 133–142.
 #' \doi{10.1111/j.2041-210x.2012.00261.x}
 #'
-#' @seealso [precompile_model()] and [run_vw_lmm()] for the main interface.
+#' @seealso [precompile_lmm()] and [run_vw_lmm()] for the main interface.
 #'
 #' @importFrom lme4 refit fixef isSingular VarCorr
 #' @importFrom stats vcov residuals AIC var predict
-#' 
-#' @export
-#'
+#' @noRd
 refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 
   # Refit linear mixed model using `lme4::refit`
@@ -167,7 +163,7 @@ refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
 #' @title Fit a model, capturing errors, warnings and messages
 #'
 #' @description
-#' Thin wrapper used by [refit_lmm()] and [single_lmm()], which are called
+#' Thin wrapper used by [refit_lmm()] and [fit_lmm()], which are called
 #' inside parallel loops (over vertices) where conditions must be *returned*
 #' rather than signalled.
 #'
@@ -211,7 +207,7 @@ fit_quietly <- function(expr) {
 #' @title Extract fixed effects and fit statistics from a fitted `lmerMod`
 #'
 #' @description
-#' Shared "output formatting" step of [refit_lmm()] and [single_lmm()]: it
+#' Shared "output formatting" step of [refit_lmm()] and [fit_lmm()]: it
 #' extracts the fixed-effect estimates and their standard errors, the
 #' (optional) covariance between two terms, the model residuals and the model
 #' performance metrics described in [refit_lmm()].
@@ -267,9 +263,9 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
   var_resid <- var_rand + attr(vc, "sc")^2 # var_resid
   var_fix <- var(predict(fit, re.form = NA)) # var(as.vector(X %*% beta))
 
-  icc <- safe_calc(var_group / var_resid) # safe_calc(var_rand / var_resid)
-  r2_margin <- safe_calc(var_fix  / (var_fix + var_resid))
-  r2_condit <- safe_calc((var_fix + var_rand) / (var_fix + var_resid))
+  icc <- calc_safely(var_group / var_resid) # calc_safely(var_rand / var_resid)
+  r2_margin <- calc_safely(var_fix  / (var_fix + var_resid))
+  r2_condit <- calc_safely((var_fix + var_rand) / (var_fix + var_resid))
 
   list("stats" = fixed_stats,
        # Extract model residuals for smoothness estimation
@@ -290,7 +286,7 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 #' @description returns NA if any inputs are NULL/invalid
 #' 
 #' @keywords internal 
-safe_calc <- function(expr) {
+calc_safely <- function(expr) {
   result <- tryCatch(expr, error = function(e) NA_real_)
   if (is.null(result) || length(result) == 0) NA_real_ else result
 }

@@ -219,15 +219,13 @@ locate_roi <- function(rois = NULL, n_verts = 163842, hemi = c('lh','rh'), verbo
 #' @seealso \code{\link{count_vertices}} for template resolution lookup.
 #'
 #' @examples
-#' outcome_name("lh", "thickness")
+#' get_outcome_name("lh", "thickness")
 #' # "Left hemisphere - Cortical thickness"
 #'
-#' outcome_name("rh", "sulc", sep = ": ")
+#' get_outcome_name("rh", "sulc", sep = ": ")
 #' # "Right hemisphere: Sulcal depth"
-#'
-#' @export
-#' 
-outcome_name <- function(hemi, measure, sep =' - ') {
+#' @noRd
+get_outcome_name <- function(hemi, measure, sep =' - ') {
 
   hemi_name <- if (hemi == "lh") "Left" else "Right"
 
@@ -408,16 +406,13 @@ create_cortex_mask <- function(freesurfer_home='',
 #'
 #' @examples
 #' # fsaverage3 edge lists ship with the package, so this needs no FreeSurfer
-#' edges <- vw_mesh_edges("fsaverage3", "lh", verbose = FALSE)
+#' edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
 #' head(edges)
 #' nrow(edges) # 1920 edges for 642 vertices
 #'
 #' @author Serena Defina, 2026.
-#'
-#' @keywords internal
 #' @export
-#'
-vw_mesh_edges <- function(fs_template = "fsaverage",
+get_mesh_edges <- function(fs_template = "fsaverage",
                           hemi = c("lh", "rh"),
                           FS_HOME = Sys.getenv("FREESURFER_HOME"),
                           surf = "white",
@@ -452,7 +447,7 @@ vw_mesh_edges <- function(fs_template = "fsaverage",
   }
 
   # 3. Parse the FreeSurfer surface -------------------------------------------
-  require_packages('freesurferformats', call_fn = 'vw_mesh_edges')
+  require_packages('freesurferformats', call_fn = 'get_mesh_edges')
 
   surf_file <- file.path(FS_HOME, "subjects", fs_template, "surf",
                          paste(hemi, surf, sep = "."))
@@ -484,7 +479,7 @@ vw_mesh_edges <- function(fs_template = "fsaverage",
       ">" = "Is {.arg fs_template} correct?"))
   }
 
-  edges <- .faces_to_edges(faces)
+  edges <- convert_faces_to_edges(faces)
 
   if (verbose) cli::cli_progress_done()
 
@@ -520,7 +515,7 @@ vw_mesh_edges <- function(fs_template = "fsaverage",
 #'
 #' @keywords internal
 #' @noRd
-.faces_to_edges <- function(faces) {
+convert_faces_to_edges <- function(faces) {
 
   # Every triangle (a, b, c) contributes the edges a-b, b-c and c-a
   e <- rbind(faces[, c(1L, 2L)],
@@ -564,13 +559,13 @@ vw_mesh_edges <- function(fs_template = "fsaverage",
 #'
 #' @details
 #' Edges are derived from the mesh faces and de-duplicated, see
-#' `.faces_to_edges()`. The Euler characteristic is checked as a sanity test:
+#' `convert_faces_to_edges()`. The Euler characteristic is checked as a sanity test:
 #' a closed triangulated surface must satisfy \eqn{V - E + F = 2}, which catches
 #' a mis-parsed or non-manifold mesh.
 #'
 #' @returns Invisibly, the path written.
 #'
-#' @seealso [vw_mesh_edges()], which reads these files.
+#' @seealso [get_mesh_edges()], which reads these files.
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -608,7 +603,7 @@ create_mesh_edges <- function(freesurfer_home = '',
              {.val {as.integer(n_verts)}}.")
   }
 
-  edges <- .faces_to_edges(mesh$faces)
+  edges <- convert_faces_to_edges(mesh$faces)
 
   # A closed triangulated surface has V - E + F = 2
   euler <- nrow(mesh$vertices) - nrow(edges) + nrow(mesh$faces)

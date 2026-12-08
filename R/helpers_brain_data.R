@@ -17,10 +17,10 @@
 #'
 #' @keywords internal
 #'
-vw_resolve_ss_dir <- function(save_ss, outp_dir) {
+resolve_ss_dir <- function(save_ss, outp_dir) {
 
   if (is.character(save_ss)) {
-    list(dir = check_path(save_ss, create_if_not = TRUE), save = TRUE)
+    list(dir = ensure_dir(save_ss, create_if_not = TRUE), save = TRUE)
   } else {
     list(dir = file.path(outp_dir, 'ss'), save = isTRUE(save_ss))
   }
@@ -38,7 +38,7 @@ vw_resolve_ss_dir <- function(save_ss, outp_dir) {
 #' @param ss_file Name of an existing super-subject `.rds` file, or `NULL`.
 #' @param folder_ids Character vector of subject directory names.
 #' @param ss_dir,save_ss Where to put the matrix and whether to keep it, see
-#'   [vw_resolve_ss_dir()].
+#'   [resolve_ss_dir()].
 #' @param measure,hemi,fs_template Brain surface measure, hemisphere and
 #'   template.
 #' @param n_cores Number of CPU cores.
@@ -53,7 +53,7 @@ vw_resolve_ss_dir <- function(save_ss, outp_dir) {
 #'
 #' @keywords internal
 #'
-vw_get_supersubject <- function(subj_dir, ss_file, folder_ids, ss_dir, save_ss,
+get_supersubject <- function(subj_dir, ss_file, folder_ids, ss_dir, save_ss,
                                 measure, hemi, fs_template, n_cores, fwhm,
                                 tolerate_surf_not_found, verbose = TRUE) {
 
@@ -186,7 +186,7 @@ probe_data_resolution <- function(subj_surf_dir,
 #'
 #' @description
 #' Combines the cortical mask (see [mask_cortex()]) with a check for vertices
-#' that contain 0 values (see [fbm_col_has_0()]), then splits the surviving
+#' that contain 0 values (see [flag_cols_with_zero()]), then splits the surviving
 #' vertices into chunks for (parallel) processing.
 #'
 #' @param ss The super-subject [bigstatsr::FBM].
@@ -203,7 +203,7 @@ probe_data_resolution <- function(subj_surf_dir,
 #'
 #' @keywords internal
 #'
-vw_select_vertices <- function(ss, hemi, fs_template,
+select_vertices <- function(ss, hemi, fs_template,
                                apply_cortical_mask = TRUE,
                                chunk_size = 1000,
                                verbose = TRUE) {
@@ -218,7 +218,7 @@ vw_select_vertices <- function(ss, hemi, fs_template,
   }
 
   # Additionally check that there are no vertices that contain any 0s
-  problem_verts <- fbm_col_has_0(ss, n_cores = 1L, verbose = verbose)
+  problem_verts <- flag_cols_with_zero(ss, n_cores = 1L, verbose = verbose)
 
   good_verts <- which(!problem_verts & is_cortex)
 
@@ -230,7 +230,7 @@ vw_select_vertices <- function(ss, hemi, fs_template,
 }
 
 
-check_row_match <- function(ss_file, pheno, folder_ids) {
+match_rows <- function(ss_file, pheno, folder_ids) {
 
   rownames_file <- sub('\\.fsaverage\\d*\\.supersubject\\.bk$',
                        '.ss.rownames.csv', ss_file)

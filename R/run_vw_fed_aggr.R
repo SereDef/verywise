@@ -31,7 +31,7 @@
 #'
 #' \preformatted{
 #' # Grid only, no refinement (the behaviour before version 1.3.10)
-#' lambda_search = vw_lambda_search(n_refine_rounds = 0)
+#' lambda_search = lambda_search_control(n_refine_rounds = 0)
 #'
 #' # A plain named list works too, and is completed with the defaults
 #' lambda_search = list(grid = seq(0, 5, by = 0.01))
@@ -41,7 +41,7 @@
 #' how many points each refinement round places inside the winning bracket, and
 #' \code{n_refine_rounds} how many times that narrowing repeats. Precision is
 #' multiplicative in the rounds while the cost is only additive, which is why
-#' both are exposed rather than one. See \code{\link{vw_lambda_search}}.
+#' both are exposed rather than one. See \code{\link{lambda_search_control}}.
 #'
 #' Note that this is the *same* search \code{\link{run_vw_fastlmm}} uses, only
 #' grouped by site rather than by participant, so the two pipelines take the
@@ -130,7 +130,7 @@
 #' @param cwp_thr Numeric cluster-wise p-value threshold, in \[0, 0.05\].
 #' @param save_optional_cluster_info Logical, see \code{\link{compute_clusters}}.
 #' @param lambda_search Settings for the variance-ratio
-#'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{vw_lambda_search}}
+#'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link{lambda_search_control}}
 #'   object, a named \code{list} of its arguments (\code{grid},
 #'   \code{n_refine}, \code{n_refine_rounds}), or \code{NULL} (default) for
 #'   the defaults. See Details.
@@ -158,8 +158,8 @@
 #'   The maps are also written as \code{.mgh} files in \code{outp_dir},
 #'   alongside \code{<hemi>.<measure>.model.summary.yml}.
 #'
-#' @seealso \code{\link{chunk_dlmm}}, \code{\link{decompress_site_payloads}},
-#'   \code{\link{vw_logLL}}
+#' @seealso \code{\link{fit_chunk_fed}}, \code{\link{decompress_site_payloads}},
+#'   \code{\link{compute_loglik}}
 #' 
 #' @author Serena Defina, 2026.
 #' 
@@ -199,11 +199,11 @@ run_vw_fed_aggr <- function(
   measure <- check_formula(formula)
   model_desc <- paste(as.character(formula)[c(1,3)], collapse = ' ') # Only lhs
 
-  vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
   outp_dir <- outp_dir %||% inpt_dir
-  check_path(outp_dir, create_if_not = TRUE)
+  ensure_dir(outp_dir, create_if_not = TRUE)
 
   vw_message(' ', verbose = verbose)
   if (verbose) cli::cli_progress_step('Load site payloads', spinner=TRUE)
@@ -252,11 +252,11 @@ run_vw_fed_aggr <- function(
              {.code mtc = \"fdr\"}."))
   }
 
-  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
     cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
 
-  old_opts <- vw_prepare_session(seed)
+  old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
   if (verbose) cli::cli_process_done()
@@ -275,7 +275,7 @@ run_vw_fed_aggr <- function(
   #
   # This is exactly the same algebra `run_vw_fastlmm()` uses, where the groups
   # are participants rather than sites, so it lives in one place
-  # (`.fastlmm_lambda_profile()`) and is adapted to here. The federated payload
+  # (`compute_lambda_profile()`) and is adapted to here. The federated payload
   # arrives as one entry per site, which only has to be assembled into the
   # p x K matrix of group sums and the pooled cross-product:
   #
@@ -285,7 +285,7 @@ run_vw_fed_aggr <- function(
   XtX_all <- Reduce("+", site_payloads$XtX)            # p x p
 
   lambda_prof <- Filter(Negate(is.null), lapply(lambda_grid, function(lambda) {
-    .fastlmm_lambda_profile(lambda,
+    compute_lambda_profile(lambda,
                             XtX = XtX_all,
                             G = G_sites,
                             n_per_group = site_payloads$n_obs,
@@ -303,7 +303,7 @@ run_vw_fed_aggr <- function(
   is_cortex <- mask_cortex(hemi = hemi, fs_template = fs_template)
 
   # Additionally check that there are no vertices that have mean 0 across all sites
-  problem_verts <- Reduce("&", lapply(site_payloads$psumsY, fbm_col_has_0)) # or "|" for any site?
+  problem_verts <- Reduce("&", lapply(site_payloads$psumsY, flag_cols_with_zero)) # or "|" for any site?
 
   good_verts <- which(!problem_verts & is_cortex); rm(problem_verts)
 
@@ -351,7 +351,7 @@ run_vw_fed_aggr <- function(
     expr = {
       foreach::foreach(chunk = chunk_seq, 
         .packages = c("bigstatsr"), 
-        .export = c("chunk_dlmm")
+        .export = c("fit_chunk_fed")
     ) %dopar% { # Only parallel if n_cores > 1
 
       # Progress updates
@@ -363,7 +363,7 @@ run_vw_fed_aggr <- function(
       sumY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[1, chunk]) # 1tY
       YtY_chunk <- lapply(site_payloads$psumsY, function(mat) mat[2, chunk]) # sum sq Y
 
-      chunk_stats <- chunk_dlmm(lambda_prof = lambda_prof,
+      chunk_stats <- fit_chunk_fed(lambda_prof = lambda_prof,
                               X1 = site_payloads$X1,
                               XtY = XtY_chunk,
                               sumY = sumY_chunk,
@@ -400,11 +400,11 @@ run_vw_fed_aggr <- function(
   result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = site_payloads$terms,
                  mfit_names = FASTLMM_FIT_STATS,
-                 stat_names = c(names(out), vw_pval_transform(mtc)),
+                 stat_names = c(names(out), get_pval_transforms(mtc)),
                  verbose = verbose)
-  on.exit(vw_remove_files(result_bk), add = TRUE)
+  on.exit(remove_files(result_bk), add = TRUE)
 
-  model_fit_summary <- vw_summarize_fastlmm_fit(fitstats = out$mfit,
+  model_fit_summary <- summarize_fastlmm_fit(fitstats = out$mfit,
                                                 verbose = verbose)
 
   # Cluster-wise correction ====================================================
@@ -412,7 +412,7 @@ run_vw_fed_aggr <- function(
   # from, so `fwhm` is supplied by the caller rather than estimated here (see
   # Details). `good_verts` is therefore not needed, and `mask` is left `NULL`
   # so that `mri_surfcluster` falls back to `--cortex`.
-  corrected <- vw_correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -432,7 +432,7 @@ run_vw_fed_aggr <- function(
   out <- corrected$out
   mtc <- corrected$mtc
 
-  on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
+  on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
   model_res_summary <- corrected$results
 
@@ -452,7 +452,7 @@ run_vw_fed_aggr <- function(
       'n_observations' = as.integer(N),
       'residual_df' = as.integer(df),
       'REML' = REML,
-      'lambda_search' = c(.lambda_search_summary(lambda_search),
+      'lambda_search' = c(summarize_lambda_search(lambda_search),
                           list('n_grid_usable' = length(lambda_prof))),
       'n_vertices' = as.integer(count_vertices(fs_template)),
       'n_vertices_effective' = length(good_verts),

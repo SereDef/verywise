@@ -134,7 +134,7 @@
 #' }
 #'
 #' @seealso
-#' \code{\link{chunk_Ymats}} for vertex-chunk modeling,
+#' \code{\link{compute_site_moments}} for vertex-chunk modeling,
 #'
 #'
 #' @author Serena Defina, 2026.
@@ -175,7 +175,7 @@ run_vw_fed_local <- function(
   # TODO enforce site_name; define term names to ensure harmonisation
   if (is.null(site_name)) { vw_error('Please specify the name of the local site') }
 
-  vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
   vw_message('* Site:    {.val2 {site_name}}', verbose = verbose)
   
@@ -184,8 +184,8 @@ run_vw_fed_local <- function(
   # Path specifications
   if (verbose) cli::cli_progress_step('Input and output paths', spinner=TRUE)
 
-  subj_dir <- check_path(subj_dir)
-  outp_dir <- check_path(outp_dir, create_if_not = TRUE)
+  subj_dir <- ensure_dir(subj_dir)
+  outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
 
   ss_file <- check_ss_exists(subj_dir, hemi, measure, fs_template)
 
@@ -194,10 +194,10 @@ run_vw_fed_local <- function(
   
   check_numeric_param(fwhm, lower = 1, upper = 30)
 
-  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, verbose = verbose)
 
-  old_opts <- vw_prepare_session(seed)
+  old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
   if (verbose) cli::cli_process_done()
@@ -206,7 +206,7 @@ run_vw_fed_local <- function(
   
   if (verbose) cli::cli_progress_step('Load and transform phenotype', spinner=TRUE)
 
-  if (is.character(pheno)) pheno <- load_pheno_file(pheno)
+  if (is.character(pheno)) pheno <- read_pheno_file(pheno)
 
   # Check that "folder_id" and all variables specified in the formula are
   # present in the data
@@ -223,10 +223,10 @@ run_vw_fed_local <- function(
   
   vw_message("Brain data processing", type='step', verbose = verbose)
   
-  ss_loc <- vw_resolve_ss_dir(save_ss, outp_dir)
+  ss_loc <- resolve_ss_dir(save_ss, outp_dir)
   if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
 
-  ss <- vw_get_supersubject(
+  ss <- get_supersubject(
     subj_dir = subj_dir,
     ss_file = ss_file,
     folder_ids = folder_ids,
@@ -241,7 +241,7 @@ run_vw_fed_local <- function(
     verbose = verbose)
 
   # Select the vertices to analyze and split them into chunks ==================
-  verts <- vw_select_vertices(ss, hemi = hemi, fs_template = fs_template,
+  verts <- select_vertices(ss, hemi = hemi, fs_template = fs_template,
     apply_cortical_mask = apply_cortical_mask,
     chunk_size = chunk_size, verbose = verbose)
 
@@ -249,7 +249,7 @@ run_vw_fed_local <- function(
   chunk_seq <- verts$chunk_seq
 
   # Ensure phenotype and ss row order matches ==================================
-  pheno <- check_row_match(ss_file = ss$bk, pheno = pheno, folder_ids = folder_ids)
+  pheno <- match_rows(ss_file = ss$bk, pheno = pheno, folder_ids = folder_ids)
 
 
   # Unpack model ===============================================================
@@ -317,7 +317,7 @@ run_vw_fed_local <- function(
     expr = {
       foreach::foreach(chunk = chunk_seq, 
         .packages = c("bigstatsr"), 
-        .export = c("chunk_Ymats", "X")
+        .export = c("compute_site_moments", "X")
                    # "init_progress_tracker", "update_progress_tracker")
     ) %dopar% { # Only parallel if n_cores > 1
 
@@ -326,7 +326,7 @@ run_vw_fed_local <- function(
 
       ss_chunk <- ss[, chunk]
 
-      chunk_out <- chunk_Ymats(X, ss_chunk)
+      chunk_out <- compute_site_moments(X, ss_chunk)
       
       # Write results to their respective FBM
       XtY[, chunk] <- chunk_out$XtY

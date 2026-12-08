@@ -20,13 +20,13 @@
 #'
 #' @return A (large) logical vector for where cols contained any 0s.
 #'
-fbm_col_has_0 <- function(X, n_cores = 1,
+flag_cols_with_zero <- function(X, n_cores = 1,
                           row.ind = bigstatsr::rows_along(X),
                           col.ind = bigstatsr::cols_along(X),
                           row.mask = NULL, col.mask = NULL,
                           verbose = FALSE) {
 
-  fbm_flag_cols(X,
+  flag_fbm_cols(X,
     flag_fun = function(q) any(q == 0e-5, na.rm = TRUE),
     reason = c("that contained 0 values.",
                "These may be located at the edge of the cortical map and are potentially  problematic."),
@@ -38,7 +38,7 @@ fbm_col_has_0 <- function(X, n_cores = 1,
 #' @title Flag FBM columns that satisfy a condition
 #'
 #' @description
-#' Shared engine of [fbm_col_has_0()] and [fbm_col_has_na()]: applies
+#' Shared engine of [flag_cols_with_zero()] and [flag_cols_with_na()]: applies
 #' `flag_fun` to each (optionally sub-selected) column of a file-backed matrix,
 #' in memory-safe blocks, and reports how many columns were flagged.
 #'
@@ -59,7 +59,7 @@ fbm_col_has_0 <- function(X, n_cores = 1,
 #'
 #' @keywords internal
 #'
-fbm_flag_cols <- function(X, flag_fun, reason,
+flag_fbm_cols <- function(X, flag_fun, reason,
                           n_cores = 1,
                           row.ind = bigstatsr::rows_along(X),
                           col.ind = bigstatsr::cols_along(X),
@@ -120,13 +120,13 @@ fbm_flag_cols <- function(X, flag_fun, reason,
 #'
 #' @return A (large) logical vector for where a column contained at least 2 observed values.
 #'
-fbm_col_has_na <- function(X, n_cores = 1,
+flag_cols_with_na <- function(X, n_cores = 1,
                           row.ind = bigstatsr::rows_along(X),
                           col.ind = bigstatsr::cols_along(X),
                           row.mask = NULL, col.mask = NULL,
                           verbose = FALSE) {
 
-  fbm_flag_cols(X,
+  flag_fbm_cols(X,
     flag_fun = function(q) sum(!is.na(q)) < 2,
     reason = c("with <2 study estimates.",
                "For these, no meaningful meta-analytical estimate can be computed."),
@@ -214,7 +214,7 @@ build_output_fbm <- function(result_path, type, nrow, ncol, precision = 'float',
 #'
 #' @keywords internal
 #'
-vw_build_output_fbms <- function(result_path, n_terms, n_verts, n_resid,
+build_output_fbms <- function(result_path, n_terms, n_verts, n_resid,
                                  n_fit_stats, with_cov = FALSE, verbose = FALSE) {
 
   # Note: default single precision (32 bits)

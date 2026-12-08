@@ -25,7 +25,7 @@
 # problem (profile out lambda) is solved on a grid, per vertex.
 #
 # The same algebra already powers the federated pipeline, where the groups are
-# study sites (see `chunk_dlmm()` in `helpers_fit_chunk.R`). The difference here is
+# study sites (see `fit_chunk_fed()` in `helpers_fit_chunk.R`). The difference here is
 # that groups are participants, so there are thousands rather than a handful:
 # the per-group loop is replaced by matrix products over a p x K matrix of
 # group sums.
@@ -53,7 +53,7 @@
 #'
 #' @keywords internal
 #' @noRd
-.fastlmm_lambda_profile <- function(lambda, XtX, G, n_per_group,
+compute_lambda_profile <- function(lambda, XtX, G, n_per_group,
                                     ridge = 0, chol_tol = 1e-12) {
 
   p <- nrow(XtX)
@@ -66,7 +66,7 @@
 
   if (ridge > 0) Amat <- Amat + diag(ridge, p)
 
-  Rmat <- vw_chol(Amat, tol = chol_tol)
+  Rmat <- compute_chol(Amat, tol = chol_tol)
 
   if (is.null(Rmat)) return(NULL)
 
@@ -83,7 +83,7 @@
 
 #' @title Solve the fast LMM at one variance ratio, for a set of vertices
 #'
-#' @param lp A lambda profile, see `.fastlmm_lambda_profile()`.
+#' @param lp A lambda profile, see `compute_lambda_profile()`.
 #' @param XtY The \eqn{p \times V} cross-product of the design and the outcome.
 #' @param S The \eqn{K \times V} group sums of the outcome.
 #' @param YtY Length-\eqn{V} vector of outcome sums of squares.
@@ -94,7 +94,7 @@
 #'
 #' @keywords internal
 #' @noRd
-.fastlmm_eval <- function(lp, XtY, S, YtY, REML, df) {
+eval_fastlmm <- function(lp, XtY, S, YtY, REML, df) {
 
   p <- nrow(XtY)
   w <- lp$w
@@ -106,13 +106,13 @@
   # C(lambda) = Y'Y - sum_k w_k (1'Y_k)^2
   Cvec <- YtY - colSums(w * S * S)                      # V
 
-  beta <- vw_chol_solve(lp$R, Bmat)                     # p x V
+  beta <- solve_chol(lp$R, Bmat)                     # p x V
 
   Q <- Cvec - colSums(beta * Bmat)
   Q[Q <= 0 | !is.finite(Q)] <- NA_real_
 
   list(beta = beta, Q = Q, Bmat = Bmat,
-       logLL = vw_logLL(REML = REML, df = df, Q = Q, lp$logdetV, lp$logdetA))
+       logLL = compute_loglik(REML = REML, df = df, Q = Q, lp$logdetV, lp$logdetA))
 }
 
 
@@ -152,7 +152,7 @@
 #'
 #' @keywords internal
 #' 
-vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
+compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
     
     if (REML) {
       # REML: -0.5 * [ (N-p)*log(Q/(N-p)) + sum log(1+n_i*lam) + log|A| ]
@@ -176,20 +176,20 @@ vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #' every vertex: first over a coarse grid, then by narrowing the bracket around
 #' each winner.
 #'
-#' This is shared by [chunk_fastlmm()] (participants as groups) and
-#' [chunk_dlmm()] (study sites as groups): the two differ only in how they
+#' This is shared by [fit_chunk_fastlmm()] (participants as groups) and
+#' [fit_chunk_fed()] (study sites as groups): the two differ only in how they
 #' assemble the sufficient statistics, not in how \eqn{\lambda} is found.
 #'
 #' @param XtY The \eqn{p \times V} cross-product of design and outcome.
 #' @param S The \eqn{K \times V} group sums of the outcome.
 #' @param YtY Length-\eqn{V} vector of outcome sums of squares.
 #' @param lambda_prof Pre-computed profiles for the coarse grid, see
-#'   `.fastlmm_lambda_profile()`.
+#'   `compute_lambda_profile()`.
 #' @param XtX,G,n_per_group The design cross-product, group sums and group
 #'   sizes, needed to build profiles at new \eqn{\lambda} values.
 #' @param REML,df See [precompile_fastlmm()].
 #' @param n_refine,n_refine_rounds Refinement settings, see
-#'   [vw_lambda_search()].
+#'   [lambda_search_control()].
 #' @param ridge,chol_tol See [precompile_fastlmm()].
 #'
 #' @details
@@ -206,7 +206,7 @@ vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #' round costs `n_refine` times the number of distinct \eqn{\lambda} values
 #' currently in play — and that number grows with every round, since each
 #' bracket splits. This is why `n_refine_rounds` is cheap but not free, and why
-#' the two knobs are separate (see [vw_lambda_search()]).
+#' the two knobs are separate (see [lambda_search_control()]).
 #'
 #' Without any refinement the estimate is only as good as the grid, which shows
 #' up as a several-percent error on the variance components. There is no point
@@ -222,7 +222,7 @@ vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #'
 #' @keywords internal
 #'
-.lambda_search <- function(XtY, S, YtY, lambda_prof, XtX, G, n_per_group,
+search_lambda <- function(XtY, S, YtY, lambda_prof, XtX, G, n_per_group,
                            REML = TRUE, df,
                            n_refine = 8L, n_refine_rounds = 2L,
                            ridge = 0, chol_tol = 1e-12) {
@@ -253,7 +253,7 @@ vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 
   # ---- Stage 1: the coarse grid --------------------------------------------
   for (j in seq_len(n_grid)) {
-    ev <- .fastlmm_eval(lambda_prof[[j]], XtY = XtY, S = S, YtY = YtY,
+    ev <- eval_fastlmm(lambda_prof[[j]], XtY = XtY, S = S, YtY = YtY,
                         REML = REML, df = df)
     take_better(ev, grid_lambda[j], all_verts)
   }
@@ -292,12 +292,12 @@ vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 
         for (lam_f in fine) {
 
-          lp_f <- .fastlmm_lambda_profile(lam_f, XtX = XtX, G = G,
+          lp_f <- compute_lambda_profile(lam_f, XtX = XtX, G = G,
                                           n_per_group = n_per_group,
                                           ridge = ridge, chol_tol = chol_tol)
           if (is.null(lp_f)) next
 
-          ev <- .fastlmm_eval(lp_f, XtY = XtY_s, S = S_s, YtY = YtY_s,
+          ev <- eval_fastlmm(lp_f, XtY = XtY_s, S = S_s, YtY = YtY_s,
                               REML = REML, df = df)
           take_better(ev, lam_f, sel)
         }
@@ -323,11 +323,11 @@ vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #' @title Summarize the variance-ratio search settings for the model summary
 #'
 #' @description
-#' Flattens a [vw_lambda_search()] object into the few scalars worth recording
+#' Flattens a [lambda_search_control()] object into the few scalars worth recording
 #' in `<hemi>.<measure>.model.summary.yml`. The grid itself is described rather
 #' than written out, since it can hold hundreds of values.
 #'
-#' @param lambda_search A `vw_lambda_search` object.
+#' @param lambda_search A `lambda_search_control` object.
 #'
 #' @returns A named `list`.
 #'
@@ -335,7 +335,7 @@ vw_logLL <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #'
 #' @keywords internal
 #'
-.lambda_search_summary <- function(lambda_search) {
+summarize_lambda_search <- function(lambda_search) {
 
   grid <- lambda_search$grid
 

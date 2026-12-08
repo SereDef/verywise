@@ -100,18 +100,18 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
                     label_a = "a", label_b = "b", 
                     cutoffs = 0, digits = 3) {
   
-  lh_diff <- .hemi_diff(.resolve_map(lh_a), .resolve_map(lh_b), "lh")
-  rh_diff <- .hemi_diff(.resolve_map(rh_a), .resolve_map(rh_b), "rh")
+  lh_diff <- compute_hemi_diff(resolve_map(lh_a), resolve_map(lh_b), "lh")
+  rh_diff <- compute_hemi_diff(resolve_map(rh_a), resolve_map(rh_b), "rh")
 
   all_diff <- c(lh_diff, rh_diff)
 
-  diff_summary <- .print_diff_stats(all_diff, label_a = label_a, label_b = label_b,
+  diff_summary <- print_diff_stats(all_diff, label_a = label_a, label_b = label_b,
                                     digits = digits)
   
   cutoffs <- sort(unique(c(0, cutoffs)))
 
   for (cutoff in cutoffs) {
-    .print_diff_cutoff(all_diff, cutoff = cutoff, label_a = label_a, label_b = label_b,
+    print_diff_cutoff(all_diff, cutoff = cutoff, label_a = label_a, label_b = label_b,
                         n_finite = diff_summary$n_finite)
   }
 
@@ -125,7 +125,7 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
 #'
 #' @keywords internal
 #' @noRd
-.hemi_diff <- function(a, b, hemi) {
+compute_hemi_diff <- function(a, b, hemi) {
     if (is.null(a) && is.null(b)) return(NULL)
 
     if (is.null(a) || is.null(b)) {
@@ -151,8 +151,8 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
 #'
 #' @keywords internal
 #' @noRd
-.resolve_map <- function(x) {
-  if (is.character(x)) return(load.mgh(x))
+resolve_map <- function(x) {
+  if (is.character(x)) return(load_mgh(x))
   if (is.null(x) || is.numeric(x)) return(x)
   vw_error("{.arg {deparse(substitute(x))}} must be a numeric vector or a file path, not {.cls {class(x)}}.")
 }
@@ -160,7 +160,7 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
 
 #' @title Print difference map summary statistics
 #' @keywords internal
-.print_diff_stats <- function(all_diff, label_a, label_b, digits = 3, pad = 8) {
+print_diff_stats <- function(all_diff, label_a, label_b, digits = 3, pad = 8) {
 
   qs <- stats::quantile(all_diff, probs = c(0, 0.25, 0.5, 0.75, 1), na.rm = TRUE)
 
@@ -173,7 +173,7 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
   n_finite <- sum(is.finite(all_diff))
 
   # Pad to a fixed width with non-breaking spaces (regular spaces get
-  # collapsed/trimmed by cli's bullet rendering -- see .print_median_range()
+  # collapsed/trimmed by cli's bullet rendering -- see print_median_range()
   # and the filler <- strrep('\u00a0', ...) convention of the .print_* helpers in helpers_summarize.R)
   filler <- function(x, pad=stat_length) {
     n_space <- pad - cli::ansi_nchar(x, type = 'width')
@@ -202,7 +202,7 @@ vw_diff <- function(lh_a = NULL, lh_b = NULL,
 
 #' @title Print one cutoff line (or pair of lines) for a difference map
 #' @keywords internal
-.print_diff_cutoff <- function(all_diff, cutoff, label_a, label_b, n_finite) {
+print_diff_cutoff <- function(all_diff, cutoff, label_a, label_b, n_finite) {
 
   if (cutoff == 0) {
     n_neg <- sum(all_diff < 0, na.rm = TRUE)

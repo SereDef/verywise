@@ -144,7 +144,7 @@ run_vw_meta <- function(term,
   check_measure(measure)
   n_studies <- length(study_names)
 
-  vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
   vw_message('* Predictor: {.val2 {term}}', verbose = verbose)
   vw_message('* {.strong {n_studies}} studies: {study_names}', verbose = verbose)
   vw_message(' ', verbose = verbose)
@@ -153,7 +153,7 @@ run_vw_meta <- function(term,
   
   require_packages('metafor', call_fn = 'run_vw_meta')
 
-  outp_dir <- check_path(outp_dir, create_if_not = TRUE)
+  outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
   
   if (length(res_dirs) != n_studies) {
     vw_error('The number of result directories ({length(res_dirs)}) does not match the number of studies ({n_studies}).')
@@ -169,7 +169,7 @@ run_vw_meta <- function(term,
 
   stack_paths <- vapply(seq_len(n_studies), function(s) {
   
-    res_dir <- check_path(res_dirs[s])
+    res_dir <- ensure_dir(res_dirs[s])
     s_term <- term[s]
     
     # Find term stack index
@@ -195,7 +195,7 @@ run_vw_meta <- function(term,
   mtc <- check_mtc(mtc, call_fn = "run_vw_meta")
 
   # Note: `fwhm` is not validated here, it is read from the input studies below
-  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, mtc = mtc, fwhm = NULL, mcz_thr = mcz_thr,
     cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
 
@@ -222,7 +222,7 @@ run_vw_meta <- function(term,
 
   if (verbose) cli::cli_progress_done()
 
-  old_opts <- vw_prepare_session(seed)
+  old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
   if (verbose) cli::cli_progress_step('Load study estimates', spinner=TRUE)
@@ -241,8 +241,8 @@ run_vw_meta <- function(term,
 
   for (s in seq_len(n_studies)) {
     res_path <- stack_paths[s]
-    ef_vw[s, ] <- load.mgh(paste0(res_path, ".coef.mgh"))
-    se_vw[s, ] <- load.mgh(paste0(res_path, ".se.mgh"))
+    ef_vw[s, ] <- load_mgh(paste0(res_path, ".coef.mgh"))
+    se_vw[s, ] <- load_mgh(paste0(res_path, ".se.mgh"))
   }
 
   # Pooled coefficients, standard errors and p-values 
@@ -251,7 +251,7 @@ run_vw_meta <- function(term,
   p_vw <- build_output_fbm(result_path, "meta.p", nrow = 1, ncol = n_verts)
   
   # Only process vertex where more than one study has estimate
-  problem_verts <- fbm_col_has_na(ef_vw, n_cores = 1L, verbose = verbose)
+  problem_verts <- flag_cols_with_na(ef_vw, n_cores = 1L, verbose = verbose)
 
   good_verts <- which(!problem_verts & is_cortex); rm(problem_verts)
 
@@ -328,7 +328,7 @@ run_vw_meta <- function(term,
   vw_message("Post-processing", type='step', verbose = verbose)
 
   # Save model statistics into separate .mgh files
-  pval_trans <- vw_pval_transform(mtc)
+  pval_trans <- get_pval_transforms(mtc)
   
   # NOTE: `fixed_terms = NULL` on purpose. A meta-analysis estimates exactly one
   # term, and `result_path` already names it (e.g. `lh.area.age`), so the maps
@@ -340,14 +340,14 @@ run_vw_meta <- function(term,
                  random_terms = NULL,
                  stat_names = c("coef", "se", "p", pval_trans),
                  verbose = verbose)
-  on.exit(vw_remove_files(result_bk), add = TRUE)
+  on.exit(remove_files(result_bk), add = TRUE)
 
   # Cluster-wise correction (using FreeSurfer) =================================
   # `mtc` may request several methods; each gets its own cluster container.
   # Note: unlike the other pipelines, there are no residuals to estimate the
   # smoothness from, so `fwhm` is the average of the input studies (computed
   # above) and passed in rather than estimated here.
-  corrected <- vw_correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -371,7 +371,7 @@ run_vw_meta <- function(term,
 
   out <- corrected$out
 
-  on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
+  on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
   yaml::write_yaml(
     list(

@@ -158,7 +158,7 @@ unpack_fastlmm_formula <- function(formula) {
 #'
 #' @keywords internal
 #'
-vw_brain_role <- function(formula) {
+get_brain_role <- function(formula) {
 
   has_lhs <- length(formula) == 3L
 

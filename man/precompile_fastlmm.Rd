@@ -24,13 +24,13 @@ precompile_fastlmm(
 the likelihood.}
 
 \item{lambda_search}{Settings for the variance-ratio search: a
-\code{\link[=vw_lambda_search]{vw_lambda_search()}} object, a named \code{list} of its arguments, or \code{NULL}
+\code{\link[=lambda_search_control]{lambda_search_control()}} object, a named \code{list} of its arguments, or \code{NULL}
 for the defaults.}
 
 \item{ridge}{Numeric ridge penalty added to the diagonal of
 \eqn{A(\lambda)}, for numerical stability. Default: 0.}
 
-\item{chol_tol}{Numeric. Smallest acceptable Cholesky pivot, see \code{\link[=vw_chol]{vw_chol()}}.}
+\item{chol_tol}{Numeric. Smallest acceptable Cholesky pivot, see \code{\link[=compute_chol]{compute_chol()}}.}
 
 \item{verbose}{Logical.}
 }
@@ -54,7 +54,7 @@ behind \code{mtc = "tfce"}). They are properties of the design matrix's
 conditioning, not of the search strategy.
 }
 \seealso{
-\code{\link[=chunk_fastlmm]{chunk_fastlmm()}}, which consumes this, and \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}}.
+\code{\link[=fit_chunk_fastlmm]{fit_chunk_fastlmm()}}, which consumes this, and \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}}.
 }
 \author{
 Serena Defina, 2026.

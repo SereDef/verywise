@@ -1,4 +1,4 @@
-.compute_median_range <- function(vec, digits) {
+compute_median_range <- function(vec, digits) {
   q <- round(stats::quantile(vec, probs = c(0, 0.5, 1), na.rm = TRUE), digits)
   q <- stats::setNames(as.list(q), c('min', 'median', 'max'))
   q
@@ -27,7 +27,7 @@
 #'
 #' @keywords internal
 #' @noRd
-.read_cluster_summary <- function(file) {
+read_cluster_summary <- function(file) {
 
   lines <- readLines(file, warn = FALSE)
 
@@ -57,7 +57,7 @@
 }
 
 
-.compute_cluster_stats <- function(ocn, coef, idx, result_path,
+compute_cluster_stats <- function(ocn, coef, idx, result_path,
                                    stack_path = NULL,
                                    method = 'mcz', digits = 4) {
 
@@ -67,7 +67,7 @@
   n_clusters <- if (is.null(clust)) 0L else max(clust, na.rm = TRUE)
 
   out <- list(n_clusters = as.integer(n_clusters),
-              coef_summary = .compute_median_range(vec=betas, digits=digits))
+              coef_summary = compute_median_range(vec=betas, digits=digits))
 
   if (n_clusters > 0) {
 
@@ -95,7 +95,7 @@
                    '>' = 'Skipping summary.'))
     } else {
 
-      fs_summary <- .read_cluster_summary(fs_summary_file)
+      fs_summary <- read_cluster_summary(fs_summary_file)
 
       # Coefficient distribution within each cluster. Vertices not in any
       # cluster are labelled 0; drop that group explicitly rather than by
@@ -108,7 +108,7 @@
 
       # The cluster-wise p-value column is named after the method that produced
       # it: `CWP` for the Monte Carlo simulations, `GRFCWP` for random field
-      # theory. Everything else is shared, see `.read_cluster_summary()`.
+      # theory. Everything else is shared, see `read_cluster_summary()`.
       p_col <- intersect(c("CWP", "GRFCWP"), names(comb_summary))[1]
 
       summary_map <- c('cluster_id' = 'ClusterNo',
@@ -138,12 +138,12 @@
 }
 
 
-.print_median_range <- function(mat, idx=NULL, name='',
+print_median_range <- function(mat, idx=NULL, name='',
   digits = 4, pad = 15, note = '', verbose = TRUE) {
 
   vec <- if (is.null(idx)) mat else mat[idx, ]
   
-  q <- .compute_median_range(vec=vec, digits=digits)
+  q <- compute_median_range(vec=vec, digits=digits)
   
   n_space <- pad - cli::ansi_nchar(name, type = 'width')
   filler  <- strrep('\u00a0', max(n_space, 1))
@@ -156,11 +156,11 @@
 }
 
 
-.print_cluster_stats <- function(ocn_mat, coef_mat, idx, name='', result_path='.',
+print_cluster_stats <- function(ocn_mat, coef_mat, idx, name='', result_path='.',
      stack_path = NULL, method = 'mcz', digits = 4, pad = 15, note = '',
      verbose = TRUE) {
 
-  clust_stats <- .compute_cluster_stats(ocn=ocn_mat, coef=coef_mat, idx=idx,
+  clust_stats <- compute_cluster_stats(ocn=ocn_mat, coef=coef_mat, idx=idx,
     result_path=result_path, stack_path=stack_path, method=method, digits=digits)
 
   n_clusters <- clust_stats[['n_clusters']]
@@ -182,11 +182,11 @@
 }
 
 
-vw_summarize_model_fit <- function(fitstats, random_terms, verbose = TRUE){
+summarize_lmm_fit <- function(fitstats, random_terms, verbose = TRUE){
 
   # NOTE: no early return on `verbose`. These statistics also go into the
   # `.model.summary.yml`, so they have to be *computed* either way;
-  # `.print_median_range()` already returns its value whatever `verbose` is and
+  # `print_median_range()` already returns its value whatever `verbose` is and
   # only gates the printing. Bailing out here left `model_fit: ~` in the yaml
   # of every run made with `verbose = FALSE`.
 
@@ -202,13 +202,13 @@ vw_summarize_model_fit <- function(fitstats, random_terms, verbose = TRUE){
   vw_message('* {.strong Singular model fits}: {singular_count} ({.warn {singular_perc}}%)',
              verbose = verbose)
 
-  aic <- .print_median_range(fitstats, 2, 'AIC', pad = 1, note = '* median [range]',
+  aic <- print_median_range(fitstats, 2, 'AIC', pad = 1, note = '* median [range]',
                              verbose = verbose)
-  cR2 <- .print_median_range(fitstats, 3, 'Conditional R\u00b2', verbose = verbose)
-  mR2 <- .print_median_range(fitstats, 4, 'Marginal R\u00b2', verbose = verbose)
+  cR2 <- print_median_range(fitstats, 3, 'Conditional R\u00b2', verbose = verbose)
+  mR2 <- print_median_range(fitstats, 4, 'Marginal R\u00b2', verbose = verbose)
 
   icc <- lapply(seq_along(random_terms), function(i) {
-    .print_median_range(fitstats, (4L + i), paste('ICC', random_terms[i]),
+    print_median_range(fitstats, (4L + i), paste('ICC', random_terms[i]),
                         verbose = verbose)
   })
   names(icc) <- random_terms
@@ -223,18 +223,18 @@ vw_summarize_model_fit <- function(fitstats, random_terms, verbose = TRUE){
 
 #' @title Print a summary of the (single-level) linear model fit
 #' @description
-#' Companion of `vw_summarize_model_fit()` for [run_vw_lm()], whose `mfit`
+#' Companion of `summarize_lmm_fit()` for [run_vw_lm()], whose `mfit`
 #' matrix holds the statistics listed in `LM_FIT_STATS`.
 #' @param fitstats An [bigstatsr::FBM] (or matrix) with one row per fit
 #'   statistic, see `LM_FIT_STATS`.
 #' @param verbose Logical (default `TRUE`).
 #' @returns Invisibly, a named list with the median and range of each statistic.
 #' @keywords internal
-vw_summarize_lm_fit <- function(fitstats, verbose = TRUE){
+summarize_lm_fit <- function(fitstats, verbose = TRUE){
 
   # NOTE: no early return on `verbose`. These statistics also go into the
   # `.model.summary.yml`, so they have to be *computed* either way;
-  # `.print_median_range()` already returns its value whatever `verbose` is and
+  # `print_median_range()` already returns its value whatever `verbose` is and
   # only gates the printing. Bailing out here left `model_fit: ~` in the yaml
   # of every run made with `verbose = FALSE`.
 
@@ -244,7 +244,7 @@ vw_summarize_lm_fit <- function(fitstats, verbose = TRUE){
 
   out <- lapply(seq_along(LM_FIT_STATS), function(i) {
     note <- if (i == 1) '* median [range]' else ''
-    .print_median_range(fitstats, i, LM_FIT_LABELS[[i]], pad = pad,
+    print_median_range(fitstats, i, LM_FIT_LABELS[[i]], pad = pad,
                         note = note, verbose = verbose)
   })
   names(out) <- LM_FIT_LABELS
@@ -253,11 +253,11 @@ vw_summarize_lm_fit <- function(fitstats, verbose = TRUE){
 }
 
 
-vw_summarize_fastlmm_fit <- function(fitstats, verbose = TRUE){
+summarize_fastlmm_fit <- function(fitstats, verbose = TRUE){
 
   # NOTE: no early return on `verbose`. These statistics also go into the
   # `.model.summary.yml`, so they have to be *computed* either way;
-  # `.print_median_range()` already returns its value whatever `verbose` is and
+  # `print_median_range()` already returns its value whatever `verbose` is and
   # only gates the printing. Bailing out here left `model_fit: ~` in the yaml
   # of every run made with `verbose = FALSE`.
 
@@ -267,7 +267,7 @@ vw_summarize_fastlmm_fit <- function(fitstats, verbose = TRUE){
 
   for (i in seq_along(FASTLMM_FIT_STATS)) {
     stat <- FASTLMM_FIT_STATS[i]
-    out[[stat]] <- .print_median_range(
+    out[[stat]] <- print_median_range(
       fitstats, i, FASTLMM_FIT_LABELS[[stat]],
       pad = max(nchar(FASTLMM_FIT_LABELS)) + 1L,
       note = if (i == 1L) '* median [range]' else '',
@@ -293,7 +293,7 @@ vw_summarize_fastlmm_fit <- function(fitstats, verbose = TRUE){
 
 #' @title Print one summary line per model term
 #' @description
-#' Shared loop of `vw_summarize_model_est()` and `vw_summarize_model_clusters()`:
+#' Shared loop of `summarize_model_est()` and `summarize_model_clusters()`:
 #' it aligns the term names and marks the first line with `first_note`.
 #' @param term_names Character vector of model term names.
 #' @param first_note Annotation appended to the first line only.
@@ -302,7 +302,7 @@ vw_summarize_fastlmm_fit <- function(fitstats, verbose = TRUE){
 #' @param verbose Logical.
 #' @returns Invisibly, a named list with one element per term.
 #' @keywords internal
-.summarize_terms <- function(term_names, first_note, print_fun, verbose = TRUE) {
+summarize_terms <- function(term_names, first_note, print_fun, verbose = TRUE) {
 
   term_name_length <- max(nchar(term_names)) + 1L
 
@@ -320,17 +320,17 @@ vw_summarize_fastlmm_fit <- function(fitstats, verbose = TRUE){
 }
 
 
-vw_summarize_model_est <- function(coef, term_names, verbose = TRUE) {
+summarize_model_est <- function(coef, term_names, verbose = TRUE) {
 
-  .summarize_terms(term_names, first_note = '* median [range]',
+  summarize_terms(term_names, first_note = '* median [range]',
     print_fun = function(idx, name, pad, note) {
-      .print_median_range(mat = coef, idx = idx, name = name, pad = pad,
+      print_median_range(mat = coef, idx = idx, name = name, pad = pad,
                           note = note, verbose = verbose)
     }, verbose = verbose)
 }
 
 
-vw_summarize_model_clusters <- function(coef, clust, term_names, result_path,
+summarize_model_clusters <- function(coef, clust, term_names, result_path,
                                         stack_paths = NULL,
                                         method = 'mcz', verbose = TRUE) {
 
@@ -338,9 +338,9 @@ vw_summarize_model_clusters <- function(coef, clust, term_names, result_path,
     vw_message("\n{toupper(method)} cluster-wise correction", type = 'note')
   }
 
-  .summarize_terms(term_names, first_note = '* median coef [range]',
+  summarize_terms(term_names, first_note = '* median coef [range]',
     print_fun = function(idx, name, pad, note) {
-      .print_cluster_stats(ocn_mat = clust, coef_mat = coef, idx = idx,
+      print_cluster_stats(ocn_mat = clust, coef_mat = coef, idx = idx,
                            name = name, result_path = result_path,
                            stack_path = stack_paths[idx],
                            method = method, pad = pad,

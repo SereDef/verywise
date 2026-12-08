@@ -32,7 +32,7 @@
 #' @param REML Logical. Optimize the restricted likelihood (`TRUE`, default) or
 #'   the likelihood. Use `REML = FALSE` if you intend to compare models by AIC.
 #' @param lambda_search Settings for the variance-ratio
-#'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a [vw_lambda_search()] object, a
+#'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a [lambda_search_control()] object, a
 #'   named `list` of its arguments (`grid`, `n_refine`, `n_refine_rounds`), or
 #'   `NULL` (default) for the defaults. See Details.
 #' @param pvalue_method Either `"t"` (default), using the residual degrees of
@@ -44,7 +44,7 @@
 #'   strategies), see the section below. Unlike the other mixed-model pipelines
 #'   this one **does** support `"tfce"`. Default: `"mcz"`.
 #' @param tfce_control Settings for `mtc = "tfce"`, built with
-#'   [vw_tfce_control()]. Required when `"tfce" %in% mtc`.
+#'   [tfce_control()]. Required when `"tfce" %in% mtc`.
 #' @param FS_HOME Character string: the FreeSurfer home directory.
 #' @param fwhm Numeric smoothing kernel full-width half-maximum of the input
 #'   surfaces. Default: 10.
@@ -66,7 +66,7 @@
 #' *group sufficient statistics* of the design and the brain data, so a chunk of
 #' vertices is solved with a handful of matrix products. Only the single
 #' variance ratio \eqn{\lambda} has to be searched for, which is done on a grid
-#' and then refined by bracket narrowing (see [chunk_fastlmm()]).
+#' and then refined by bracket narrowing (see [fit_chunk_fastlmm()]).
 #'
 #' This is the same algebra that powers the federated pipeline
 #' ([run_vw_fed_aggr()]), generalized from study sites to arbitrary grouping
@@ -78,7 +78,7 @@
 #' ```r
 #' # Grid only, no refinement: faster, but leaves a few percent of
 #' # discretisation error on the variance components
-#' lambda_search = vw_lambda_search(n_refine_rounds = 0)
+#' lambda_search = lambda_search_control(n_refine_rounds = 0)
 #'
 #' # A plain named list works too, and is completed with the defaults
 #' lambda_search = list(grid = seq(0, 5, by = 0.01))
@@ -88,7 +88,7 @@
 #' points each refinement round places inside the winning bracket, and
 #' `n_refine_rounds` how many times that narrowing repeats. Precision is
 #' multiplicative in the rounds while the cost is only additive, which is why
-#' both are exposed rather than one. [vw_lambda_search()] has the full account,
+#' both are exposed rather than one. [lambda_search_control()] has the full account,
 #' including when changing them is worth it (rarely) and when the grid itself
 #' needs widening.
 #'
@@ -97,7 +97,7 @@
 #' components to about one percent, which is orders of magnitude inside their
 #' own sampling uncertainty. The residual difference is the discretization of
 #' \eqn{\lambda}; raise `n_refine_rounds` in `lambda_search` if you need more,
-#' though see [vw_lambda_search()] for why that is unlikely to matter.
+#' though see [lambda_search_control()] for why that is unlikely to matter.
 #'
 #' \strong{Not supported.} Observation weights: there is deliberately no
 #' `weights` argument, because the closed form assumes
@@ -166,7 +166,7 @@ run_vw_fastlmm <- function(
   # Validate the random-effect structure before anything expensive happens
   parts <- unpack_fastlmm_formula(formula)
 
-  vw_message('* Outcome: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message('* Outcome: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
   vw_message('* Grouped by: {.val2 {parts$group}}', verbose = verbose)
 
@@ -175,8 +175,8 @@ run_vw_fastlmm <- function(
 
   if (verbose) cli::cli_progress_step('Input and output paths', spinner = TRUE)
 
-  subj_dir <- check_path(subj_dir)
-  outp_dir <- check_path(outp_dir, create_if_not = TRUE)
+  subj_dir <- ensure_dir(subj_dir)
+  outp_dir <- ensure_dir(outp_dir, create_if_not = TRUE)
 
   ss_file <- check_ss_exists(subj_dir, hemi, measure, fs_template)
 
@@ -191,19 +191,19 @@ run_vw_fastlmm <- function(
                                        verbose = verbose)
   }
 
-  n_cores <- vw_validate_common(seed = seed, chunk_size = chunk_size,
+  n_cores <- check_common_args(seed = seed, chunk_size = chunk_size,
     n_cores = n_cores, mtc = mtc, fwhm = fwhm, mcz_thr = mcz_thr,
     cwp_thr = cwp_thr, FS_HOME = FS_HOME, verbose = verbose)
 
   if (verbose) cli::cli_progress_done()
 
-  old_opts <- vw_prepare_session(seed)
+  old_opts <- prepare_session(seed)
   on.exit(options(old_opts), add = TRUE)
 
   start.time <- Sys.time()
 
   # Read phenotype data ========================================================
-  data_list <- vw_load_pheno(pheno, formula = formula, folder_id = folder_id,
+  data_list <- load_pheno(pheno, formula = formula, folder_id = folder_id,
                              verbose = verbose)
   rm(pheno)
 
@@ -212,17 +212,17 @@ run_vw_fastlmm <- function(
   # Unpack model ===============================================================
   fixed_terms <- unpack_formula(parts$formula, data1)
 
-  check_stack_file(fixed_terms, outp_dir)
+  write_stack_names(fixed_terms, outp_dir)
 
   folder_ids <- data1[, folder_id, drop = TRUE]
 
   # Read and clean vertex data =================================================
   vw_message("Brain data processing", type = 'step', verbose = verbose)
 
-  ss_loc <- vw_resolve_ss_dir(save_ss, outp_dir)
+  ss_loc <- resolve_ss_dir(save_ss, outp_dir)
   if (!ss_loc$save) on.exit(unlink(ss_loc$dir, recursive = TRUE), add = TRUE)
 
-  ss <- vw_get_supersubject(
+  ss <- get_supersubject(
     subj_dir = subj_dir,
     ss_file = ss_file,
     folder_ids = folder_ids,
@@ -236,7 +236,7 @@ run_vw_fastlmm <- function(
     tolerate_surf_not_found = tolerate_surf_not_found,
     verbose = verbose)
 
-  verts <- vw_select_vertices(ss, hemi = hemi, fs_template = fs_template,
+  verts <- select_vertices(ss, hemi = hemi, fs_template = fs_template,
     apply_cortical_mask = apply_cortical_mask, chunk_size = chunk_size,
     verbose = verbose)
 
@@ -244,7 +244,7 @@ run_vw_fastlmm <- function(
   chunk_seq <- verts$chunk_seq
   vw_n <- verts$n_verts
 
-  data_list <- check_row_match(ss_file = ss$bk, pheno = data_list,
+  data_list <- match_rows(ss_file = ss$bk, pheno = data_list,
                                folder_ids = folder_ids)
 
   fe_n <- length(fixed_terms)
@@ -290,7 +290,7 @@ run_vw_fastlmm <- function(
   # Prepare FBM output =========================================================
   result_path <- file.path(outp_dir, paste(hemi, measure, sep = "."))
 
-  out <- vw_build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
+  out <- build_output_fbms(result_path, n_terms = fe_n, n_verts = vw_n,
     n_resid = n_obs_effective, n_fit_stats = length(FASTLMM_FIT_STATS),
     verbose = verbose)
 
@@ -312,7 +312,7 @@ run_vw_fastlmm <- function(
     expr = {
       foreach::foreach(chunk = chunk_seq,
         .packages = c("bigstatsr"),
-        .export = c("chunk_fastlmm", "vw_pool_fast", "barnard.rubin",
+        .export = c("fit_chunk_fastlmm", "pool_chunk", "compute_barnard_rubin_df",
                     "init_progress_tracker")
       ) %dopar% {
 
@@ -334,7 +334,7 @@ run_vw_fastlmm <- function(
 
         if (length(chunk) > 0L) {
 
-          out_stats <- chunk_fastlmm(Y = Y, template = model_template,
+          out_stats <- fit_chunk_fastlmm(Y = Y, template = model_template,
                                      pvalue_method = pvalue_method)
 
           out$coef[, chunk]  <- out_stats$coef
@@ -353,7 +353,7 @@ run_vw_fastlmm <- function(
   # Post-processing ============================================================
   vw_message("Post-processing", type = 'step', verbose = verbose)
 
-  pval_trans <- vw_pval_transform(mtc)
+  pval_trans <- get_pval_transforms(mtc)
 
   result_bk <- convert_to_mgh(out, result_path,
                  fixed_terms = fixed_terms,
@@ -361,13 +361,13 @@ run_vw_fastlmm <- function(
                  stat_names = c(names(out), pval_trans),
                  save_resid = save_residuals,
                  verbose = verbose)
-  on.exit(vw_remove_files(result_bk), add = TRUE)
+  on.exit(remove_files(result_bk), add = TRUE)
 
-  model_fit_summary <- vw_summarize_fastlmm_fit(fitstats = out$mfit,
+  model_fit_summary <- summarize_fastlmm_fit(fitstats = out$mfit,
                                                 verbose = verbose)
 
   # Cluster-wise correction ====================================================
-  corrected <- vw_correct_and_summarize(out = out,
+  corrected <- correct_and_summarize(out = out,
     mtc = mtc,
     result_path = result_path,
     outp_dir = outp_dir,
@@ -386,7 +386,7 @@ run_vw_fastlmm <- function(
 
   out <- corrected$out
 
-  on.exit(vw_remove_files(corrected$files_to_remove), add = TRUE)
+  on.exit(remove_files(corrected$files_to_remove), add = TRUE)
 
   # Threshold-free cluster enhancement =========================================
   tfce_info <- ''
@@ -394,14 +394,14 @@ run_vw_fastlmm <- function(
 
   if ("tfce" %in% mtc) {
 
-    tfce_out <- vw_tfce_correct(out = out,
+    tfce_out <- correct_tfce(out = out,
       ss = ss,
       model_template = model_template,
       fixed_terms = fixed_terms,
       control = tfce_control,
       good_verts = good_verts,
       chunk_seq = chunk_seq,
-      edges = vw_mesh_edges(fs_template = fs_template, hemi = hemi,
+      edges = get_mesh_edges(fs_template = fs_template, hemi = hemi,
                             FS_HOME = FS_HOME, verbose = FALSE),
       result_path = result_path,
       n_verts = vw_n,
@@ -434,7 +434,7 @@ run_vw_fastlmm <- function(
       'n_observations_effective' = n_obs_effective,
       'residual_df' = as.integer(model_template$df),
       'REML' = REML,
-      'lambda_search' = .lambda_search_summary(model_template$lambda_search),
+      'lambda_search' = summarize_lambda_search(model_template$lambda_search),
       'n_vertices' = as.integer(count_vertices(fs_template)),
       'n_vertices_effective' = length(good_verts),
       'pvalue_method' = pvalue_method,

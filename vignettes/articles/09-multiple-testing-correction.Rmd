@@ -201,7 +201,7 @@ run_vw_lm(
   formula = vw_thickness ~ age + sex + site,
   ...,
   mtc = c("mcz", "tfce"),
-  tfce_control = vw_tfce_control(terms = "age", nperm = 1000)
+  tfce_control = tfce_control(terms = "age", nperm = 1000)
 )
 ```
 
@@ -223,7 +223,7 @@ This thing takes time. Unlike the other corrections, TFCE costs a **full permuta
 `verywise` does not do it for all terms by default. Name the ones you care about:
 
 ```{r tfce-terms, eval=FALSE}
-vw_tfce_control(terms = c("age", "sexMale"))
+tfce_control(terms = c("age", "sexMale"))
 ```
 
 The names are the model terms as they appear in the `stack_names.txt` output
@@ -233,7 +233,7 @@ terms (`educationMid`, `educationHigh`), not one).
 ### Other settings
 
 ```{r tfce-control, eval=FALSE}
-vw_tfce_control(
+tfce_control(
   terms   = "age",  # required: which term(s) to correct
   nperm   = 1000,   # permutations per term
   tail    = 2,      # 2 = two-sided, 1 / -1 = one-sided
@@ -248,7 +248,7 @@ vw_tfce_control(
 `nperm` sets a floor on the p-values you can observe: with `nperm`
 permutations the smallest possible p-value is $1/(nperm+1)$. So `nperm =
 1000` resolves p = 0.05 comfortably, while `nperm = 20` cannot
-(`vw_tfce_control()` warns if you ask for the impossible).
+(`tfce_control()` warns if you ask for the impossible).
 
 The defaults `E = 1, H = 2` are the convention for surface (2-dimensional)
 data, as opposed to `E = 0.5, H = 2` for 3-dimensional volumes.
@@ -296,7 +296,7 @@ tools::R_user_dir("verywise", "cache")
 and later runs — including later R sessions — read the cache instead. It is safe
 to delete at any time; it will just be rebuilt. Reading FreeSurfer's binary
 surface format uses the suggested `freesurferformats` package, except at
-`fsaverage3`, whose edge list ships with `verywise`. See `?vw_mesh_edges`.
+`fsaverage3`, whose edge list ships with `verywise`. See `?get_mesh_edges`.
 
 ### Which models can be permuted {#which-models-can-be-permuted}
 
@@ -327,7 +327,7 @@ moves that preserve the dependence its grouping factor induces
 (Winkler et al., 2014).
 
 ```{r perm, eval=FALSE}
-vw_tfce_control(terms = "age", perm_type = "within_between")
+tfce_control(terms = "age", perm_type = "within_between")
 ```
 
 | `perm_type` | what it shuffles |

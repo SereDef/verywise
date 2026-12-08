@@ -7,7 +7,7 @@
 #' @author Heath Perdoe, 2013.
 #' @return A mgh object with data and various header elements
 #' @export
-load.mgh <- function(file_path, as_vector = TRUE) {
+load_mgh <- function(file_path, as_vector = TRUE) {
   to_read <- file(file_path, "rb")
   v <- readBin(to_read, integer(), endian = "big")
   ndim1 <- readBin(to_read, integer(), endian = "big")
@@ -36,12 +36,12 @@ load.mgh <- function(file_path, as_vector = TRUE) {
 #' @description
 #' R translation of save_mgh.m (by Heath Pardoe, 09/12/2013)
 #'
-#' @param vol The MGH object (as from load.mgh)
+#' @param vol The MGH object (as from load_mgh)
 #' @param file_name File name to be used to save out the data
 #'
 #' @author Sander Lamballais, 2018.
-#'
-save.mgh <- function(vol, file_name) {
+#' @export
+write_mgh <- function(vol, file_name) {
   MRI.UCHAR <- 0
   MRI.INT <- 1
   MRI.LONG <- 2
@@ -92,13 +92,13 @@ save.mgh <- function(vol, file_name) {
 #'
 #' @author Sander Lamballais, 2018.
 #' @return A mgh object with data and various header elements
-#'
-as.mgh <- function(x, version = 1L,
+#' @export
+as_mgh <- function(x, version = 1L,
                    ndim1 = as.integer(length(x)),
                    ndim2 = 1L,
                    ndim3 = 1L, nframes = 1L, type = 3L, dof = 0L) {
   if (!is.vector(x)) {
-    stop("as.mgh only support objects of class `vector` right now.")
+    stop("as_mgh only support objects of class `vector` right now.")
   } else {
     out <- list(
       x = x, v = version,
@@ -150,9 +150,7 @@ write_mask_mgh <- function(vertex_idx, fs_template = 'fsaverage', file_name) {
 #' @param fbm a file backed matrix
 #' @param fnames file name to be used to save out the data
 #' @param mode "1row.1file" or "allrows.1file"
-#'
-#' @export
-#'
+#' @noRd
 fbm2mgh <-function(fbm, fnames, mode = '1row.1file') {
 
   MRI.UCHAR <-  0
@@ -248,7 +246,7 @@ fbm2mgh <-function(fbm, fnames, mode = '1row.1file') {
 #'   These are *not* deleted here, because the returned FBMs may still be
 #'   needed after conversion (e.g. by the TFCE permutations, which re-open them
 #'   in parallel workers). The caller should remove them on exit, e.g.
-#'   `on.exit(vw_remove_files(bk), add = TRUE)`. Scratch FBMs created here for
+#'   `on.exit(remove_files(bk), add = TRUE)`. Scratch FBMs created here for
 #'   the `"-log10p"` and `"fdr"` maps are removed straight away.
 #'   Side effects: `.mgh` files are written to disk.
 #'
@@ -261,10 +259,7 @@ fbm2mgh <-function(fbm, fnames, mode = '1row.1file') {
 #'
 #' When computing \eqn{-\log_{10}(p)} values, the transformation is applied
 #' **in chunks of columns** to avoid loading the full FBM into memory.
-#'
-#'
-#' @export
-#'
+#' @noRd
 convert_to_mgh <- function(vw_results,
                            result_path,
                            fixed_terms = NULL,

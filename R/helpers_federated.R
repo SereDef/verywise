@@ -1,6 +1,6 @@
 # NOTE: the federated aggregator reports the same fit statistics as
 # `run_vw_fastlmm()` (see `FASTLMM_FIT_STATS`). It is the same model -- one
-# random intercept, solved by the same `.lambda_search()` -- just grouped by
+# random intercept, solved by the same `search_lambda()` -- just grouped by
 # study site rather than by participant.
 
 # ══ LOCAL SITE ════════════════════════════════════════════════════════════════
@@ -25,7 +25,7 @@
 #' 
 #' @author Serena Defina, 2026.
 #' 
-chunk_Ymats <- function(X, ss_chunk) {
+compute_site_moments <- function(X, ss_chunk) {
 
   stopifnot(nrow(X) == nrow(ss_chunk))
 

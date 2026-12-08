@@ -179,10 +179,10 @@ simulate_distrib_dataset <- function(path,
   mgh_fname  <- paste(hemi, measure, fwhmc, fs_template, "mgh", sep = ".")
   n_verts  <- count_vertices(fs_template)
 
-  check_path(path, create_if_not = TRUE)
+  ensure_dir(path, create_if_not = TRUE)
   set.seed(seed)
 
-  vw_message('* Measure: {.val2 {outcome_name(hemi, measure)}}', verbose = verbose)
+  vw_message('* Measure: {.val2 {get_outcome_name(hemi, measure)}}', verbose = verbose)
 
   # ── Locate active vertices from annotation files ──────────────────────────
  
@@ -231,7 +231,7 @@ simulate_distrib_dataset <- function(path,
     if (verbose) cli::cli_progress_step('[{site}] writing {.val3 { n_k }} surface files', spinner=TRUE)
     
     site_dir <- file.path(path, site)
-    check_path(site_dir, create_if_not = TRUE)
+    ensure_dir(site_dir, create_if_not = TRUE)
 
     pheno_path <- file.path(site_dir, "phenotype.csv")
 
@@ -283,7 +283,7 @@ simulate_distrib_dataset <- function(path,
 
       vw_data[vw_data < 0] <- 0.01                 # non-negative surface metric
 
-      save.mgh(as.mgh(vw_data), file.path(sub_dir, "surf", mgh_fname))
+      write_mgh(as_mgh(vw_data), file.path(sub_dir, "surf", mgh_fname))
     }
   }
 

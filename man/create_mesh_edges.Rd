@@ -38,12 +38,12 @@ release).
 }
 \details{
 Edges are derived from the mesh faces and de-duplicated, see
-\code{.faces_to_edges()}. The Euler characteristic is checked as a sanity test:
+\code{convert_faces_to_edges()}. The Euler characteristic is checked as a sanity test:
 a closed triangulated surface must satisfy \eqn{V - E + F = 2}, which catches
 a mis-parsed or non-manifold mesh.
 }
 \seealso{
-\code{\link[=vw_mesh_edges]{vw_mesh_edges()}}, which reads these files.
+\code{\link[=get_mesh_edges]{get_mesh_edges()}}, which reads these files.
 }
 \author{
 Serena Defina, 2026.

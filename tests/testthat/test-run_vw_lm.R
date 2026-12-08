@@ -458,7 +458,7 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = "tfce",
-    tfce_control = vw_tfce_control(terms = "age", nperm = 30, n_steps = 25,
+    tfce_control = tfce_control(terms = "age", nperm = 30, n_steps = 25,
                                    p = 0.5),
     FS_HOME = "",
     n_cores = 1,
@@ -549,7 +549,7 @@ test_that("TFCE detects a planted association", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = "tfce",
-    tfce_control = vw_tfce_control(terms = "age", nperm = 100, n_steps = 50),
+    tfce_control = tfce_control(terms = "age", nperm = 100, n_steps = 50),
     FS_HOME = "",
     n_cores = 1,
     verbose = FALSE
@@ -587,7 +587,7 @@ test_that("vw_tfce_threshold re-thresholds without re-permuting", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = "tfce",
-    tfce_control = vw_tfce_control(terms = "age", nperm = 30, n_steps = 25,
+    tfce_control = tfce_control(terms = "age", nperm = 30, n_steps = 25,
                                    p = 0.5),
     FS_HOME = "",
     n_cores = 1,
@@ -609,14 +609,14 @@ test_that("vw_tfce_threshold re-thresholds without re-permuting", {
 
   # Writing updates the cluster map on disk
   ocn_file <- file.path(outp_dir, "lh.area.stack3.tfce.sig.ocn.mgh")
-  before <- load.mgh(ocn_file)
+  before <- load_mgh(ocn_file)
 
   invisible(vw_tfce_threshold(outp_dir, hemi = "lh", measure = "area",
                               term = "age", p = 0.9,
                               fs_template = "fsaverage3", FS_HOME = "",
                               write = TRUE, verbose = FALSE))
 
-  after <- load.mgh(ocn_file)
+  after <- load_mgh(ocn_file)
   expect_equal(sum(after > 0), sum(loose$label > 0))
   expect_gte(sum(after > 0), sum(before > 0))
 })
@@ -667,7 +667,7 @@ test_that("TFCE requires tfce_control naming valid terms", {
   expect_error(
     run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
               outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
-              mtc = "tfce", tfce_control = vw_tfce_control(),
+              mtc = "tfce", tfce_control = tfce_control(),
               FS_HOME = "", verbose = FALSE),
     regexp = "does not name any term")
 
@@ -676,7 +676,7 @@ test_that("TFCE requires tfce_control naming valid terms", {
   expect_error(
     run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
               outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
-              mtc = "tfce", tfce_control = vw_tfce_control(terms = "iq"),
+              mtc = "tfce", tfce_control = tfce_control(terms = "iq"),
               FS_HOME = "", verbose = FALSE),
     regexp = "unknown term")
 })
@@ -691,7 +691,7 @@ test_that("TFCE is reproducible for a given seed", {
     res <- run_vw_lm(vw_area ~ sex + age, fs3_pheno, subj_dir = fs3_dir,
       outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = vw_tfce_control(terms = "age", nperm = 25, n_steps = 20,
+      tfce_control = tfce_control(terms = "age", nperm = 25, n_steps = 20,
                                      p = 0.5),
       FS_HOME = "", seed = seed, n_cores = n_cores, chunk_size = 200,
       verbose = FALSE)
@@ -779,24 +779,24 @@ test_that("the fallback does not fire when the table does exist", {
 })
 
 
-test_that(".csd_table locates the simulation tables correctly", {
+test_that("find_csd_table locates the simulation tables correctly", {
 
   fs_home <- skip_if_no_freesurfer()
 
   # Present for fsaverage at every integer smoothness 1-30
-  expect_true(verywise:::.csd_table(fs_home, "fsaverage", "lh", fwhm = 10)$available)
-  expect_true(verywise:::.csd_table(fs_home, "fsaverage", "lh", fwhm = 1)$available)
+  expect_true(verywise:::find_csd_table(fs_home, "fsaverage", "lh", fwhm = 10)$available)
+  expect_true(verywise:::find_csd_table(fs_home, "fsaverage", "lh", fwhm = 1)$available)
 
   # Absent for the downsampled templates
-  expect_false(verywise:::.csd_table(fs_home, "fsaverage5", "lh", fwhm = 10)$available)
+  expect_false(verywise:::find_csd_table(fs_home, "fsaverage5", "lh", fwhm = 10)$available)
 
   # Absent for a threshold FreeSurfer ships no table for
   expect_false(
-    verywise:::.csd_table(fs_home, "fsaverage", "lh", fwhm = 10, mcz_thr = 25)$available)
+    verywise:::find_csd_table(fs_home, "fsaverage", "lh", fwhm = 10, mcz_thr = 25)$available)
 
   # A non-integer smoothness is rounded, not truncated: 10.9 -> fwhm11
-  expect_match(verywise:::.csd_table(fs_home, "fsaverage", "lh", fwhm = 10.9)$file,
+  expect_match(verywise:::find_csd_table(fs_home, "fsaverage", "lh", fwhm = 10.9)$file,
                "fwhm11")
-  expect_match(verywise:::.csd_table(fs_home, "fsaverage", "lh", fwhm = 10.4)$file,
+  expect_match(verywise:::find_csd_table(fs_home, "fsaverage", "lh", fwhm = 10.4)$file,
                "fwhm10")
 })

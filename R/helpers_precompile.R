@@ -21,7 +21,7 @@
 #'   the brain measure, is supplied at each vertex). When a `vw_` brain measure
 #'   is on the right-hand side instead (brain as exposure, e.g.
 #'   `bmi ~ vw_thickness + age`), a `vw_lm_bx_template` is returned: see
-#'   [chunk_lm_bx()]. Random-effect (`lme4`-style) terms are not allowed.
+#'   [fit_chunk_lm_predictor()]. Random-effect (`lme4`-style) terms are not allowed.
 #' @param data_list A `list` of `data.frame` objects, typically constructed by
 #'   [imp2list()]. Each element must contain all variables referenced by
 #'   `formula`.
@@ -53,13 +53,11 @@
 #'   \item{`m`}{Number of (imputed) datasets.}
 #' }
 #'
-#' @seealso [chunk_lm()], which consumes this object, and [run_vw_lm()] for the
+#' @seealso [fit_chunk_lm()], which consumes this object, and [run_vw_lm()] for the
 #'  main interface.
 #'
 #' @author Serena Defina, 2026.
-#'
-#' @export
-#'
+#' @noRd
 precompile_lm <- function(formula,
                           data_list,
                           weights = NULL,
@@ -74,10 +72,10 @@ precompile_lm <- function(formula,
 
   # Brain as exposure: the design matrix changes from vertex to vertex, which
   # needs a different (Frisch-Waugh-Lovell) template
-  brain <- vw_brain_role(formula)
+  brain <- get_brain_role(formula)
 
   if (brain$role == "exposure") {
-    template <- .precompile_lm_bx(formula, data_list = data_list,
+    template <- precompile_lm_predictor(formula, data_list = data_list,
                                   weights = weights, brain_var = brain$var)
     if (verbose) cli::cli_progress_done()
     return(template)
@@ -89,7 +87,7 @@ precompile_lm <- function(formula,
   m <- length(data_list)
 
   # 1. Model frames (observations with missing data are dropped) --------------
-  frames <- .lm_frames(rhs_terms, data_list = data_list, weights = weights)
+  frames <- build_model_frames(rhs_terms, data_list = data_list, weights = weights)
 
   keep <- frames$keep
   n_obs <- length(keep)
@@ -183,7 +181,7 @@ precompile_lm <- function(formula,
 #'
 #' @keywords internal
 #' @noRd
-.lm_frames <- function(tt, data_list, weights = NULL) {
+build_model_frames <- function(tt, data_list, weights = NULL) {
 
   frames <- lapply(data_list, function(imp) {
 
@@ -237,7 +235,7 @@ precompile_lm <- function(formula,
 #'
 #' By the Frisch-Waugh-Lovell theorem everything that involves \eqn{Z} alone
 #' (its projection, the residualised outcome \eqn{\tilde{y}}) is computed here,
-#' **once**; [chunk_lm()] then only needs a `q` x `q` solve per vertex.
+#' **once**; [fit_chunk_lm()] then only needs a `q` x `q` solve per vertex.
 #'
 #' \eqn{D} and \eqn{Z} are read straight from `model.matrix()`, evaluated with
 #' the brain set to 0, 1 and 2. This handles any linear use of the brain measure
@@ -254,7 +252,7 @@ precompile_lm <- function(formula,
 #'
 #' @keywords internal
 #' @noRd
-.precompile_lm_bx <- function(formula, data_list, weights = NULL, brain_var) {
+precompile_lm_predictor <- function(formula, data_list, weights = NULL, brain_var) {
 
   tt <- stats::terms(formula)
   rhs_terms <- stats::delete.response(tt)
@@ -271,7 +269,7 @@ precompile_lm <- function(formula,
   })
 
   # 1. Model frames: the (phenotype) outcome is part of the complete cases ----
-  frames <- .lm_frames(tt, data_list = data_list, weights = weights)
+  frames <- build_model_frames(tt, data_list = data_list, weights = weights)
 
   keep <- frames$keep
   n_obs <- length(keep)
@@ -480,7 +478,7 @@ precompile_lm <- function(formula,
 #' 
 #' @author Serena Defina, 2026
 #' 
-precompile_model <- function(formula,
+precompile_lmm <- function(formula,
                              data_list,
                              tmp_y,
                              measure,
@@ -528,11 +526,11 @@ precompile_model <- function(formula,
 #' @param REML Logical. Optimize the restricted likelihood (`TRUE`, default) or
 #'   the likelihood.
 #' @param lambda_search Settings for the variance-ratio search: a
-#'   [vw_lambda_search()] object, a named `list` of its arguments, or `NULL`
+#'   [lambda_search_control()] object, a named `list` of its arguments, or `NULL`
 #'   for the defaults.
 #' @param ridge Numeric ridge penalty added to the diagonal of
 #'   \eqn{A(\lambda)}, for numerical stability. Default: 0.
-#' @param chol_tol Numeric. Smallest acceptable Cholesky pivot, see [vw_chol()].
+#' @param chol_tol Numeric. Smallest acceptable Cholesky pivot, see [compute_chol()].
 #' @param verbose Logical.
 #'
 #' @details
@@ -547,7 +545,7 @@ precompile_model <- function(formula,
 #'   per imputed dataset (`fits`) plus the shared `terms`, `group`, `keep`,
 #'   `n_obs`, `n_groups`, `n_terms`, `df`, `REML` and `m`.
 #'
-#' @seealso [chunk_fastlmm()], which consumes this, and [run_vw_fastlmm()].
+#' @seealso [fit_chunk_fastlmm()], which consumes this, and [run_vw_fastlmm()].
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -667,13 +665,13 @@ precompile_fastlmm <- function(formula,
     }
 
     # Group sums of the design rows: G[, k] = X_k' 1_{n_k}  (p x K)
-    G <- t(.rowsum_by_group(X, group, n_groups))
+    G <- t(sum_rows_by_group(X, group, n_groups))
 
     XtX <- crossprod(X)
 
     # Profile over lambda: everything here is vertex-independent
     lambda_prof <- Filter(Negate(is.null), lapply(lambda_grid, function(lambda) {
-      .fastlmm_lambda_profile(lambda, XtX = XtX, G = G,
+      compute_lambda_profile(lambda, XtX = XtX, G = G,
                               n_per_group = n_per_group,
                               ridge = ridge, chol_tol = chol_tol)
     }))

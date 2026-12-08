@@ -161,7 +161,7 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
     hemi = "lh",
     fs_template = "fsaverage3",
     mtc = "tfce",
-    tfce_control = vw_tfce_control(terms = "age", nperm = 30, n_steps = 25,
+    tfce_control = tfce_control(terms = "age", nperm = 30, n_steps = 25,
                                    p = 0.5, perm_type = "within_between"),
     FS_HOME = "",
     n_cores = 1,
@@ -206,7 +206,7 @@ test_that("every permutation scheme runs in the pipeline", {
       formula = test_formula, pheno = fs3_pheno, subj_dir = fs3_dir,
       outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = vw_tfce_control(terms = "age", nperm = 10, n_steps = 10,
+      tfce_control = tfce_control(terms = "age", nperm = 10, n_steps = 10,
                                      p = 0.5, perm_type = ty),
       FS_HOME = "", verbose = FALSE))
 
@@ -225,7 +225,7 @@ test_that("run_vw_fastlmm is reproducible and rejects bad input", {
     res <- run_vw_fastlmm(test_formula, fs3_pheno, subj_dir = fs3_dir,
       outp_dir = outp_dir, hemi = "lh", fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = vw_tfce_control(terms = "age", nperm = 20, n_steps = 10,
+      tfce_control = tfce_control(terms = "age", nperm = 20, n_steps = 10,
                                      p = 0.5),
       FS_HOME = "", seed = seed, verbose = FALSE)
     res$tfce_p[3, ]
