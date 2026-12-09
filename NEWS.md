@@ -12,6 +12,25 @@ code written for 1.3.x needs updating: see "Breaking changes".
 * For the cluster-wise corrections, the smoothness is estimated from the brain data residualised on the covariates (which is what drives the smoothness of the statistic maps), and that is what `resid` / `save_residuals` hold in this mode. `mtc = "tfce"` is supported for the brain term in models without brain interactions.
 * The other pipelines still require the brain to be the outcome, and say so.
 
+**Weights and robust standard errors:**
+
+* `run_vw_lm()` gains `se_type = "robust"` (HC1 sandwich standard errors) and `se_cluster` (cluster-robust CR1, with `G - 1` test degrees of freedom), for both brain roles and pooled with Rubin's rules. Use them with sampling or inverse probability weights, whose model-based standard errors are wrong, and, with visit-level weights in repeated measures, to get the weighted estimating equations of Robins, Rotnitzky & Zhao (1995). Not available with `mtc = "tfce"`.
+* `run_vw_fastlmm()` gains `weights`: participant-level weights (e.g. inverse probability of participation), fitted by weighted pseudo-likelihood (`REML = FALSE`) with cluster-robust standard errors; it matches `WeMix::mix()` with level-2 weights. Weights must be constant within participants; TFCE and the AIC are not available with weights.
+* `run_vw_lmm()`, `run_vw_slowlmm()`, `run_voxw_lmm()`: the documentation now states that `lme4` weights are precision weights, not inverse probability weights, and points to the two estimators above.
+* New article, "Weights, selection and dropout", on when weights are needed and which estimator suits which kind of weight.
+
+**Statistical changes (from a review of the methods; results can change):**
+
+* `run_vw_lmm()`, `run_vw_slowlmm()`, `run_voxw_lmm()`: p-values now use the Wald *t*-test with the model's residual degrees of freedom (`df.residual()`), with the Barnard-Rubin adjustment under multiple imputation, exactly as `mice::pool()`. They used the normal approximation (*t*-as-*z*), which is anti-conservative in small samples and ignored the Rubin degrees of freedom.
+* `run_vw_lmm()` and `run_voxw_lmm()` now honour all of `lmm_control` (e.g. `optCtrl`, `checkConv`): the per-vertex refit used the `lme4` defaults instead. The refit is also faster: the model is set up once per worker and only the outcome is swapped at each vertex.
+* `run_vw_fastlmm()` with `REML = FALSE` and `run_vw_fed_aggr()` with ML test with `n - p` degrees of freedom (they used `n`).
+* Mixed-model pipelines estimate the smoothness for cluster-wise correction from marginal residuals (`y - X beta`), as the statistic of between-subject terms is driven by the subject-level deviations too. Conditional residuals underestimated the smoothness, which made `"mcz"` and `"rft"` anti-conservative for between-subject terms. `save_residuals` saves the marginal residuals.
+* `mtc = "fdr"`: Benjamini-Hochberg is applied over the vertices of the template's cortex mask (per hemisphere), so the number of tests is the same across models and samples. Vertices outside the cortex are written as q = 1.
+* `tfce_control()` and `vw_tfce_threshold()`: the default `p` is now 0.025 (Bonferroni over the two hemispheres, as `cwp_thr`).
+* TFCE: the integration step is now set per map (its maximum divided by `n_steps`, as in PALM), for the observed and every permuted map, which makes the permutation test exact. `vw_tfce()` gains `dh = NULL` to do the same.
+* `run_vw_lmm()`, `run_vw_slowlmm()`: R² and ICC with random slopes now follow Johnson (2014), averaging the random-effect variance over the observations (they were only correct for random intercepts).
+* The documentation of every pipeline was checked against the code and the literature, e.g. on random field theory, Greve & Fischl's (2018) safe cluster-forming thresholds per measure, the brain-as-exposure smoothness, and the documented order of the model fit statistics.
+
 **Breaking changes:**
 
 * Exported functions renamed (the old names are removed):
@@ -77,6 +96,8 @@ code written for 1.3.x needs updating: see "Breaking changes".
   listing the valid brain surface measures).
 * The documentation of `lmm_control` and the performance-tips article now
   state the actual default (`calc.derivs = FALSE`).
+* The articles are now Quarto documents with a shared bibliography and
+  citations that show the reference on hover.
 
 # verywise 1.3.10
 
