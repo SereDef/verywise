@@ -187,6 +187,25 @@ file. Default: \code{FALSE}.}
 \item{verbose}{Logical indicating whether to display progress messages.
 Default: \code{TRUE}.}
 }
+\value{
+A named list of file-backed matrices (\link[bigstatsr:FBM-class]{bigstatsr::FBM} objects),
+also written to disk as \code{.mgh} maps:
+\describe{
+\item{\code{coef}, \code{se}, \code{p}}{Pooled estimates, standard errors and p-values,
+one row per fixed-effect term (\verb{stack<i>} in the file names, see
+\code{stack_names.txt}).}
+\item{\code{mfit}}{Fit statistics, one row each, in this order: singular fit
+(0/1, \code{.singular.mgh}), AIC (\code{.aic.mgh}), conditional R\eqn{^2}
+(\code{.r2c.mgh}), marginal R\eqn{^2} (\code{.r2m.mgh}), then one ICC per
+random-effect term (\code{.icc1.mgh}, ...). Averaged across imputed
+datasets.}
+\item{\code{resid}}{Marginal residuals \eqn{y - X\hat\beta}, one row per
+observation (averaged across imputed datasets), used to estimate the
+smoothness.}
+}
+plus the results of the requested multiple testing correction(s) (e.g.
+\code{mcz_clust}).
+}
 \description{
 This is an alternative to the main function for conducting vertex-wise
 linear mixed model analyses on brain surface metrics.

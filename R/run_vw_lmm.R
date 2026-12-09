@@ -235,9 +235,23 @@
 #' the [verywiseWIZard](https://github.com/SereDef/verywise-wizard),
 #' FreeView or other neuroimaging software.
 #'
-#' @return A list of file-backed matrices ([bigstatsr::FBM] objects)
-#' containing pooled coefficients, SEs, t- and p- values and residuals.
-#' Results are also automatically saved to disk in .mgh format.
+#' @return A named list of file-backed matrices ([bigstatsr::FBM] objects),
+#'   also written to disk as `.mgh` maps:
+#'   \describe{
+#'     \item{`coef`, `se`, `p`}{Pooled estimates, standard errors and p-values,
+#'       one row per fixed-effect term (`stack<i>` in the file names, see
+#'       `stack_names.txt`).}
+#'     \item{`mfit`}{Fit statistics, one row each, in this order: singular fit
+#'       (0/1, `.singular.mgh`), AIC (`.aic.mgh`), conditional R\eqn{^2}
+#'       (`.r2c.mgh`), marginal R\eqn{^2} (`.r2m.mgh`), then one ICC per
+#'       random-effect term (`.icc1.mgh`, ...). Averaged across imputed
+#'       datasets.}
+#'     \item{`resid`}{Marginal residuals \eqn{y - X\hat\beta}, one row per
+#'       observation (averaged across imputed datasets), used to estimate the
+#'       smoothness.}
+#'   }
+#'   plus the results of the requested multiple testing correction(s) (e.g.
+#'   `mcz_clust`).
 #'
 #' @note
 #' \itemize{

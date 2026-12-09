@@ -135,9 +135,22 @@
 #' Results are saved in --TODO-- format for visualization
 #' with --TODO--
 #'
-#' @return A list of file-backed matrices (\code{bigstatsr::FBM} objects)
-#' containing pooled coefficients, SEs, t- and p- values and residuals.
-#' Results are also automatically saved to disk in --TODO-- format.
+#' @return A named list of file-backed matrices ([bigstatsr::FBM] objects),
+#'   also written to disk as `.mgh` volumes:
+#'   \describe{
+#'     \item{`coef`, `se`, `p`}{Pooled estimates, standard errors and p-values,
+#'       one row per fixed-effect term (`stack<i>` in the file names, see
+#'       `stack_names.txt`).}
+#'     \item{`mfit`}{Fit statistics, one row each, in this order: singular fit
+#'       (0/1, `.singular.mgh`), AIC (`.aic.mgh`), conditional R\eqn{^2}
+#'       (`.r2c.mgh`), marginal R\eqn{^2} (`.r2m.mgh`), then one ICC per
+#'       random-effect term (`.icc1.mgh`, ...). Averaged across imputed
+#'       datasets.}
+#'     \item{`resid`}{Marginal residuals \eqn{y - X\hat\beta}, one row per
+#'       observation (averaged across imputed datasets), used to estimate the
+#'       smoothness.}
+#'   }
+#'   The FDR-corrected p-values are written as `.fdr.mgh` volumes.
 #'
 #' @note
 #' \itemize{

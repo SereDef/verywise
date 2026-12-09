@@ -557,3 +557,40 @@ test_that("make_lmm_refitter() drops the rows the template dropped", {
   expect_equal(stats::nobs(fast), nrow(pheno) - 2L)
   expect_equal(lme4::fixef(fast), lme4::fixef(slow), tolerance = 1e-6)
 })
+
+test_that("extract_lmm_stats() R2 and ICC match performance with random slopes", {
+  skip_if_not_installed("performance")
+  sleep <- lme4::sleepstudy
+  fit <- lme4::lmer(Reaction ~ Days + (Days | Subject), sleep)
+  got <- extract_lmm_stats(fit)$model_fit
+
+  ref <- suppressWarnings(performance::r2_nakagawa(fit))
+  expect_equal(
+    unname(got["r2_margin"]),
+    unname(ref$R2_marginal),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    unname(got["r2_condit"]),
+    unname(ref$R2_conditional),
+    tolerance = 1e-6
+  )
+
+  vc <- lme4::VarCorr(fit)
+  z <- cbind(1, sleep$Days)
+  v_rand <- mean(rowSums((z %*% as.matrix(vc$Subject)) * z))
+  expect_equal(
+    unname(got["icc_Subject"]),
+    v_rand / (v_rand + attr(vc, "sc")^2)
+  )
+})
+
+test_that("extract_lmm_stats() random variance is the intercept variance without slopes", {
+  sleep <- lme4::sleepstudy
+  fit <- lme4::lmer(Reaction ~ Days + (1 | Subject), sleep)
+  vc <- lme4::VarCorr(fit)
+  expect_equal(
+    calc_random_variance(vc, lme4::getME(fit, "mmList")),
+    c(Subject = as.numeric(vc$Subject))
+  )
+})

@@ -8,6 +8,7 @@
 #   make_lmm_refitter()
 #   fit_quietly()
 #   extract_lmm_stats()
+#   calc_random_variance()
 #   calc_safely()
 #   describe_lmm_template()
 # =============================================================================
@@ -143,15 +144,21 @@ fit_lmm <- function(
 #' Variance components used for ICC and R\eqn{^2} are computed directly from
 #' [lme4::VarCorr()] with no additional package dependencies:
 #' \itemize{
-#'   \item \strong{Var(random)} - sum of diagonal elements across all
-#'     random-effect covariance matrices.
+#'   \item \strong{Var(random)} - for each random-effect term, its variance
+#'     averaged over the observations,
+#'     \eqn{\frac{1}{n}\sum_i z_i'\Sigma z_i} (Johnson, 2014). For a random
+#'     intercept this is the intercept variance; with random slopes it depends
+#'     on the values (and centring) of the slope covariates, and the ICC is an
+#'     average over the observed covariate values rather than a single
+#'     repeatability.
 #'   \item \strong{Var(residual)} - residual variance
 #'     \eqn{\hat{\sigma}^2}{sigma^2}.
 #'   \item \strong{Var(fixed)} - variance of the marginal linear predictor
 #'     \eqn{\mathrm{Var}(\mathbf{X}\hat{\beta})}{Var(X * beta)}.
 #' }
 #'
-#' The three R\eqn{^2}/ICC quantities follow Nakagawa & Schielzeth (2013):
+#' The three R\eqn{^2}/ICC quantities follow Nakagawa & Schielzeth (2013),
+#' extended to random slopes by Johnson (2014):
 #'
 #' \deqn{
 #'   \mathrm{ICC} = \frac{\sigma^2_{\mathrm{rand}}}{\sigma^2_{\mathrm{rand}} + \sigma^2_{\varepsilon}}
@@ -173,6 +180,10 @@ fit_lmm <- function(
 #' obtaining R² from generalized linear mixed-effects models.
 #' *Methods in Ecology and Evolution*, 4(2), 133–142.
 #' \doi{10.1111/j.2041-210x.2012.00261.x}
+#'
+#' Johnson, P.C.D. (2014). Extension of Nakagawa & Schielzeth's R2GLMM to
+#' random slopes models. *Methods in Ecology and Evolution*, 5(9), 944-946.
+#' \doi{10.1111/2041-210X.12225}
 #'
 #' @seealso `make_lmm_refitter()`, `precompile_lmm()` and [run_vw_lmm()] for the
 #'   main interface.
@@ -361,16 +372,19 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
     ]
   }
 
-  # Extract variance components to calculate
+  # Variance components. The variance of each random-effect term is averaged
+  # over the observations, mean_i z_i' Sigma_g z_i (Johnson, 2014), which is
+  # the intercept variance for a random intercept, and also accounts for
+  # random slopes (whose contribution depends on the covariate values)
   vc <- VarCorr(fit)
-  var_group <- vapply(vc, \(x) sum(diag(as.matrix(x))), numeric(1))
+  var_group <- calc_random_variance(vc, lme4::getME(fit, "mmList"))
   var_rand <- sum(var_group)
-  var_resid <- var_rand + attr(vc, "sc")^2 # var_resid
+  var_rand_resid <- var_rand + attr(vc, "sc")^2
   var_fix <- var(predict(fit, re.form = NA)) # var(as.vector(X %*% beta))
 
-  icc <- calc_safely(var_group / var_resid) # calc_safely(var_rand / var_resid)
-  r2_margin <- calc_safely(var_fix / (var_fix + var_resid))
-  r2_condit <- calc_safely((var_fix + var_rand) / (var_fix + var_resid))
+  icc <- calc_safely(var_group / var_rand_resid)
+  r2_margin <- calc_safely(var_fix / (var_fix + var_rand_resid))
+  r2_condit <- calc_safely((var_fix + var_rand) / (var_fix + var_rand_resid))
 
   list(
     "stats" = fixed_stats,
@@ -393,6 +407,34 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
     "cov" = cov_int,
     "warning" = warning_msg
   )
+}
+
+
+#' @title Variance of each random-effect term, averaged over observations
+#'
+#' @param vc The [lme4::VarCorr()] of a fit.
+#' @param mm The per-term random-effect model matrices,
+#'   `lme4::getME(fit, "mmList")`, in the same order as `vc`.
+#'
+#' @returns A named numeric vector, one variance per term:
+#'   \eqn{\mathrm{tr}(\Sigma_g Z_g'Z_g) / n = \frac{1}{n}\sum_i z_i'\Sigma_g z_i}
+#'   (Johnson, 2014). For a random intercept this is its variance.
+#'
+#' @noRd
+calc_random_variance <- function(vc, mm) {
+  out <- vapply(
+    seq_along(vc),
+    function(g) {
+      sigma_g <- as.matrix(vc[[g]])
+      z_g <- as.matrix(mm[[g]])
+      if (ncol(z_g) != ncol(sigma_g)) {
+        return(sum(diag(sigma_g)))
+      }
+      sum(sigma_g * crossprod(z_g)) / nrow(z_g)
+    },
+    numeric(1)
+  )
+  stats::setNames(out, names(vc))
 }
 
 

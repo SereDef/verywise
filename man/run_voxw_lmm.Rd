@@ -147,9 +147,22 @@ Results are saved in --TODO-- format for visualization
 with --TODO--}
 }
 \value{
-A list of file-backed matrices (\code{bigstatsr::FBM} objects)
-containing pooled coefficients, SEs, t- and p- values and residuals.
-Results are also automatically saved to disk in --TODO-- format.
+A named list of file-backed matrices (\link[bigstatsr:FBM-class]{bigstatsr::FBM} objects),
+also written to disk as \code{.mgh} volumes:
+\describe{
+\item{\code{coef}, \code{se}, \code{p}}{Pooled estimates, standard errors and p-values,
+one row per fixed-effect term (\verb{stack<i>} in the file names, see
+\code{stack_names.txt}).}
+\item{\code{mfit}}{Fit statistics, one row each, in this order: singular fit
+(0/1, \code{.singular.mgh}), AIC (\code{.aic.mgh}), conditional R\eqn{^2}
+(\code{.r2c.mgh}), marginal R\eqn{^2} (\code{.r2m.mgh}), then one ICC per
+random-effect term (\code{.icc1.mgh}, ...). Averaged across imputed
+datasets.}
+\item{\code{resid}}{Marginal residuals \eqn{y - X\hat\beta}, one row per
+observation (averaged across imputed datasets), used to estimate the
+smoothness.}
+}
+The FDR-corrected p-values are written as \code{.fdr.mgh} volumes.
 }
 \description{
 This is is the main function for conducting voxel-wise linear mixed model
