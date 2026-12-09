@@ -248,3 +248,45 @@ test_that("write_mask_mgh writes a 0/1 mask over the whole template", {
   expect_equal(which(mask == 1), c(1, 5, 642))
   expect_setequal(unique(mask), c(0, 1))
 })
+
+test_that("convert_to_mgh() FDR counts the cortex mask vertices only", {
+  withr::local_dir(withr::local_tempdir())
+  n_verts <- 642L
+  mask <- get_fdr_mask("lh", "fsaverage3", n_verts)
+  expect_equal(
+    sum(mask),
+    sum(readRDS(system.file(
+      "extdata",
+      "cortex_mask",
+      "lh.fsaverage3.cortex.mask.rds",
+      package = "verywise"
+    )))
+  )
+
+  withr::local_seed(1)
+  p <- matrix(stats::runif(n_verts)^3, nrow = 1)
+  p_fbm <- bigstatsr::FBM(
+    1,
+    n_verts,
+    init = p,
+    backingfile = file.path(getwd(), "res.p")
+  )
+  convert_to_mgh(
+    list(p = p_fbm),
+    file.path(getwd(), "lh.thickness"),
+    fixed_terms = "age",
+    stat_names = "fdr",
+    hemi = "lh",
+    fs_template = "fsaverage3",
+    verbose = FALSE
+  )
+  q <- as.numeric(load_mgh("lh.thickness.stack1.fdr.mgh"))
+
+  expected <- rep(1, n_verts)
+  expected[mask] <- stats::p.adjust(p[mask], method = "BH")
+  expect_equal(q, expected, tolerance = 1e-6)
+
+  # Without a template (e.g. voxels) every element counts
+  expect_equal(get_fdr_mask(NULL, NULL, 5L), rep(TRUE, 5))
+  expect_equal(get_fdr_mask("lh", "not_a_template", 5L), rep(TRUE, 5))
+})

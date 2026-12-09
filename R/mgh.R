@@ -227,6 +227,9 @@ fbm2mgh <- function(fbm, fnames, mode = '1row.1file') {
 #'   transformations.
 #' @param save_resid Logical. Keep the backing around to then save residuals as fbm.
 #'   Default: `FALSE`.
+#' @param hemi,fs_template Hemisphere and template of the analysis. When given,
+#'   the `"fdr"` correction counts only the vertices of the template's cortex
+#'   mask (see `get_fdr_mask()`). Default: `NULL` (all vertices, e.g. voxels).
 #' @param verbose Logical. Default:`TRUE`
 #'
 #' @return Invisibly, a character vector with the backing files of the result
@@ -256,6 +259,8 @@ convert_to_mgh <- function(
   mfit_names = NULL,
   stat_names = c("coef", "se", "p", "-log10p", "resid"),
   save_resid = FALSE,
+  hemi = NULL,
+  fs_template = NULL,
   verbose = TRUE
 ) {
   if (verbose) {
@@ -330,9 +335,14 @@ convert_to_mgh <- function(
       )
       scratch <- TRUE
 
-      # BH correction per term / stack
+      # BH correction per term / stack, over the cortex mask, so the number of
+      # tests is the same for every model on this template. Vertices outside
+      # it are not tested (q = 1)
+      fdr_mask <- get_fdr_mask(hemi, fs_template, n_verts = vw_p$ncol)
       for (term in seq_len(vw_p$nrow)) {
-        fbm[term, ] <- stats::p.adjust(vw_p[term, ], method = "BH")
+        q <- rep(1, vw_p$ncol)
+        q[fdr_mask] <- stats::p.adjust(vw_p[term, fdr_mask], method = "BH")
+        fbm[term, ] <- q
       }
 
       if (verbose) cli::cli_progress_done()

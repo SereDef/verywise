@@ -38,8 +38,11 @@ code written for 1.3.x needs updating: see "Breaking changes".
 
 **Bug fixes:**
 
-* TFCE cluster maps (`*.tfce.sig.ocn.mgh`) were written as all zeros, and so
-  were any integer vectors passed to `write_mgh()`.
+* TFCE cluster maps (`*.tfce.sig.ocn.mgh`, new in 1.3.10) stored their
+  integer cluster labels as raw bits in a float file, so they read back as tiny
+  values (about 1e-45) instead of 1, 2, ... Which vertices belong to a cluster
+  was unaffected (so were plots, which mask on non-zero values, and the cluster
+  tables), but the labels could not be used.
 * TFCE permutations depended on the random number state left by earlier
   parallel steps, so results changed with `n_cores`. They are now drawn from a
   fixed seed per term.
@@ -106,7 +109,7 @@ code written for 1.3.x needs updating: see "Breaking changes".
 * `cwp_thr` is validated as a range rather than a choice of two values: anything in \[0, 0.05\] is accepted (`0.05` is the conventional maximum, `0.025` the default for two hemispheres, and stricter values are fine). `0` reports every cluster unpruned.
 * a failed `mris_fwhm` call errored with "object 'fwhm' not found" instead of returning `NA`, because `estimate_fwhm()` assigned inside `tryCatch()` rather than from it. A missing or unreadable smoothness estimate now reports what went wrong.
 * The Monte Carlo table lookup now *rounds* the smoothness instead of truncating it, so a FWHM of 10.9 uses the `fwhm11` table rather than `fwhm10`. Only affects non-integer estimates, i.e. `run_vw_meta()`.
-* `mtc = "fdr"` corrects each term separately, instead of ranking all model terms together. (Thanks to Matic for pointing that out!) Note: "bad" vertices are still counted since they are initialized with p = 1.
+* `mtc = "fdr"` corrects each term separately, instead of ranking all model terms together. (Thanks to Matic for pointing that out!)
 
 **Other updates**:
 

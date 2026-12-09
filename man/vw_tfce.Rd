@@ -4,7 +4,16 @@
 \alias{vw_tfce}
 \title{Threshold-free cluster enhancement of a statistic map}
 \usage{
-vw_tfce(stat, edges, n_verts = length(stat), E = 1, H = 2, dh, tail = 2)
+vw_tfce(
+  stat,
+  edges,
+  n_verts = length(stat),
+  E = 1,
+  H = 2,
+  dh = NULL,
+  n_steps = 100,
+  tail = 2
+)
 }
 \arguments{
 \item{stat}{Numeric vector of vertex-wise statistics (typically t-values).}
@@ -17,9 +26,13 @@ vw_tfce(stat, edges, n_verts = length(stat), E = 1, H = 2, dh, tail = 2)
 
 \item{H}{Height exponent. Default: 2.}
 
-\item{dh}{Integration step, e.g. \code{max(abs(stat)) / 100} of the \emph{observed}
-map. Required: pass the \emph{same} value for the observed and all permuted
-maps, otherwise the permutation maxima are not exchangeable.}
+\item{dh}{Integration step (threshold increment). \code{NULL} (default) uses
+\code{max(abs(stat)) / n_steps} of the map itself, as PALM does. Alternatively,
+a fixed positive number. Either way, apply the same \emph{rule} to the observed
+map and to every permuted map: the permutation maxima are then
+exchangeable and the test is exact.}
+
+\item{n_steps}{Number of integration steps when \code{dh = NULL}. Default: 100.}
 
 \item{tail}{\code{2} for a two-sided statistic (default), \code{1} for positive only,
 \code{-1} for negative only.}
@@ -35,11 +48,19 @@ arbitrary cluster-forming threshold.
 \deqn{TFCE(v) = \int e(h)^E \, h^H \, dh}
 
 where \eqn{e(h)} is the size of the cluster containing vertex \eqn{v} when
-the map is thresholded at height \eqn{h}.
+the map is thresholded at height \eqn{h}. The size is a number of
+vertices, not a surface area (PALM uses the area). This does not affect the
+validity of the permutation test, but it makes clusters in densely sampled
+regions of the template mesh count a little more.
 }
 \details{
 The defaults \verb{E = 1, H = 2} are the convention for surface (2-dimensional)
 data, as opposed to \verb{E = 0.5, H = 2} for 3-dimensional volumes.
+
+The default \code{dh} scales with the map, so TFCE values from different maps
+are integrated over different grids. This is valid for permutation
+inference (the same rule is applied to every map), and the error it adds
+to each map's integral is small with 100 steps.
 
 The \code{dh} factor is included in the sum, making the result an actual
 approximation of the integral above, so TFCE values are comparable across
@@ -58,7 +79,7 @@ Non-finite statistics are treated as "not in any cluster".
 edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
 set.seed(1)
 tmap <- rnorm(642)
-tfce <- vw_tfce(tmap, edges, dh = max(abs(tmap)) / 100)
+tfce <- vw_tfce(tmap, edges)
 range(tfce)
 \dontshow{\}) # examplesIf}
 }

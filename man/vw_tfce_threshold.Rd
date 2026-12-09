@@ -9,7 +9,7 @@ vw_tfce_threshold(
   hemi,
   measure,
   term,
-  p = 0.05,
+  p = 0.025,
   fs_template = "fsaverage",
   FS_HOME = Sys.getenv("FREESURFER_HOME"),
   write = TRUE,
@@ -26,7 +26,8 @@ original analysis.}
 
 \item{term}{Name of the corrected model term.}
 
-\item{p}{New family-wise error threshold. Default: 0.05.}
+\item{p}{New family-wise error threshold. Default: 0.025 (0.05 across two
+hemispheres, see \code{\link[=tfce_control]{tfce_control()}}).}
 
 \item{fs_template, FS_HOME}{Needed to load the mesh adjacency, see
 \code{\link[=get_mesh_edges]{get_mesh_edges()}}.}

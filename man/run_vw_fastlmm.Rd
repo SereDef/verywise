@@ -214,13 +214,41 @@ is why \code{"tfce"} stays out.
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a
 lower-resolution \code{fs_template} there is nothing to look up, so \code{verywise}
-falls back to \code{"rft"}, which derives the same cluster-level inference
-analytically and needs no tables. The substitution is reported at runtime,
-and the outputs name the method that actually ran (\code{rft_clust}, \verb{*.grf.*},
-and \code{multiple_testing_correction} in the model summary).
+falls back to \code{"rft"}, which tests the same cluster-wise hypothesis with a
+Gaussian random field approximation instead of a simulation. The
+approximation needs a smoothness (FWHM) well above the vertex spacing
+(about 0.7 mm at \code{fsaverage}, 1.5 at \code{fsaverage6}, 2.9 at \code{fsaverage5}, 5.7
+at \code{fsaverage4} and 10.6 at \code{fsaverage3}), so results on the coarsest
+templates are exploratory. The substitution is reported at runtime, and the
+outputs name the method that actually ran (\code{rft_clust}, \verb{*.grf.*}, and
+\code{multiple_testing_correction} in the model summary).
+
+\strong{Choosing the cluster-forming threshold.} The Monte Carlo and random
+field methods assume a Gaussian spatial autocorrelation. In Greve & Fischl
+(2018) they kept the false positive rate near 5\% for thickness and volume
+with a cluster-forming threshold of p < 0.001 (\code{mcz_thr = 30}), or p < 0.005
+with FWHM > 10 mm. For surface area they needed both p < 0.001 and FWHM > 10
+mm; at more liberal thresholds the rate rose to 20-30\%. Permutation-based
+correction (\code{"tfce"}) makes no such assumption.
+
+\strong{Smoothness of mixed models.} The smoothness is estimated from the
+marginal residuals, \eqn{y - X\hat\beta}, which keep the (smooth)
+subject-level deviations. This is what drives the statistic of
+between-subject terms; for within-subject terms it overestimates the
+smoothness, which is conservative.
+
+\strong{Two hemispheres.} Each call analyses one hemisphere. The default
+cluster-wise threshold (\code{cwp_thr = 0.025}) and the default TFCE threshold
+(\code{tfce_control(p = 0.025)}) are 0.05 Bonferroni-corrected for the two
+hemispheres. The FDR correction counts the vertices of the template's
+cortex mask, so the number of tests is the same for every model.
 
 See \code{vignette("09-multiple-testing-correction")} for how to choose between
 them.
+
+Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based
+anatomical analysis. \emph{NeuroImage}, 171, 6-14.
+\doi{10.1016/j.neuroimage.2017.12.072}
 }
 
 \references{

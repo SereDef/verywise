@@ -453,6 +453,8 @@ run_vw_fed_aggr <- function(
     fixed_terms = site_payloads$terms,
     mfit_names = FASTLMM_FIT_STATS,
     stat_names = c(names(out), get_pval_transforms(mtc)),
+    hemi = hemi,
+    fs_template = fs_template,
     verbose = verbose
   )
   on.exit(remove_files(result_bk), add = TRUE)

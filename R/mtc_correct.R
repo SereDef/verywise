@@ -191,9 +191,10 @@ correct_and_summarize <- function(
 
   # Monte Carlo correction needs a simulation table for this exact combination
   # of template, hemisphere, smoothness and threshold, and FreeSurfer only
-  # ships those for `fsaverage`. Rather than asking for cluster-wise correction
-  # and silently getting none, fall back to random field theory, which needs no
-  # tables and tests the same hypothesis.
+  # ships those for `fsaverage` (and `fsaverage_sym`). Rather than asking for
+  # cluster-wise correction and silently getting none, fall back to random
+  # field theory, which needs no tables and tests the same hypothesis (with an
+  # analytical approximation rather than a simulation).
   #
   # NOTE: this has to happen *after* the smoothness is estimated, because the
   # table path depends on it.
@@ -212,10 +213,13 @@ correct_and_summarize <- function(
           "!" = "No Monte Carlo simulation table for {.field {fs_template}} at
                smoothness {.val {fwhm}}, so {.val mcz} cannot run.",
           "i" = "Looked for {.file {csd$file}}",
-          ">" = "Using {.val rft} instead: it derives the same cluster-wise
-               correction from the estimated smoothness and needs no tables.
-               Results are written as {.file *.grf.*} and reported under
-               {.field rft}."
+          ">" = "Using {.val rft} instead: a Gaussian random field
+               approximation of the same cluster-wise correction, which needs
+               no tables. Results are written as {.file *.grf.*} and reported
+               under {.field rft}.",
+          "i" = "The approximation needs a smoothness well above the vertex
+               spacing, so treat results on coarse templates (fsaverage3/4)
+               as exploratory."
         ),
         verbose = verbose
       )

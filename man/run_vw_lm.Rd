@@ -124,10 +124,12 @@ Options:
 Controls the family-wise error rate at the \strong{cluster} level. Requires
 the pre-computed simulation tables that FreeSurfer only ships for
 \code{fs_template = "fsaverage"}.
-\item \code{"rft"} = Gaussian random field theory cluster correction. Same
-cluster-level family-wise control as \code{"mcz"}, but derived analytically
-from the estimated smoothness, so it needs no simulation tables and
-works at \strong{any} \code{fs_template}.
+\item \code{"rft"} = Gaussian random field theory cluster correction. Tests
+the same cluster-level hypothesis as \code{"mcz"}, with an analytical
+approximation based on the estimated smoothness instead of a
+simulation, so it needs no tables and runs at \strong{any} \code{fs_template}.
+The approximation needs a smoothness well above the vertex spacing, so
+results on coarse templates are exploratory.
 \item \code{"fdr"} = Benjamini-Hochberg false discovery rate. Controls the FDR
 at the \strong{vertex} level.
 \item \code{"tfce"} = threshold-free cluster enhancement. Controls the
@@ -282,17 +284,38 @@ A few things differ from the brain-as-outcome models:
 cannot be imputed, but the outcome and covariates can);
 \item the smoothness of the statistic maps, which the cluster-wise
 corrections need, is driven by the brain data rather than by the
-outcome. It is therefore estimated from the brain measure residualised
-on the covariates, which is also what \code{resid} holds (and what
-\code{save_residuals} saves);
+outcome. With a single brain term, the t-statistic of \code{vw_thickness} in
+\code{bmi ~ vw_thickness + Z} is \emph{identical} to that of \code{bmi} in
+\code{vw_thickness ~ bmi + Z} (both are the same partial correlation), so the
+t-map is an ordinary brain-as-outcome map. Its smoothness is that of the
+brain measure residualised on the covariates, which is what is
+estimated (and what \code{resid} holds, and \code{save_residuals} saves). This is
+exact under the null hypothesis and slightly conservative otherwise.
+With brain interactions the two models are no longer equivalent and
+this is a reasonable approximation;
+\item measurement error in the brain measure attenuates its coefficient
+towards zero (regression dilution), unlike measurement error in an
+outcome;
 \item \code{mtc = "tfce"} can only correct the brain term, in a model without
 brain interactions.
 }
 
+\strong{Weights and permutation:}
+With \code{weights} and \code{mtc = "tfce"}, the residuals are permuted while the
+weights stay with their rows. This is appropriate for sampling-type weights
+(e.g. inverse probability weights), whose errors are exchangeable. For
+precision weights (\eqn{Var(\varepsilon_i) = \sigma^2 / w_i}) the
+residuals are not exchangeable, so the permutation null is approximate.
+
 \strong{Multiple Imputation:}
 The function automatically detects and handles multiple imputed datasets
 (created with \code{mice} or similar packages), pooling results according
-to Rubin's rules.
+to Rubin's rules. Fit statistics (e.g. AIC, R\eqn{^2}) and residuals are
+averaged across imputed datasets. The averaged AIC is a descriptive
+summary, not a formal model comparison: its penalty does not account for the
+missing information. To compare a few candidate models formally, use pooled
+Wald or likelihood-ratio tests (e.g. \code{mice::D1()}, \code{mice::D3()}) on a region
+of interest or peak vertex.
 
 \strong{Parallel processing:}
 Left and right cortical hemispheres are processed sequentially by default.
@@ -374,13 +397,41 @@ is why \code{"tfce"} stays out.
 \strong{Why \code{"mcz"} is not always available in practice.} It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for \code{fsaverage}. At a
 lower-resolution \code{fs_template} there is nothing to look up, so \code{verywise}
-falls back to \code{"rft"}, which derives the same cluster-level inference
-analytically and needs no tables. The substitution is reported at runtime,
-and the outputs name the method that actually ran (\code{rft_clust}, \verb{*.grf.*},
-and \code{multiple_testing_correction} in the model summary).
+falls back to \code{"rft"}, which tests the same cluster-wise hypothesis with a
+Gaussian random field approximation instead of a simulation. The
+approximation needs a smoothness (FWHM) well above the vertex spacing
+(about 0.7 mm at \code{fsaverage}, 1.5 at \code{fsaverage6}, 2.9 at \code{fsaverage5}, 5.7
+at \code{fsaverage4} and 10.6 at \code{fsaverage3}), so results on the coarsest
+templates are exploratory. The substitution is reported at runtime, and the
+outputs name the method that actually ran (\code{rft_clust}, \verb{*.grf.*}, and
+\code{multiple_testing_correction} in the model summary).
+
+\strong{Choosing the cluster-forming threshold.} The Monte Carlo and random
+field methods assume a Gaussian spatial autocorrelation. In Greve & Fischl
+(2018) they kept the false positive rate near 5\% for thickness and volume
+with a cluster-forming threshold of p < 0.001 (\code{mcz_thr = 30}), or p < 0.005
+with FWHM > 10 mm. For surface area they needed both p < 0.001 and FWHM > 10
+mm; at more liberal thresholds the rate rose to 20-30\%. Permutation-based
+correction (\code{"tfce"}) makes no such assumption.
+
+\strong{Smoothness of mixed models.} The smoothness is estimated from the
+marginal residuals, \eqn{y - X\hat\beta}, which keep the (smooth)
+subject-level deviations. This is what drives the statistic of
+between-subject terms; for within-subject terms it overestimates the
+smoothness, which is conservative.
+
+\strong{Two hemispheres.} Each call analyses one hemisphere. The default
+cluster-wise threshold (\code{cwp_thr = 0.025}) and the default TFCE threshold
+(\code{tfce_control(p = 0.025)}) are 0.05 Bonferroni-corrected for the two
+hemispheres. The FDR correction counts the vertices of the template's
+cortex mask, so the number of tests is the same for every model.
 
 See \code{vignette("09-multiple-testing-correction")} for how to choose between
 them.
+
+Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based
+anatomical analysis. \emph{NeuroImage}, 171, 6-14.
+\doi{10.1016/j.neuroimage.2017.12.072}
 }
 
 \examples{

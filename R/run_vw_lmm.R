@@ -76,7 +76,14 @@
 #'   [lme4::lmer()] (e.g. optimizer choice, convergence criteria,
 #'   see the `?lmerControl` documentation for details.
 #'   Default: `lme4::lmerControl(calc.derivs = FALSE)`, which skips the
-#'   (slow) derivative-based convergence checks.
+#'   (slow) finite-difference gradient and Hessian computed after the optimiser
+#'   has finished. This does not change the estimates or their standard errors
+#'   (for linear mixed models these do not use the Hessian), and singular fits
+#'   and non-zero optimiser return codes are still logged in `.issues.log`. What
+#'   is lost are lme4's "failed to converge (max|grad|...)" and "nearly
+#'   unidentifiable" warnings. These are often false positives at large sample
+#'   sizes, but while tuning a model it is worth fitting a few vertices (or an
+#'   ROI) with `lme4::lmerControl()` to check them.
 #' @param REML Logical specifying whether to optimize the REML criterion (as opposed to
 #'   the log-likelihood). Default: TRUE. Use `REML = FALSE` if you intend to do model
 #'   comparison (using AIC output).
@@ -98,10 +105,12 @@
 #'     Controls the family-wise error rate at the **cluster** level. Requires
 #'     the pre-computed simulation tables that FreeSurfer only ships for
 #'     `fs_template = "fsaverage"`.
-#'   \item `"rft"` = Gaussian random field theory cluster correction. Same
-#'     cluster-level family-wise control as `"mcz"`, but derived analytically
-#'     from the estimated smoothness, so it needs no simulation tables and
-#'     works at **any** `fs_template`.
+#'   \item `"rft"` = Gaussian random field theory cluster correction. Tests
+#'     the same cluster-level hypothesis as `"mcz"`, with an analytical
+#'     approximation based on the estimated smoothness instead of a
+#'     simulation, so it needs no tables and runs at **any** `fs_template`.
+#'     The approximation needs a smoothness well above the vertex spacing, so
+#'     results on coarse templates are exploratory.
 #'   \item `"fdr"` = Benjamini-Hochberg false discovery rate. Controls the FDR
 #'     at the **vertex** level.
 #'   }
@@ -183,7 +192,12 @@
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
 #' (created with `mice` or similar packages), pooling results according
-#' to Rubin's rules.
+#' to Rubin's rules. Fit statistics (e.g. AIC, R\eqn{^2}) and residuals are
+#' averaged across imputed datasets. The averaged AIC is a descriptive
+#' summary, not a formal model comparison: its penalty does not account for the
+#' missing information. To compare a few candidate models formally, use pooled
+#' Wald or likelihood-ratio tests (e.g. `mice::D1()`, `mice::D3()`) on a region
+#' of interest or peak vertex.
 #'
 #' \strong{Parallel processing:}
 #' The `verywise` package employs a carefully designed parallelization
@@ -491,6 +505,8 @@ run_vw_lmm <- function(
     random_terms = names(n_random_groups),
     stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
     save_resid = save_residuals,
+    hemi = hemi,
+    fs_template = fs_template,
     verbose = verbose
   )
   on.exit(remove_files(result_bk), add = TRUE)

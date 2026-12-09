@@ -24,7 +24,6 @@
 # Internal:
 #   correct_tfce()
 #   run_tfce()
-#   compute_tfce_dh()
 #   compute_perm_pvalue()
 #   report_perm_clusters()
 # =============================================================================
@@ -47,8 +46,14 @@
 #' @param E,H Cluster-extent and height exponents, see [vw_tfce()].
 #'   Defaults: `E = 1`, `H = 2` (the convention for surface data).
 #' @param n_steps Number of threshold steps to integrate over. Default: 100.
-#' @param p Family-wise error threshold used to build the output cluster map.
-#'   Default: 0.05.
+#' @param p Family-wise error threshold used to build the output cluster map
+#'   (`.tfce.sig.ocn.mgh`). Default: 0.025, i.e. 0.05 Bonferroni-corrected for
+#'   the two hemispheres, which are analysed in separate runs (the same
+#'   convention as `cwp_thr` and FreeSurfer's `--2spaces`). Use 0.05 when only
+#'   one hemisphere is analysed. The corrected p-value maps (`.tfce_p.mgh`,
+#'   `.maxt_p.mgh`) do not depend on `p`: they are family-wise error p-values
+#'   *within* the hemisphere. Without this correction, the family-wise error
+#'   rate over both hemispheres would be up to \eqn{1 - 0.95^2 \approx 0.0975}.
 #' @param perm_type Permutation scheme, used only by the mixed-model pipeline
 #'   [run_vw_fastlmm()], where observations are not freely exchangeable. One of
 #'   `"within_between"` (default: shuffle observations within each group,
@@ -80,7 +85,7 @@ tfce_control <- function(
   E = 1,
   H = 2,
   n_steps = 100,
-  p = 0.05,
+  p = 0.025,
   perm_type = c("within_between", "within", "between", "free")
 ) {
   perm_type <- match.arg(perm_type)
@@ -340,15 +345,24 @@ correct_tfce <- function(
     t_obs <- out$coef[k, ] / out$se[k, ]
     t_obs[!is.finite(t_obs) | !in_mask] <- 0
 
-    dh <- compute_tfce_dh(t_obs, n_steps = control$n_steps)
+    if (!any(t_obs != 0)) {
+      vw_error(c(
+        "x" = "The statistic map of {.val {term}} is empty or constant, so
+               TFCE has nothing to integrate over.",
+        "i" = "Check the {.file .issues.log} file: did any vertex fit?"
+      ))
+    }
 
+    # The integration step is max|t| / n_steps of *each* map (observed and
+    # permuted alike), as in PALM: one fixed rule applied to every map keeps
+    # the maxima exchangeable, so the permutation test is exact
     tfce_obs <- vw_tfce(
       t_obs,
       edges,
       n_verts = n_verts,
       E = control$E,
       H = control$H,
-      dh = dh,
+      n_steps = control$n_steps,
       tail = control$tail
     )
 
@@ -372,15 +386,13 @@ correct_tfce <- function(
         {
           tp <- tperm[pp, ]
           tp[!is.finite(tp) | !in_mask] <- 0
-          # NOTE: `dh` comes from the observed map, so every permutation
-          # integrates the same grid (see `compute_tfce_dh()`)
           tf <- vw_tfce(
             tp,
             edges,
             n_verts = n_verts,
             E = control$E,
             H = control$H,
-            dh = dh,
+            n_steps = control$n_steps,
             tail = control$tail
           )
           c(max(abs(tf)), max(abs(tp)))
@@ -433,7 +445,6 @@ correct_tfce <- function(
         term = term,
         stack = k,
         control = control,
-        dh = dh,
         null_tfce = null_tfce,
         null_maxt = null_maxt,
         in_mask = in_mask
@@ -627,47 +638,6 @@ vw_clusters <- function(x, edges, n_verts = length(x)) {
 }
 
 
-#' @title Integration step for threshold-free cluster enhancement
-#'
-#' @description
-#' Picks the threshold step `dh` that [vw_tfce()] integrates over, from the
-#' observed statistic map.
-#'
-#' @param stat Numeric vector of vertex-wise statistics (the *observed* map).
-#' @param n_steps Number of integration steps. Default: 100.
-#'
-#' @details
-#' `dh` must be the **same** for the observed map and every permuted map, which
-#' is why it is computed once, here, rather than inside [vw_tfce()]. A step size
-#' derived separately from each map would make every permutation integrate a
-#' different grid, so the resulting maximum statistics would not be
-#' exchangeable and the permutation p-values would be subtly wrong.
-#'
-#' @returns A single positive number.
-#'
-#' @seealso [vw_tfce()], which requires `dh`.
-#'
-#' @examples
-#' # The largest |t| is 4, so 100 steps of 0.04 reach it exactly
-#' compute_tfce_dh(c(-4, 1, 2))
-#'
-#' @author Serena Defina, 2026.
-#' @noRd
-compute_tfce_dh <- function(stat, n_steps = 100) {
-  max_score <- suppressWarnings(max(abs(stat[is.finite(stat)])))
-
-  if (!is.finite(max_score) || max_score <= 0) {
-    vw_error(c(
-      "x" = "The statistic map is empty or constant, so TFCE has
-                      nothing to integrate over.",
-      "i" = "Check the {.file .issues.log} file: did any vertex fit?"
-    ))
-  }
-
-  max_score / n_steps
-}
-
-
 #' @title Threshold-free cluster enhancement of a statistic map
 #'
 #' @description
@@ -678,22 +648,33 @@ compute_tfce_dh <- function(stat, n_steps = 100) {
 #' \deqn{TFCE(v) = \int e(h)^E \, h^H \, dh}
 #'
 #' where \eqn{e(h)} is the size of the cluster containing vertex \eqn{v} when
-#' the map is thresholded at height \eqn{h}.
+#' the map is thresholded at height \eqn{h}. The size is a number of
+#' vertices, not a surface area (PALM uses the area). This does not affect the
+#' validity of the permutation test, but it makes clusters in densely sampled
+#' regions of the template mesh count a little more.
 #'
 #' @param stat Numeric vector of vertex-wise statistics (typically t-values).
 #' @param edges Two-column integer matrix of mesh edges, see [get_mesh_edges()].
 #' @param n_verts Total number of vertices. Defaults to `length(stat)`.
 #' @param E Cluster-extent exponent. Default: 1.
 #' @param H Height exponent. Default: 2.
-#' @param dh Integration step, e.g. `max(abs(stat)) / 100` of the *observed*
-#'   map. Required: pass the *same* value for the observed and all permuted
-#'   maps, otherwise the permutation maxima are not exchangeable.
+#' @param dh Integration step (threshold increment). `NULL` (default) uses
+#'   `max(abs(stat)) / n_steps` of the map itself, as PALM does. Alternatively,
+#'   a fixed positive number. Either way, apply the same *rule* to the observed
+#'   map and to every permuted map: the permutation maxima are then
+#'   exchangeable and the test is exact.
+#' @param n_steps Number of integration steps when `dh = NULL`. Default: 100.
 #' @param tail `2` for a two-sided statistic (default), `1` for positive only,
 #'   `-1` for negative only.
 #'
 #' @details
 #' The defaults `E = 1, H = 2` are the convention for surface (2-dimensional)
 #' data, as opposed to `E = 0.5, H = 2` for 3-dimensional volumes.
+#'
+#' The default `dh` scales with the map, so TFCE values from different maps
+#' are integrated over different grids. This is valid for permutation
+#' inference (the same rule is applied to every map), and the error it adds
+#' to each map's integral is small with 100 steps.
 #'
 #' The `dh` factor is included in the sum, making the result an actual
 #' approximation of the integral above, so TFCE values are comparable across
@@ -720,7 +701,7 @@ compute_tfce_dh <- function(stat, n_steps = 100) {
 #' edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
 #' set.seed(1)
 #' tmap <- rnorm(642)
-#' tfce <- vw_tfce(tmap, edges, dh = max(abs(tmap)) / 100)
+#' tfce <- vw_tfce(tmap, edges)
 #' range(tfce)
 #'
 #' @author Serena Defina, 2026.
@@ -731,14 +712,21 @@ vw_tfce <- function(
   n_verts = length(stat),
   E = 1,
   H = 2,
-  dh,
+  dh = NULL,
+  n_steps = 100,
   tail = 2
 ) {
-  if (missing(dh) || !is.finite(dh) || dh <= 0) {
+  if (is.null(dh)) {
+    max_abs <- suppressWarnings(max(abs(stat[is.finite(stat)])))
+    if (!is.finite(max_abs) || max_abs <= 0) {
+      # Nothing above zero: no cluster at any threshold
+      return(numeric(n_verts))
+    }
+    dh <- max_abs / n_steps
+  } else if (length(dh) != 1L || !is.finite(dh) || dh <= 0) {
     vw_error(c(
-      "x" = "{.arg dh} must be a single positive number.",
-      ">" = "Use {.fn compute_tfce_dh} on the observed map, and reuse that
-                      value for every permutation."
+      "x" = "{.arg dh} must be {.code NULL} or a single positive number.",
+      "i" = "With {.code NULL}, the step is {.code max(abs(stat)) / n_steps}."
     ))
   }
 
@@ -768,7 +756,7 @@ vw_tfce <- function(
     # larger or smaller purely from round-off, changing the TFCE value by a
     # whole step. The small relative tolerance does the same job at the top of
     # the range, where `max_score / dh` is an exact integer in theory (that is
-    # how `compute_tfce_dh()` picks `dh`) but not always in floating point.
+    # how the default `dh` is picked) but not always in floating point.
     n_h <- floor(max_score / dh + sqrt(.Machine$double.eps))
 
     if (n_h < 1L) {
@@ -930,7 +918,8 @@ report_perm_clusters <- function(
 #' @param hemi Hemisphere: `"lh"` or `"rh"`.
 #' @param measure Brain surface measure, e.g. `"thickness"`.
 #' @param term Name of the corrected model term.
-#' @param p New family-wise error threshold. Default: 0.05.
+#' @param p New family-wise error threshold. Default: 0.025 (0.05 across two
+#'   hemispheres, see [tfce_control()]).
 #' @param fs_template,FS_HOME Needed to load the mesh adjacency, see
 #'   [get_mesh_edges()].
 #' @param write Logical. Whether to overwrite the `.tfce.sig.ocn.mgh` cluster
@@ -962,7 +951,7 @@ vw_tfce_threshold <- function(
   hemi,
   measure,
   term,
-  p = 0.05,
+  p = 0.025,
   fs_template = "fsaverage",
   FS_HOME = Sys.getenv("FREESURFER_HOME"),
   write = TRUE,

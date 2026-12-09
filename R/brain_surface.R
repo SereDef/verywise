@@ -11,6 +11,7 @@
 # Internal:
 #   get_outcome_name()
 #   mask_cortex()
+#   get_fdr_mask()
 #   create_cortex_mask()
 #   convert_faces_to_edges()
 #   create_mesh_edges()
@@ -323,6 +324,43 @@ mask_cortex <- function(hemi = "lh", fs_template = "fsaverage") {
     paste0(hemi, ".", fs_template, ".cortex.mask.rds")
   )
   mask <- readRDS(mask_file)
+}
+
+
+#' @title Vertices counted by the false discovery rate correction
+#'
+#' @description
+#' The Benjamini-Hochberg correction depends on the number of tests. To keep
+#' it the same for every model on a template, whatever vertices were dropped
+#' (zero variance, a region of interest, ...), `verywise` counts the vertices
+#' of the template's cortex mask. Cortex vertices that were not analysed keep
+#' p = 1 and still count; vertices outside the mask are not counted (and get
+#' q = 1).
+#'
+#' @param hemi,fs_template Hemisphere and FreeSurfer template, or `NULL`.
+#' @param n_verts Number of vertices (or voxels) in the result maps.
+#'
+#' @returns A logical vector of length `n_verts`: the cortex mask when one is
+#'   shipped for `fs_template` and matches `n_verts`, otherwise all `TRUE`
+#'   (e.g. voxel-wise results or a template without a mask).
+#'
+#' @noRd
+get_fdr_mask <- function(hemi, fs_template, n_verts) {
+  all_verts <- rep(TRUE, n_verts)
+  if (is.null(hemi) || is.null(fs_template)) {
+    return(all_verts)
+  }
+  mask_file <- system.file(
+    "extdata",
+    "cortex_mask",
+    paste0(hemi, ".", fs_template, ".cortex.mask.rds"),
+    package = "verywise"
+  )
+  if (!nzchar(mask_file)) {
+    return(all_verts)
+  }
+  mask <- readRDS(mask_file)
+  if (length(mask) != n_verts) all_verts else as.logical(mask)
 }
 
 

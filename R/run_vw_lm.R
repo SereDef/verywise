@@ -103,10 +103,12 @@
 #'     Controls the family-wise error rate at the **cluster** level. Requires
 #'     the pre-computed simulation tables that FreeSurfer only ships for
 #'     `fs_template = "fsaverage"`.
-#'   \item `"rft"` = Gaussian random field theory cluster correction. Same
-#'     cluster-level family-wise control as `"mcz"`, but derived analytically
-#'     from the estimated smoothness, so it needs no simulation tables and
-#'     works at **any** `fs_template`.
+#'   \item `"rft"` = Gaussian random field theory cluster correction. Tests
+#'     the same cluster-level hypothesis as `"mcz"`, with an analytical
+#'     approximation based on the estimated smoothness instead of a
+#'     simulation, so it needs no tables and runs at **any** `fs_template`.
+#'     The approximation needs a smoothness well above the vertex spacing, so
+#'     results on coarse templates are exploratory.
 #'   \item `"fdr"` = Benjamini-Hochberg false discovery rate. Controls the FDR
 #'     at the **vertex** level.
 #'   \item `"tfce"` = threshold-free cluster enhancement. Controls the
@@ -223,17 +225,38 @@
 #'     cannot be imputed, but the outcome and covariates can);
 #'   \item the smoothness of the statistic maps, which the cluster-wise
 #'     corrections need, is driven by the brain data rather than by the
-#'     outcome. It is therefore estimated from the brain measure residualised
-#'     on the covariates, which is also what `resid` holds (and what
-#'     `save_residuals` saves);
+#'     outcome. With a single brain term, the t-statistic of `vw_thickness` in
+#'     `bmi ~ vw_thickness + Z` is *identical* to that of `bmi` in
+#'     `vw_thickness ~ bmi + Z` (both are the same partial correlation), so the
+#'     t-map is an ordinary brain-as-outcome map. Its smoothness is that of the
+#'     brain measure residualised on the covariates, which is what is
+#'     estimated (and what `resid` holds, and `save_residuals` saves). This is
+#'     exact under the null hypothesis and slightly conservative otherwise.
+#'     With brain interactions the two models are no longer equivalent and
+#'     this is a reasonable approximation;
+#'   \item measurement error in the brain measure attenuates its coefficient
+#'     towards zero (regression dilution), unlike measurement error in an
+#'     outcome;
 #'   \item `mtc = "tfce"` can only correct the brain term, in a model without
 #'     brain interactions.
 #' }
 #'
+#' \strong{Weights and permutation:}
+#' With `weights` and `mtc = "tfce"`, the residuals are permuted while the
+#' weights stay with their rows. This is appropriate for sampling-type weights
+#' (e.g. inverse probability weights), whose errors are exchangeable. For
+#' precision weights (\eqn{Var(\varepsilon_i) = \sigma^2 / w_i}) the
+#' residuals are not exchangeable, so the permutation null is approximate.
+#'
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
 #' (created with `mice` or similar packages), pooling results according
-#' to Rubin's rules.
+#' to Rubin's rules. Fit statistics (e.g. AIC, R\eqn{^2}) and residuals are
+#' averaged across imputed datasets. The averaged AIC is a descriptive
+#' summary, not a formal model comparison: its penalty does not account for the
+#' missing information. To compare a few candidate models formally, use pooled
+#' Wald or likelihood-ratio tests (e.g. `mice::D1()`, `mice::D3()`) on a region
+#' of interest or peak vertex.
 #'
 #' \strong{Parallel processing:}
 #' Left and right cortical hemispheres are processed sequentially by default.
@@ -568,6 +591,8 @@ run_vw_lm <- function(
     mfit_names = LM_FIT_STATS,
     stat_names = c(names(out), pval_trans), # do not save resid as mgh, leave as matrix
     save_resid = save_residuals,
+    hemi = hemi,
+    fs_template = fs_template,
     verbose = verbose
   )
   on.exit(remove_files(result_bk), add = TRUE)

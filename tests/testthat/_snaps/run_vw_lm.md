@@ -3,7 +3,7 @@
     Code
       run_vw_lm(formula = wisdom ~ vw_area + age + sex, pheno = fs3_pheno, subj_dir = fs3_dir,
       outp_dir = withr::local_tempdir(), hemi = "lh", fs_template = "fsaverage3",
-      mtc = "tfce", tfce_control = tfce_control(terms = "age", nperm = 20), FS_HOME = "",
+      mtc = "tfce", tfce_control = tfce_control(terms = "age", nperm = 50), FS_HOME = "",
       verbose = FALSE)
     Message
       -- Linear model --- verywise <version> --

@@ -352,6 +352,8 @@ run_vw_fastlmm <- function(
     mfit_names = FASTLMM_FIT_STATS,
     stat_names = c(names(out), pval_trans),
     save_resid = save_residuals,
+    hemi = hemi,
+    fs_template = fs_template,
     verbose = verbose
   )
   on.exit(remove_files(result_bk), add = TRUE)

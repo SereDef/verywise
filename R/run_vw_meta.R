@@ -43,10 +43,12 @@
 #'     Controls the family-wise error rate at the **cluster** level. Requires
 #'     the pre-computed simulation tables that FreeSurfer only ships for
 #'     `fs_template = "fsaverage"`.
-#'   \item `"rft"` = Gaussian random field theory cluster correction. Same
-#'     cluster-level family-wise control as `"mcz"`, but derived analytically
-#'     from the estimated smoothness, so it needs no simulation tables and
-#'     works at **any** `fs_template`.
+#'   \item `"rft"` = Gaussian random field theory cluster correction. Tests
+#'     the same cluster-level hypothesis as `"mcz"`, with an analytical
+#'     approximation based on the estimated smoothness instead of a
+#'     simulation, so it needs no tables and runs at **any** `fs_template`.
+#'     The approximation needs a smoothness well above the vertex spacing, so
+#'     results on coarse templates are exploratory.
 #'   \item `"fdr"` = Benjamini-Hochberg false discovery rate. Controls the FDR
 #'     at the **vertex** level.
 #'   }
@@ -420,6 +422,8 @@ run_vw_meta <- function(
     fixed_terms = NULL,
     random_terms = NULL,
     stat_names = c("coef", "se", "p", pval_trans),
+    hemi = hemi,
+    fs_template = fs_template,
     verbose = verbose
   )
   on.exit(remove_files(result_bk), add = TRUE)

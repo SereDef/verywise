@@ -133,7 +133,7 @@ test_that("run_vw_lm refuses TFCE on covariates with the brain as exposure", {
       hemi = "lh",
       fs_template = "fsaverage3",
       mtc = "tfce",
-      tfce_control = tfce_control(terms = "age", nperm = 20),
+      tfce_control = tfce_control(terms = "age", nperm = 50),
       FS_HOME = "",
       verbose = FALSE
     )

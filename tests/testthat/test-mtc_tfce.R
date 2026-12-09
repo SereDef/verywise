@@ -92,33 +92,6 @@ test_that("vw_clusters never mixes in-mask and out-of-mask vertices", {
 })
 
 # ==============================================================================
-# compute_tfce_dh
-# ==============================================================================
-
-test_that("compute_tfce_dh divides the largest absolute statistic into n_steps", {
-  expect_equal(compute_tfce_dh(c(-4, 1, 2), n_steps = 100), 0.04)
-  expect_equal(compute_tfce_dh(c(0, 10), n_steps = 50), 0.2)
-  # non-finite values are ignored
-  expect_equal(compute_tfce_dh(c(NA, Inf, 5), n_steps = 10), 0.5)
-})
-
-test_that("compute_tfce_dh errors on a degenerate map", {
-  # NOTE: match a fragment with no space in it. `cli` hard-wraps messages at
-  # the console width, so "nothing to integrate" matches at some widths and
-  # not others -- which passes locally and fails on CI's 80-column terminal.
-  expect_snapshot(
-    error = TRUE,
-    transform = scrub_snapshot,
-    compute_tfce_dh(rep(0, 10))
-  )
-  expect_snapshot(
-    error = TRUE,
-    transform = scrub_snapshot,
-    compute_tfce_dh(rep(NA_real_, 10))
-  )
-})
-
-# ==============================================================================
 # vw_tfce
 # ==============================================================================
 
@@ -186,7 +159,7 @@ test_that("vw_tfce scales as c^(H+1) when the map is rescaled", {
   set.seed(42)
   stat <- rnorm(642)
 
-  a <- vw_tfce(stat, edges, dh = compute_tfce_dh(stat), H = 2)
+  a <- vw_tfce(stat, edges, H = 2)
 
   # Scaling the statistic scales the thresholds *and* dh by the same factor,
   # so the surviving sets (hence cluster sizes) are unchanged and every
@@ -197,7 +170,7 @@ test_that("vw_tfce scales as c^(H+1) when the map is rescaled", {
   # instead of multiplying lets round-off add or drop a step, which showed up
   # here as a single vertex differing by one step's contribution.
   for (cc in c(0.5, 2, 3, 7, 100)) {
-    b <- vw_tfce(cc * stat, edges, dh = compute_tfce_dh(cc * stat), H = 2)
+    b <- vw_tfce(cc * stat, edges, H = 2)
     expect_equal(
       b,
       a * cc^3,
@@ -235,16 +208,27 @@ test_that("vw_tfce treats non-finite statistics as outside the mask", {
   expect_equal(dirty[3], 0)
 })
 
-test_that("vw_tfce requires an explicit, positive dh", {
+test_that("vw_tfce picks dh from the map itself by default", {
+  skip_if_not_installed("igraph")
+
+  tri <- cbind(c(1L, 2L, 1L), c(2L, 3L, 3L))
+  stat <- c(3, 3, -1)
+
+  # max|stat| / n_steps, as PALM's `deltah = "auto"`
+  expect_equal(
+    vw_tfce(stat, tri, n_verts = 3, n_steps = 50),
+    vw_tfce(stat, tri, n_verts = 3, dh = 3 / 50)
+  )
+  # A map with nothing above zero has no clusters at any threshold
+  expect_equal(vw_tfce(rep(0, 3), tri, n_verts = 3), rep(0, 3))
+  expect_equal(vw_tfce(rep(NA_real_, 3), tri, n_verts = 3), rep(0, 3))
+})
+
+test_that("vw_tfce rejects a non-positive dh", {
   skip_if_not_installed("igraph")
 
   tri <- cbind(c(1L, 2L, 1L), c(2L, 3L, 3L))
 
-  expect_snapshot(
-    error = TRUE,
-    transform = scrub_snapshot,
-    vw_tfce(c(1, 1, 1), tri, n_verts = 3)
-  )
   expect_snapshot(
     error = TRUE,
     transform = scrub_snapshot,
@@ -319,7 +303,7 @@ test_that("tfce_control carries sensible defaults", {
   expect_equal(ctl$E, 1)
   expect_equal(ctl$H, 2)
   expect_equal(ctl$n_steps, 100L)
-  expect_equal(ctl$p, 0.05)
+  expect_equal(ctl$p, 0.025)
 })
 
 test_that("tfce_control validates its arguments", {

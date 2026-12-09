@@ -11,7 +11,7 @@ tfce_control(
   E = 1,
   H = 2,
   n_steps = 100,
-  p = 0.05,
+  p = 0.025,
   perm_type = c("within_between", "within", "between", "free")
 )
 }
@@ -32,8 +32,14 @@ Defaults: \code{E = 1}, \code{H = 2} (the convention for surface data).}
 
 \item{n_steps}{Number of threshold steps to integrate over. Default: 100.}
 
-\item{p}{Family-wise error threshold used to build the output cluster map.
-Default: 0.05.}
+\item{p}{Family-wise error threshold used to build the output cluster map
+(\code{.tfce.sig.ocn.mgh}). Default: 0.025, i.e. 0.05 Bonferroni-corrected for
+the two hemispheres, which are analysed in separate runs (the same
+convention as \code{cwp_thr} and FreeSurfer's \verb{--2spaces}). Use 0.05 when only
+one hemisphere is analysed. The corrected p-value maps (\code{.tfce_p.mgh},
+\code{.maxt_p.mgh}) do not depend on \code{p}: they are family-wise error p-values
+\emph{within} the hemisphere. Without this correction, the family-wise error
+rate over both hemispheres would be up to \eqn{1 - 0.95^2 \approx 0.0975}.}
 
 \item{perm_type}{Permutation scheme, used only by the mixed-model pipeline
 \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}}, where observations are not freely exchangeable. One of
