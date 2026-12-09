@@ -8,6 +8,8 @@
 #   invert_sym_batched()
 #   sum_rows_by_group()
 #   compute_wls_proj()
+#   aggregate_scores()
+#   compute_robust_var()
 # =============================================================================
 
 #' @title Robust Cholesky decomposition with positive-definiteness check
@@ -188,4 +190,53 @@ compute_wls_proj <- function(X, w = NULL) {
     H <- H * rep(w, each = ncol(X))
   }
   list(XtX_inv = XtX_inv, H = H)
+}
+
+
+#' @title Sum per-observation scores within clusters
+#'
+#' @param x An `n_obs` x `n_vertices` score matrix.
+#' @param spec The robust standard error settings, see `make_robust_spec()`.
+#'
+#' @returns `x` itself without clusters, otherwise an `n_clusters` x
+#'   `n_vertices` matrix of cluster sums.
+#'
+#' @noRd
+aggregate_scores <- function(x, spec) {
+  if (is.null(spec$cluster)) {
+    x
+  } else {
+    sum_rows_by_group(x, spec$cluster, spec$n_clusters)
+  }
+}
+
+
+#' @title Robust (sandwich) variance from per-observation scores
+#'
+#' @description
+#' For a linear estimator \eqn{\hat\beta_j - \beta_j = \sum_i h_{ji}
+#' \varepsilon_i}, the sandwich variance is \eqn{\sum_i (h_{ji} e_i)^2}, or,
+#' with clusters, \eqn{\sum_c (\sum_{i \in c} h_{ji} e_i)^2}, times a
+#' finite-sample factor.
+#'
+#' @param scores An `n_obs` x `n_vertices` matrix of \eqn{h_{ji} e_i}.
+#' @param scores_b Optional second score matrix, for a covariance.
+#' @param spec The robust standard error settings, see `make_robust_spec()`.
+#' @param aggregated Logical: are the scores already summed within clusters
+#'   (`aggregate_scores()`)?
+#'
+#' @returns A numeric vector, one (co)variance per vertex.
+#'
+#' @noRd
+compute_robust_var <- function(
+  scores,
+  spec,
+  scores_b = NULL,
+  aggregated = FALSE
+) {
+  if (!aggregated) {
+    scores <- aggregate_scores(scores, spec)
+    if (!is.null(scores_b)) scores_b <- aggregate_scores(scores_b, spec)
+  }
+  colSums(scores * (scores_b %||% scores)) * spec$adj
 }

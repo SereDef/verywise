@@ -6,6 +6,7 @@
 #
 # Internal:
 #   precompile_lm()
+#   make_robust_spec()
 #   precompile_lm_outcome()
 #   build_model_frames()
 #   check_design_consistency()
@@ -84,6 +85,8 @@ precompile_lm <- function(
   data_list,
   weights = NULL,
   brain_role = get_brain_role(formula),
+  se_type = "model",
+  se_cluster = NULL,
   verbose = TRUE
 ) {
   if (verbose) {
@@ -108,11 +111,81 @@ precompile_lm <- function(
     precompile_lm_outcome(formula, data_list = data_list, weights = weights)
   }
 
+  template$robust <- make_robust_spec(
+    se_type,
+    se_cluster = se_cluster,
+    data1 = data_list[[1]],
+    keep = template$keep,
+    n_terms = template$n_terms
+  )
+  # Residual degrees of freedom of the t-tests: with cluster-robust standard
+  # errors, the number of clusters minus one
+  template$df_test <- template$robust$df %||% template$df
+
   if (verbose) {
     cli::cli_progress_done()
   }
 
   template
+}
+
+
+#' @title Settings for heteroskedasticity- or cluster-robust standard errors
+#'
+#' @description
+#' Robust (sandwich) standard errors of a (weighted) least squares fit, with
+#' the usual finite-sample corrections: HC1, \eqn{n / (n - p)}, or, with
+#' clusters, CR1, \eqn{G / (G - 1) \cdot (n - 1) / (n - p)} (as
+#' `sandwich::vcovHC(type = "HC1")` and `sandwich::vcovCL(type = "HC1")`).
+#'
+#' @param se_type `"model"` (model-based standard errors) or `"robust"`.
+#' @param se_cluster `NULL`, or the name of the phenotype column that defines
+#'   the clusters (e.g. the participant identifier).
+#' @param data1 The first (imputed) dataset.
+#' @param keep Rows used in the model.
+#' @param n_terms Number of model terms.
+#'
+#' @returns `NULL` for model-based standard errors, otherwise a `list` with
+#'   `cluster` (a contiguous integer index of the kept rows, or `NULL`),
+#'   `n_clusters`, `adj` (the finite-sample factor) and `df` (the residual
+#'   degrees of freedom of the t-tests: \eqn{G - 1} with clusters, `NULL`
+#'   otherwise, i.e. the model's).
+#'
+#' @noRd
+make_robust_spec <- function(se_type, se_cluster, data1, keep, n_terms) {
+  if (identical(se_type, "model")) {
+    return(NULL)
+  }
+  n <- length(keep)
+
+  if (is.null(se_cluster)) {
+    return(list(
+      cluster = NULL,
+      n_clusters = n,
+      adj = n / (n - n_terms),
+      df = NULL
+    ))
+  }
+
+  ids <- data1[[se_cluster]][keep]
+  if (anyNA(ids)) {
+    vw_error(
+      "The {.arg se_cluster} column {.val {se_cluster}} has missing values."
+    )
+  }
+  cluster <- match(ids, unique(ids))
+  n_clusters <- max(cluster)
+
+  if (n_clusters < 2L) {
+    vw_error("{.arg se_cluster} must define at least two clusters.")
+  }
+
+  list(
+    cluster = cluster,
+    n_clusters = n_clusters,
+    adj = n_clusters / (n_clusters - 1) * (n - 1) / (n - n_terms),
+    df = n_clusters - 1L
+  )
 }
 
 

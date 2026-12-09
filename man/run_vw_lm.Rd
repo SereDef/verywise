@@ -16,6 +16,8 @@ run_vw_lm(
   tolerate_surf_not_found = 20,
   weights = NULL,
   pvalue_method = c("t", "t-as-z"),
+  se_type = c("model", "robust"),
+  se_cluster = NULL,
   seed = 3108,
   n_cores = 1,
   chunk_size = 1000,
@@ -88,10 +90,10 @@ execution will stop.
 Default: \code{20L}.}
 
 \item{weights}{Optional string or numeric vector of weights for the linear
-model. You can use this argument to specify inverse-probability weights.
-If this is a string, the function will look for a column with that name in
-the phenotype data. Note that these are not normalized or standardized in
-any way, but they must be strictly positive.
+model (weighted least squares). If this is a string, the function will
+look for a column with that name in the phenotype data. They must be
+strictly positive and are not rescaled. With inverse probability (or other
+sampling) weights, use \code{se_type = "robust"}: see "Weights" in Details.
 Default: \code{NULL} (no weights, i.e. ordinary least squares).}
 
 \item{pvalue_method}{Character string specifying how p-values are computed:
@@ -101,6 +103,20 @@ freedom of the model (and the Barnard-Rubin adjustment when multiple
 imputed datasets are pooled).
 \item \code{"t-as-z"} = normal approximation (infinite degrees of freedom).
 }}
+
+\item{se_type}{\code{"model"} (default) for the usual model-based standard
+errors, or \code{"robust"} for sandwich standard errors that do not assume a
+correct error variance: HC1 (as \code{sandwich::vcovHC(type = "HC1")}) or, with
+\code{se_cluster}, cluster-robust CR1 (as \code{sandwich::vcovCL()}). Use robust
+standard errors with sampling or inverse probability weights, whose
+model-based standard errors are wrong, and for repeated measures. Not
+available with \code{mtc = "tfce"}. See "Weights" in Details.}
+
+\item{se_cluster}{\code{NULL} (default), or the name of the phenotype column whose
+values define the clusters of the cluster-robust standard errors (e.g.
+\code{"participant_id"} with repeated measures). The t-tests then use the
+number of clusters minus one as degrees of freedom. Requires
+\code{se_type = "robust"}.}
 
 \item{seed}{Integer specifying the random seed for reproducibility
 Default: 3108.}
@@ -300,6 +316,20 @@ outcome;
 brain interactions.
 }
 
+\strong{Weights:}
+With \code{weights}, the estimates are weighted least squares, which for inverse
+probability or sampling weights are the survey-weighted (pseudo-likelihood)
+estimates. The default model-based standard errors, however, assume that the
+weights are precision weights (\eqn{Var(\varepsilon_i) = \sigma^2 / w_i});
+for sampling weights they are wrong, and \code{se_type = "robust"} should be used
+(Solon, Haider & Wooldridge, 2015). With repeated measures and
+observation-level inverse probability of attrition weights, \verb{se_type = "robust", se_cluster = "<participant id>"} gives the weighted estimating
+equations of Robins, Rotnitzky & Zhao (1995) with an independence working
+correlation: for a linear model these estimate the same fixed effects as a
+linear mixed model. The sandwich ignores that the weights were estimated,
+which usually makes it slightly conservative. See
+\code{vignette("03-run-vw-lmm")} for when weighting is needed at all.
+
 \strong{Weights and permutation:}
 With \code{weights} and \code{mtc = "tfce"}, the residuals are permuted while the
 weights stay with their rows. This is appropriate for sampling-type weights
@@ -446,6 +476,16 @@ results <- run_vw_lm(
   n_cores = 4)
 }
 
+}
+\references{
+Robins, J.M., Rotnitzky, A. & Zhao, L.P. (1995). Analysis of semiparametric
+regression models for repeated outcomes in the presence of missing data.
+\emph{Journal of the American Statistical Association}, 90(429), 106-121.
+\doi{10.1080/01621459.1995.10476493}
+
+Solon, G., Haider, S.J. & Wooldridge, J.M. (2015). What are we weighting
+for? \emph{Journal of Human Resources}, 50(2), 301-316.
+\doi{10.3368/jhr.50.2.301}
 }
 \seealso{
 \code{vignette("08-run-vw-lm", package = "verywise")},

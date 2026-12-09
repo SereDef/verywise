@@ -321,6 +321,53 @@ test_that("run_vw_lm estimates match a vertex-by-vertex stats::lm", {
 })
 
 # ==============================================================================
+test_that("run_vw_lm cluster-robust standard errors end-to-end", {
+  subj_dir <- test_path("fixtures", "fs7")
+  pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
+  fs_home <- skip_if_no_freesurfer()
+  outp_dir <- withr::local_tempdir()
+
+  result <- run_vw_lm(
+    formula = vw_area ~ sex + age + wisdom,
+    pheno = pheno,
+    subj_dir = subj_dir,
+    outp_dir = outp_dir,
+    hemi = "lh",
+    se_type = "robust",
+    se_cluster = "id",
+    mtc = "fdr",
+    verbose = FALSE
+  )
+
+  ss <- build_supersubject(
+    subj_dir = subj_dir,
+    folder_ids = pheno$folder_id,
+    supsubj_dir = withr::local_tempdir(),
+    measure = "area",
+    hemi = "lh",
+    fs_template = "fsaverage",
+    n_cores = 1,
+    save_rds = FALSE,
+    verbose = FALSE
+  )
+  v <- which(!is.na(result$coef[1, ]))[1]
+  X <- stats::model.matrix(~ sex + age + wisdom, pheno)
+  V <- ref_sandwich(X, ss[, v], cluster = pheno$id)
+  expect_equal(
+    result$se[, v],
+    sqrt(diag(V)),
+    tolerance = 1e-5,
+    ignore_attr = TRUE
+  )
+
+  smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
+  expect_match(
+    smry$standard_errors,
+    "cluster-robust (CR1), clusters: id",
+    fixed = TRUE
+  )
+})
+
 test_that("run_vw_lm gives the same results in parallel", {
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))

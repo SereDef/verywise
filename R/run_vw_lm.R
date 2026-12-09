@@ -72,11 +72,23 @@
 #'   execution will stop.
 #'   Default: `20L`.
 #' @param weights Optional string or numeric vector of weights for the linear
-#'   model. You can use this argument to specify inverse-probability weights.
-#'   If this is a string, the function will look for a column with that name in
-#'   the phenotype data. Note that these are not normalized or standardized in
-#'   any way, but they must be strictly positive.
+#'   model (weighted least squares). If this is a string, the function will
+#'   look for a column with that name in the phenotype data. They must be
+#'   strictly positive and are not rescaled. With inverse probability (or other
+#'   sampling) weights, use `se_type = "robust"`: see "Weights" in Details.
 #'   Default: `NULL` (no weights, i.e. ordinary least squares).
+#' @param se_type `"model"` (default) for the usual model-based standard
+#'   errors, or `"robust"` for sandwich standard errors that do not assume a
+#'   correct error variance: HC1 (as `sandwich::vcovHC(type = "HC1")`) or, with
+#'   `se_cluster`, cluster-robust CR1 (as `sandwich::vcovCL()`). Use robust
+#'   standard errors with sampling or inverse probability weights, whose
+#'   model-based standard errors are wrong, and for repeated measures. Not
+#'   available with `mtc = "tfce"`. See "Weights" in Details.
+#' @param se_cluster `NULL` (default), or the name of the phenotype column whose
+#'   values define the clusters of the cluster-robust standard errors (e.g.
+#'   `"participant_id"` with repeated measures). The t-tests then use the
+#'   number of clusters minus one as degrees of freedom. Requires
+#'   `se_type = "robust"`.
 #' @param pvalue_method Character string specifying how p-values are computed:
 #'   \itemize{
 #'   \item `"t"` (default) = t-distribution, using the exact residual degrees of
@@ -241,6 +253,21 @@
 #'     brain interactions.
 #' }
 #'
+#' \strong{Weights:}
+#' With `weights`, the estimates are weighted least squares, which for inverse
+#' probability or sampling weights are the survey-weighted (pseudo-likelihood)
+#' estimates. The default model-based standard errors, however, assume that the
+#' weights are precision weights (\eqn{Var(\varepsilon_i) = \sigma^2 / w_i});
+#' for sampling weights they are wrong, and `se_type = "robust"` should be used
+#' (Solon, Haider & Wooldridge, 2015). With repeated measures and
+#' observation-level inverse probability of attrition weights, `se_type =
+#' "robust", se_cluster = "<participant id>"` gives the weighted estimating
+#' equations of Robins, Rotnitzky & Zhao (1995) with an independence working
+#' correlation: for a linear model these estimate the same fixed effects as a
+#' linear mixed model. The sandwich ignores that the weights were estimated,
+#' which usually makes it slightly conservative. See
+#' `vignette("03-run-vw-lmm")` for when weighting is needed at all.
+#'
 #' \strong{Weights and permutation:}
 #' With `weights` and `mtc = "tfce"`, the residuals are permuted while the
 #' weights stay with their rows. This is appropriate for sampling-type weights
@@ -322,6 +349,16 @@
 #'
 #' @template mtc-section
 #'
+#' @references
+#' Robins, J.M., Rotnitzky, A. & Zhao, L.P. (1995). Analysis of semiparametric
+#' regression models for repeated outcomes in the presence of missing data.
+#' *Journal of the American Statistical Association*, 90(429), 106-121.
+#' \doi{10.1080/01621459.1995.10476493}
+#'
+#' Solon, G., Haider, S.J. & Wooldridge, J.M. (2015). What are we weighting
+#' for? *Journal of Human Resources*, 50(2), 301-316.
+#' \doi{10.3368/jhr.50.2.301}
+#'
 #' @author Serena Defina, 2026.
 #'
 #' @importFrom foreach %dopar%
@@ -343,6 +380,8 @@ run_vw_lm <- function(
   # Modeling settings
   weights = NULL,
   pvalue_method = c("t", "t-as-z"),
+  se_type = c("model", "robust"),
+  se_cluster = NULL,
   # Reproducibility and parallel processing
   seed = 3108,
   n_cores = 1,
@@ -365,6 +404,7 @@ run_vw_lm <- function(
 
   hemi <- match.arg(hemi)
   pvalue_method <- match.arg(pvalue_method)
+  se_type <- match.arg(se_type)
 
   measure <- check_formula(formula, allow_exposure = TRUE)
   # Is the brain the outcome (`vw_thickness ~ age`) or the exposure
@@ -435,6 +475,7 @@ run_vw_lm <- function(
 
   # Unpack model ===============================================================
   check_weights(weights, data1)
+  check_se_type(se_type, se_cluster, data1, mtc = mtc)
 
   fixed_terms <- unpack_formula(formula, data1)
 
@@ -484,6 +525,8 @@ run_vw_lm <- function(
     data_list = data_list,
     weights = weights,
     brain_role = role,
+    se_type = se_type,
+    se_cluster = se_cluster,
     verbose = verbose
   )
 
@@ -518,6 +561,21 @@ run_vw_lm <- function(
   }
 
   weights_desc <- describe_weights(weights, model_template$w[[1]])
+
+  if (se_type == "robust") {
+    vw_message(
+      c(
+        "i" = if (is.null(se_cluster)) {
+          "robust (HC1) standard errors"
+        } else {
+          "cluster-robust (CR1) standard errors, {.val2 {model_template$robust$n_clusters}}
+           clusters ({.val2 {se_cluster}}), {.val2 {model_template$df_test}} degrees of
+           freedom"
+        }
+      ),
+      verbose = verbose
+    )
+  }
 
   if (!is.null(weights)) {
     vw_message(
@@ -664,6 +722,20 @@ run_vw_lm <- function(
       n_observations_effective = n_obs_effective,
       residual_df = as.integer(model_template$df),
       weights = weights_desc,
+      standard_errors = if (se_type == "model") {
+        "model-based"
+      } else if (is.null(se_cluster)) {
+        "robust (HC1)"
+      } else {
+        paste0(
+          "cluster-robust (CR1), clusters: ",
+          se_cluster,
+          " (",
+          model_template$robust$n_clusters,
+          "), test df: ",
+          model_template$df_test
+        )
+      },
       n_vertices = as.integer(count_vertices(fs_template)),
       n_vertices_effective = length(good_verts),
       pvalue_method = pvalue_method,

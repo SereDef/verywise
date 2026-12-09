@@ -190,3 +190,20 @@ local_fs3_supersubject <- function(
   )
   supsubj_dir
 }
+
+# Sandwich variance of a weighted least squares fit, written out in base R
+ref_sandwich <- function(X, y, w = rep(1, length(y)), cluster = NULL) {
+  n <- nrow(X)
+  p <- ncol(X)
+  bread <- solve(crossprod(X, w * X))
+  e <- drop(y - X %*% (bread %*% crossprod(X, w * y)))
+  u <- X * (w * e)
+  if (!is.null(cluster)) {
+    u <- rowsum(u, cluster)
+    G <- nrow(u)
+    adj <- G / (G - 1) * (n - 1) / (n - p)
+  } else {
+    adj <- n / (n - p)
+  }
+  adj * bread %*% crossprod(u) %*% bread
+}

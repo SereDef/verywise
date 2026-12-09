@@ -13,6 +13,7 @@
 #   check_ss_exists()
 #   check_rownames_present()
 #   check_weights()
+#   check_se_type()
 #   check_cores()
 #   check_numeric_param()
 #   check_mtc()
@@ -365,6 +366,39 @@ check_weights <- function(weights, data1) {
     "{.arg weights} must be a column name or a numeric vector, not
             {.cls {class(weights)}}."
   )
+}
+
+
+#' Check the robust standard error settings of `run_vw_lm()`
+#'
+#' @noRd
+check_se_type <- function(se_type, se_cluster, data1, mtc) {
+  if (!is.null(se_cluster)) {
+    if (se_type != "robust") {
+      vw_error(c(
+        "x" = "{.arg se_cluster} is only used with robust standard errors.",
+        ">" = "Set {.code se_type = \"robust\"}."
+      ))
+    }
+    if (!is.character(se_cluster) || length(se_cluster) != 1L) {
+      vw_error("{.arg se_cluster} must be a single column name.")
+    }
+    if (!se_cluster %in% names(data1)) {
+      vw_error(
+        "The {.arg se_cluster} column {.val {se_cluster}} is not in the
+         phenotype data."
+      )
+    }
+  }
+  if (se_type == "robust" && "tfce" %in% mtc) {
+    vw_error(c(
+      "x" = "{.val tfce} cannot be combined with robust standard errors.",
+      "i" = "Its permutation null is built from model-based standard errors,
+             and permuting observations freely ignores the clusters.",
+      ">" = "Use {.val fdr}, {.val mcz} or {.val rft}."
+    ))
+  }
+  invisible(NULL)
 }
 
 

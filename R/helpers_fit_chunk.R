@@ -337,8 +337,22 @@ fit_chunk_lm.vw_lm_outcome <- function(
     sigma2 <- rss / df
 
     qhat[[i]] <- b
-    # SE = sqrt( diag((X'WX)^-1) * sigma^2 ): outer product over the chunk
-    se[[i]] <- sqrt(tcrossprod(template$dXtX[[i]], sigma2))
+    rob <- template$robust
+
+    if (is.null(rob)) {
+      # SE = sqrt( diag((X'WX)^-1) * sigma^2 ): outer product over the chunk
+      se[[i]] <- sqrt(tcrossprod(template$dXtX[[i]], sigma2))
+    } else {
+      # Sandwich: b - beta = H e, so Var(b_j) = sum_i (H_ji e_i)^2 (summed
+      # within clusters first, when given)
+      Hi <- template$H[[i]]
+      se[[i]] <- t(vapply(
+        seq_len(p),
+        function(j) sqrt(compute_robust_var(Hi[j, ] * r, rob)),
+        numeric(k)
+      ))
+      if (k == 1L) se[[i]] <- matrix(se[[i]], p, 1L)
+    }
 
     resid_sum <- if (is.null(resid_sum)) r else resid_sum + r
 
@@ -368,7 +382,15 @@ fit_chunk_lm.vw_lm_outcome <- function(
 
     # Covariance between two terms ---------------------------------------
     if (!is.null(cov_eff)) {
-      cov_w[[i]] <- template$XtX_inv[[i]][cov_eff[1], cov_eff[2]] * sigma2
+      cov_w[[i]] <- if (is.null(rob)) {
+        template$XtX_inv[[i]][cov_eff[1], cov_eff[2]] * sigma2
+      } else {
+        compute_robust_var(
+          template$H[[i]][cov_eff[1], ] * r,
+          rob,
+          scores_b = template$H[[i]][cov_eff[2], ] * r
+        )
+      }
     }
   }
 
@@ -377,7 +399,7 @@ fit_chunk_lm.vw_lm_outcome <- function(
     se = se,
     resid_sum = resid_sum,
     mfit = mfit,
-    df = df,
+    df = template$df_test %||% df,
     pvalue_method = pvalue_method,
     min_pvalue = min_pvalue,
     cov_eff = cov_eff,
@@ -539,7 +561,81 @@ fit_chunk_lm.vw_lm_predictor <- function(
     }
 
     qhat[[i]] <- b
-    se[[i]] <- sqrt(v * rep(sigma2, each = P))
+    rob <- template$robust
+
+    if (is.null(rob)) {
+      se[[i]] <- sqrt(v * rep(sigma2, each = P))
+    } else {
+      # Sandwich: every coefficient is linear in the outcome errors. For the
+      # brain terms b_B - beta_B = S^-1 Bt'W e, and for the covariates
+      # g - gamma = H_Z e - (H_Z B)(b_B - beta_B), so their per-observation
+      # scores follow from those of the brain terms
+      e <- ytil
+      for (j in seq_len(q)) {
+        e <- e - Bt[[j]] * rep(beta[[j]], each = n)
+      }
+      # Scores are summed within clusters first: that is linear, so the
+      # covariate scores can be assembled from the cluster sums
+      score_b <- lapply(seq_len(q), function(j) {
+        h <- Reduce(
+          `+`,
+          lapply(seq_len(q), function(l) WBt[[l]] * rep(Sinv[[j, l]], each = n))
+        )
+        aggregate_scores(h * e, rob)
+      })
+      n_rows <- nrow(score_b[[1]])
+      score_of <- function(col) {
+        jb <- match(col, bc)
+        if (!is.na(jb)) {
+          return(score_b[[jb]])
+        }
+        a <- match(col, zc)
+        sc <- aggregate_scores(H[a, ] * e, rob)
+        for (j in seq_len(q)) {
+          sc <- sc - rep(PB[[j]][a, ], each = n_rows) * score_b[[j]]
+        }
+        sc
+      }
+      # Variances: the brain terms directly; for the covariates the square of
+      # (H_Z e - sum_j PB_j s_j) is expanded, so that without clusters the
+      # first two parts are matrix products and no n x k score is built per
+      # covariate
+      cs <- matrix(list(), q, q)
+      for (j in seq_len(q)) {
+        for (l in j:q) {
+          cs[[j, l]] <- cs[[l, j]] <- colSums(score_b[[j]] * score_b[[l]])
+        }
+      }
+      vr <- matrix(NA_real_, P, k)
+      for (j in seq_len(q)) {
+        vr[bc[j], ] <- cs[[j, j]]
+      }
+      if (p_z > 0L) {
+        if (is.null(rob$cluster)) {
+          vz <- (H * H) %*% (e * e)
+          cross <- lapply(score_b, function(sb) H %*% (e * sb))
+        } else {
+          vz <- matrix(NA_real_, p_z, k)
+          cross <- rep(list(matrix(NA_real_, p_z, k)), q)
+          for (a in seq_len(p_z)) {
+            A <- aggregate_scores(H[a, ] * e, rob)
+            vz[a, ] <- colSums(A * A)
+            for (j in seq_len(q)) {
+              cross[[j]][a, ] <- colSums(A * score_b[[j]])
+            }
+          }
+        }
+        for (j in seq_len(q)) {
+          vz <- vz - 2 * PB[[j]] * cross[[j]]
+          for (l in seq_len(q)) {
+            vz <- vz + PB[[j]] * PB[[l]] * rep(cs[[j, l]], each = p_z)
+          }
+        }
+        vr[zc, ] <- vz
+      }
+      se[[i]] <- sqrt(pmax(vr, 0) * rob$adj)
+      se[[i]][, !ok] <- NA_real_
+    }
 
     # Model fit statistics (same definitions as with the brain as outcome) ---
     mfit[[i]] <- compute_lm_fit_stats(
@@ -557,16 +653,25 @@ fit_chunk_lm.vw_lm_predictor <- function(
 
     # Covariance between two terms --------------------------------------------
     if (!is.null(cov_eff)) {
-      cov_w[[i]] <- compute_vcov_entry_predictor(
-        cov_eff[1],
-        cov_eff[2],
-        bc = bc,
-        zc = zc,
-        Sinv = Sinv,
-        PB = PB,
-        ZtZ_inv = template$ZtZ_inv[[i]]
-      ) *
-        sigma2
+      cov_w[[i]] <- if (is.null(rob)) {
+        compute_vcov_entry_predictor(
+          cov_eff[1],
+          cov_eff[2],
+          bc = bc,
+          zc = zc,
+          Sinv = Sinv,
+          PB = PB,
+          ZtZ_inv = template$ZtZ_inv[[i]]
+        ) *
+          sigma2
+      } else {
+        compute_robust_var(
+          score_of(cov_eff[1]),
+          rob,
+          scores_b = score_of(cov_eff[2]),
+          aggregated = TRUE
+        )
+      }
     }
   }
 
@@ -576,7 +681,7 @@ fit_chunk_lm.vw_lm_predictor <- function(
     se = se,
     resid_sum = bres_sum,
     mfit = mfit,
-    df = df,
+    df = template$df_test %||% df,
     pvalue_method = pvalue_method,
     min_pvalue = min_pvalue,
     cov_eff = cov_eff,

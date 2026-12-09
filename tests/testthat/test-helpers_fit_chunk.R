@@ -555,3 +555,78 @@ test_that("fit_chunk_fastlmm tests with n - p df under ML as well as REML", {
   tval <- got$coef[, 1] / got$se[, 1]
   expect_equal(got$p[, 1], 2 * stats::pt(-abs(tval), df = n - p))
 })
+
+# ==============================================================================
+# Robust standard errors (se_type = "robust")
+# ==============================================================================
+
+test_that("fit_chunk_lm robust standard errors match the sandwich formula", {
+  td <- make_lm_data()
+  td$pheno$id <- rep(seq_len(td$n / 3), each = 3)
+  X <- stats::model.matrix(~ age * sex, td$pheno)
+
+  for (cl in list(NULL, "id")) {
+    tpl <- precompile_lm(
+      vw_thickness ~ age * sex,
+      list(td$pheno),
+      weights = "w",
+      se_type = "robust",
+      se_cluster = cl,
+      verbose = FALSE
+    )
+    out <- fit_chunk_lm(td$Y, tpl, cov_eff = c(2, 4))
+    for (v in seq_len(td$k)) {
+      V <- ref_sandwich(
+        X,
+        td$Y[, v],
+        w = td$pheno$w,
+        cluster = if (is.null(cl)) NULL else td$pheno$id
+      )
+      expect_equal(out$se[, v], sqrt(diag(V)), ignore_attr = TRUE)
+      expect_equal(out$cov[, v], V[2, 4])
+    }
+    df_test <- if (is.null(cl)) td$n - ncol(X) else td$n / 3 - 1
+    expect_equal(out$p, 2 * stats::pt(-abs(out$coef / out$se), df_test))
+  }
+})
+
+test_that("fit_chunk_lm robust standard errors match with the brain as exposure", {
+  td <- make_lm_data()
+  td$pheno$id <- rep(seq_len(td$n / 3), each = 3)
+  td$pheno$bmi <- stats::rnorm(td$n)
+
+  tpl <- precompile_lm(
+    bmi ~ vw_thickness * sex + age,
+    list(td$pheno),
+    weights = "w",
+    se_type = "robust",
+    se_cluster = "id",
+    verbose = FALSE
+  )
+  out <- fit_chunk_lm(td$Y, tpl)
+  for (v in seq_len(td$k)) {
+    d <- td$pheno
+    d$vw_thickness <- td$Y[, v]
+    X <- stats::model.matrix(~ vw_thickness * sex + age, d)[, tpl$terms]
+    V <- ref_sandwich(X, d$bmi, w = d$w, cluster = d$id)
+    expect_equal(out$se[, v], sqrt(diag(V)), ignore_attr = TRUE)
+  }
+})
+
+test_that("model-based standard errors are unchanged by default", {
+  td <- make_lm_data()
+  a <- fit_chunk_lm(
+    td$Y,
+    precompile_lm(vw_thickness ~ age, list(td$pheno), verbose = FALSE)
+  )
+  b <- fit_chunk_lm(
+    td$Y,
+    precompile_lm(
+      vw_thickness ~ age,
+      list(td$pheno),
+      se_type = "model",
+      verbose = FALSE
+    )
+  )
+  expect_equal(a, b)
+})
