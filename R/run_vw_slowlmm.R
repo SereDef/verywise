@@ -15,9 +15,16 @@
 #' mixed model from scratch at each vertex with [lme4::lmer()] (instead of
 #' refitting from a template).
 #'
-#' Use this pipeline when you have reason to believe that the random effect
-#' structure is very different across vertices. In all test I have run so far,
-#' `run_vw_lmm()` and `run_vw_slowlmm()` give identical fixed term results.
+#' Both functions fit the *same* model, with the same estimand and
+#' interpretation: [run_vw_lmm()] also re-estimates the variance components
+#' and fixed effects at every vertex, it only starts the optimiser from the
+#' variance parameters of a template fit, rather than from lme4's default
+#' starting values. Results can only differ where the likelihood is flat or
+#' has several optima (near-singular fits, complex random-effect structures),
+#' and a difference between the two is itself a sign that the fit at that
+#' vertex is ill-conditioned. `run_vw_slowlmm()` is then the reference, but it
+#' is slower. Use it to check a subset of vertices (e.g. an ROI), or when the
+#' random-effect structure is complex.
 #'
 #' @param formula A model formula object. This should specify a linear mixed
 #'   model \code{lme4} syntax. The outcome variable should be one of the

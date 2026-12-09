@@ -33,8 +33,14 @@ test_that("fit_chunk_fastlmm agrees with lme4::lmer", {
   # ICC is derived from lambda, so it must be internally consistent
   expect_equal(got$mfit[2, 1], got$mfit[1, 1] / (1 + got$mfit[1, 1]))
 
-  # Conditional residuals
-  expect_lt(max(abs(got$resid[, 1] - stats::resid(ref))), 0.05)
+  # Marginal residuals (y - X beta), for the smoothness estimate
+  expect_lt(
+    max(abs(
+      got$resid[, 1] -
+        (dat$y - drop(lme4::getME(ref, "X") %*% lme4::fixef(ref)))
+    )),
+    0.05
+  )
 
   # Every column of a replicated outcome must give the identical answer
   expect_equal(got$coef[, 1], got$coef[, 2])
@@ -533,4 +539,19 @@ test_that("fit_chunk_fed matches fit_chunk_fastlmm on the same model", {
     as.numeric(fast$mfit[, 1]),
     tolerance = 1e-8
   )
+})
+
+test_that("fit_chunk_fastlmm tests with n - p df under ML as well as REML", {
+  dat <- make_long(n_sub = 30, n_per = 2, seed = 5)
+  fml <- y ~ age + sex + (1 | id)
+  tmpl_ml <- precompile_fastlmm(fml, list(dat), REML = FALSE, verbose = FALSE)
+
+  n <- nrow(dat)
+  p <- tmpl_ml$n_terms
+  expect_equal(tmpl_ml$df, n) # the ML variance divisor
+  expect_equal(tmpl_ml$df_test, n - p)
+
+  got <- fit_chunk_fastlmm(cbind(dat$y), tmpl_ml)
+  tval <- got$coef[, 1] / got$se[, 1]
+  expect_equal(got$p[, 1], 2 * stats::pt(-abs(tval), df = n - p))
 })

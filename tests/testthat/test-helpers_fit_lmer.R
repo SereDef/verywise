@@ -22,7 +22,10 @@ test_that("fit_lmm returns correct structure", {
 
   expect_type(result, "list")
   # Same output shape as refit_lmm(): the two share extract_lmm_stats()
-  expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
+  expect_named(
+    result,
+    c('stats', 'resid', 'df_resid', 'model_fit', 'cov', 'warning')
+  )
 
   expect_s3_class(result$stats, "data.frame")
   expect_all_true(c("term", "qhat", "se") %in% names(result$stats))
@@ -193,7 +196,10 @@ test_that("fit_lmm handles numeric weights without error", {
     weights = weights_vec
   )
 
-  expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
+  expect_named(
+    result,
+    c('stats', 'resid', 'df_resid', 'model_fit', 'cov', 'warning')
+  )
 })
 
 test_that("fit_lmm handles column-name weights without error", {
@@ -217,7 +223,10 @@ test_that("fit_lmm handles column-name weights without error", {
     weights = "my_weight"
   )
 
-  expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
+  expect_named(
+    result,
+    c('stats', 'resid', 'df_resid', 'model_fit', 'cov', 'warning')
+  )
 })
 
 # ── refit_lmm ─────────────────────────────────────────────────────────────────
@@ -231,18 +240,27 @@ test_that("refit_lmm returns correct structure", {
   test_y <- rnorm(n_obs, mean = 6.5, sd = 0.2)
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
   test_control <- lme4::lmerControl(calc.derivs = FALSE)
-  local_pheno <- pheno
-  local_pheno$vw_area <- test_y
-  template_fit <- lme4::lmer(
+  template_fit <- precompile_lmm(
     test_formula,
-    data = local_pheno,
-    control = test_control
+    list(pheno),
+    tmp_y = test_y,
+    measure = "area",
+    lmm_control = test_control,
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(
+    template_fit[[1]],
+    attr(template_fit, "lf")[[1]],
+    test_control
   )
 
-  result <- refit_lmm(template_fit, y = test_y)
+  result <- refit_lmm(refitter, y = test_y)
 
   expect_type(result, "list")
-  expect_named(result, c('stats', 'resid', 'model_fit', 'cov', 'warning'))
+  expect_named(
+    result,
+    c('stats', 'resid', 'df_resid', 'model_fit', 'cov', 'warning')
+  )
 
   expect_s3_class(result$stats, "data.frame")
   expect_all_true(c("term", "qhat", "se") %in% names(result$stats))
@@ -262,15 +280,21 @@ test_that("refit_lmm model_fit values are in expected ranges", {
   test_y <- rnorm(n_obs, mean = 6.5, sd = 0.2)
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
   test_control <- lme4::lmerControl(calc.derivs = FALSE)
-  local_pheno <- pheno
-  local_pheno$vw_area <- test_y
-  template_fit <- lme4::lmer(
+  template_fit <- precompile_lmm(
     test_formula,
-    data = local_pheno,
-    control = test_control
+    list(pheno),
+    tmp_y = test_y,
+    measure = "area",
+    lmm_control = test_control,
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(
+    template_fit[[1]],
+    attr(template_fit, "lf")[[1]],
+    test_control
   )
 
-  result <- refit_lmm(template_fit, y = test_y)
+  result <- refit_lmm(refitter, y = test_y)
 
   expect_in(result$model_fit[1], c(0, 1))
   expect_all_true(is.finite(result$model_fit[2]))
@@ -288,18 +312,24 @@ test_that("refit_lmm returns error element on fitting failure", {
   test_y <- rnorm(n_obs, mean = 6.5, sd = 0.2)
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
   test_control <- lme4::lmerControl(calc.derivs = FALSE)
-  local_pheno <- pheno
-  local_pheno$vw_area <- test_y
-  template_fit <- lme4::lmer(
+  template_fit <- precompile_lmm(
     test_formula,
-    data = local_pheno,
-    control = test_control
+    list(pheno),
+    tmp_y = test_y,
+    measure = "area",
+    lmm_control = test_control,
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(
+    template_fit[[1]],
+    attr(template_fit, "lf")[[1]],
+    test_control
   )
 
   # Provide a y of wrong length to force an internal error
   bad_y <- test_y[-1]
 
-  result <- refit_lmm(template_fit, y = bad_y)
+  result <- refit_lmm(refitter, y = bad_y)
 
   expect_named(result, "error")
   expect_type(result$error, "character")
@@ -315,19 +345,25 @@ test_that("refit_lmm extracts covariance matching vcov(fit) exactly", {
   test_y <- rnorm(n_obs, mean = 6.5, sd = 0.2)
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
   test_control <- lme4::lmerControl(calc.derivs = FALSE)
-  local_pheno <- pheno
-  local_pheno$vw_area <- test_y
-  template_fit <- lme4::lmer(
+  template_fit <- precompile_lmm(
     test_formula,
-    data = local_pheno,
-    control = test_control
+    list(pheno),
+    tmp_y = test_y,
+    measure = "area",
+    lmm_control = test_control,
+    verbose = FALSE
   )
-  term_names <- names(lme4::fixef(template_fit))
+  refitter <- make_lmm_refitter(
+    template_fit[[1]],
+    attr(template_fit, "lf")[[1]],
+    test_control
+  )
+  term_names <- names(lme4::fixef(template_fit[[1]]))
   age_idx <- which(term_names == "age")
   wisdom_idx <- which(term_names == "wisdom")
 
   result <- refit_lmm(
-    template_fit,
+    refitter,
     y = test_y,
     cov_eff = c(age_idx, wisdom_idx)
   )
@@ -337,7 +373,7 @@ test_that("refit_lmm extracts covariance matching vcov(fit) exactly", {
   expect_length(result$cov, 1)
 
   # Independently refit and compare against base vcov() for the same terms
-  fit_check <- lme4::refit(template_fit, newresp = test_y)
+  fit_check <- lme4::refit(template_fit[[1]], newresp = test_y)
   expected_cov <- unname(as.matrix(stats::vcov(fit_check))[age_idx, wisdom_idx])
 
   expect_equal(result$cov, expected_cov, tolerance = 1e-8)
@@ -351,15 +387,21 @@ test_that("refit_lmm returns NULL covariance when cov_eff is not supplied", {
   test_y <- rnorm(n_obs, mean = 6.5, sd = 0.2)
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
   test_control <- lme4::lmerControl(calc.derivs = FALSE)
-  local_pheno <- pheno
-  local_pheno$vw_area <- test_y
-  template_fit <- lme4::lmer(
+  template_fit <- precompile_lmm(
     test_formula,
-    data = local_pheno,
-    control = test_control
+    list(pheno),
+    tmp_y = test_y,
+    measure = "area",
+    lmm_control = test_control,
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(
+    template_fit[[1]],
+    attr(template_fit, "lf")[[1]],
+    test_control
   )
 
-  result <- refit_lmm(template_fit, y = test_y, cov_eff = NULL)
+  result <- refit_lmm(refitter, y = test_y, cov_eff = NULL)
 
   expect_null(result$cov)
 })
@@ -372,27 +414,146 @@ test_that("refit_lmm covariance is symmetric in term order", {
   test_y <- rnorm(n_obs, mean = 6.5, sd = 0.2)
   test_formula <- vw_area ~ sex + age + wisdom + (1 | id)
   test_control <- lme4::lmerControl(calc.derivs = FALSE)
-  local_pheno <- pheno
-  local_pheno$vw_area <- test_y
-  template_fit <- lme4::lmer(
+  template_fit <- precompile_lmm(
     test_formula,
-    data = local_pheno,
-    control = test_control
+    list(pheno),
+    tmp_y = test_y,
+    measure = "area",
+    lmm_control = test_control,
+    verbose = FALSE
   )
-  term_names <- names(lme4::fixef(template_fit))
+  refitter <- make_lmm_refitter(
+    template_fit[[1]],
+    attr(template_fit, "lf")[[1]],
+    test_control
+  )
+  term_names <- names(lme4::fixef(template_fit[[1]]))
   age_idx <- which(term_names == "age")
   wisdom_idx <- which(term_names == "wisdom")
 
   result_ab <- refit_lmm(
-    template_fit,
+    refitter,
     y = test_y,
     cov_eff = c(age_idx, wisdom_idx)
   )
   result_ba <- refit_lmm(
-    template_fit,
+    refitter,
     y = test_y,
     cov_eff = c(wisdom_idx, age_idx)
   )
 
   expect_equal(result_ab$cov, result_ba$cov, tolerance = 1e-10)
+})
+
+# ── make_lmm_refitter() ───────────────────────────────────────────────────────
+
+local_lmm_refit_data <- function() {
+  pheno <- read.csv(test_path("fixtures", "fs7", "phenotype.csv"))
+  withr::local_seed(3108, .local_envir = parent.frame())
+  pheno$vw_area <- rnorm(nrow(pheno), 6.5, 0.2) +
+    rnorm(length(unique(pheno$id)), 0, 0.2)[as.integer(factor(pheno$id))]
+  pheno
+}
+
+test_that("make_lmm_refitter() reproduces lmer() fitted from scratch", {
+  pheno <- local_lmm_refit_data()
+  fml <- vw_area ~ sex + age + wisdom + (1 | id)
+  ctrl <- lme4::lmerControl(calc.derivs = FALSE)
+  tpl <- precompile_lmm(
+    fml,
+    list(pheno),
+    tmp_y = rnorm(nrow(pheno)),
+    measure = "area",
+    lmm_control = ctrl,
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(tpl[[1]], attr(tpl, "lf")[[1]], ctrl)
+
+  for (shift in c(0, 1)) {
+    y <- pheno$vw_area + shift * pheno$age
+    fast <- refitter(y)
+    pheno$vw_area_y <- y
+    slow <- lme4::lmer(update(fml, vw_area_y ~ .), pheno, control = ctrl)
+    expect_equal(lme4::fixef(fast), lme4::fixef(slow), tolerance = 1e-6)
+    expect_equal(
+      as.matrix(stats::vcov(fast)),
+      as.matrix(stats::vcov(slow)),
+      tolerance = 1e-6
+    )
+    expect_equal(
+      lme4::getME(fast, "theta"),
+      lme4::getME(slow, "theta"),
+      tolerance = 1e-5
+    )
+  }
+})
+
+test_that("make_lmm_refitter() honours the lmm_control settings", {
+  pheno <- local_lmm_refit_data()
+  fml <- vw_area ~ sex + age + wisdom + (1 | id)
+  ctrl <- lme4::lmerControl(
+    calc.derivs = FALSE,
+    optimizer = "bobyqa",
+    optCtrl = list(maxfun = 5)
+  )
+  tpl <- precompile_lmm(
+    fml,
+    list(pheno),
+    tmp_y = pheno$vw_area,
+    measure = "area",
+    lmm_control = lme4::lmerControl(calc.derivs = FALSE),
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(tpl[[1]], attr(tpl, "lf")[[1]], ctrl)
+
+  out <- fit_quietly(refitter(pheno$vw_area + 0.1))
+  expect_equal(out$fit@optinfo$optimizer, "bobyqa")
+  expect_equal(out$fit@optinfo$control$maxfun, 5)
+  expect_match(out$warning, "maxfun|convergence", all = FALSE)
+})
+
+test_that("refit_lmm() returns marginal residuals and the residual df", {
+  pheno <- local_lmm_refit_data()
+  fml <- vw_area ~ sex + age + wisdom + (1 | id)
+  ctrl <- lme4::lmerControl(calc.derivs = FALSE)
+  tpl <- precompile_lmm(
+    fml,
+    list(pheno),
+    tmp_y = pheno$vw_area,
+    measure = "area",
+    lmm_control = ctrl,
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(tpl[[1]], attr(tpl, "lf")[[1]], ctrl)
+
+  res <- refit_lmm(refitter, y = pheno$vw_area)
+  fit <- lme4::lmer(fml, pheno, control = ctrl)
+
+  expect_equal(
+    res$resid,
+    unname(pheno$vw_area - drop(lme4::getME(fit, "X") %*% lme4::fixef(fit))),
+    tolerance = 1e-6
+  )
+  expect_equal(res$df_resid, stats::df.residual(fit))
+})
+
+test_that("make_lmm_refitter() drops the rows the template dropped", {
+  pheno <- local_lmm_refit_data()
+  pheno$age[c(2, 7)] <- NA
+  fml <- vw_area ~ sex + age + wisdom + (1 | id)
+  ctrl <- lme4::lmerControl(calc.derivs = FALSE)
+  tpl <- precompile_lmm(
+    fml,
+    list(pheno),
+    tmp_y = pheno$vw_area,
+    measure = "area",
+    lmm_control = ctrl,
+    verbose = FALSE
+  )
+  refitter <- make_lmm_refitter(tpl[[1]], attr(tpl, "lf")[[1]], ctrl)
+
+  fast <- refitter(pheno$vw_area)
+  slow <- lme4::lmer(fml, pheno, control = ctrl)
+  expect_equal(stats::nobs(fast), nrow(pheno) - 2L)
+  expect_equal(lme4::fixef(fast), lme4::fixef(slow), tolerance = 1e-6)
 })

@@ -5,6 +5,7 @@
 # Internal:
 #   fit_lmm()
 #   refit_lmm()
+#   make_lmm_refitter()
 #   fit_quietly()
 #   extract_lmm_stats()
 #   calc_safely()
@@ -103,9 +104,8 @@ fit_lmm <- function(
 #' output list rather than signalled to the caller, because the function is designed to be
 #' used inside parallel loops (over vertices).
 #'
-#' @param model_template_i Pre-compiled model object for (MI) dataset `i`, generated
-#'   using `precompile_lmm()`. The random-effects structure is reused as-is; only
-#'   the response vector is replaced.
+#' @param refitter A refitting function for one (imputed) dataset, see
+#'   `make_lmm_refitter()`.
 #' @param y A numeric vector of outcome values representing a single vertex from the
 #'   super-subject matrix.
 #' @param cov_eff A vector or fixed effect term indices for which to extract a covariance
@@ -114,27 +114,31 @@ fit_lmm <- function(
 #' @returns A named `list` with one of two shapes:
 #' **On error:**
 #' \describe{
-#'   \item{`error`}{`character(1)`. The error message produced by [lme4::refit()].}
+#'   \item{`error`}{`character(1)`. The error message produced by lme4.}
 #' }
 #' **On success:**
 #' \describe{
 #'   \item{`stats`}{A `data.frame` with columns `term` (character), `qhat` (numeric,
 #'     fixed-effect estimate), and `se` (numeric, standard error), one row per
 #'     fixed-effect term.}
-#'   \item{`resid`}{Named numeric vector of model residuals from [stats::residuals()],
-#'     used downstream for smoothness estimation.}
-#'   \item{`model_fit`}{Unnamed numeric vector of length 5 containing, in order:
-#'    `is_singular` (0/1), `AIC`, `ICC`, `R2_marginal`, `R2_conditional`.}
+#'   \item{`resid`}{Numeric vector of *marginal* residuals,
+#'     \eqn{y - X\hat\beta}, used downstream for smoothness estimation.}
+#'   \item{`df_resid`}{Residual degrees of freedom, `stats::df.residual()`.}
+#'   \item{`model_fit`}{Named numeric vector containing, in order:
+#'    `is_singular` (0/1), `aic`, `r2_condit`, `r2_margin`, and one `icc_<group>`
+#'    per grouping factor.}
 #'   \item{`warning`}{`character` vector of any warning or message strings captured
 #'     during refitting. Zero-length if none occurred. Singular-fit boundary warnings
 #'     are suppressed from this vector when singularity is already flagged in `model_fit`.}
 #' }
 #'
 #' @details
-#' `verywise` uses an "update" (or rather refit)-based workflow instead of fitting
-#' the model from scratch at each vertex. This minimizes repeated parsing and
-#' model construction overhead, significantly reducing computation time for
-#' large-scale vertex-wise analyses.
+#' Instead of fitting the model from scratch at each vertex, `verywise` builds
+#' the model (formula parsing, design and random-effect matrices) once, and
+#' only re-optimises it for each new outcome vector, starting from the variance
+#' parameters of the template (see `make_lmm_refitter()`). The variance
+#' components and fixed effects are fully re-estimated at every vertex: the
+#' result is the same model as [lme4::lmer()] would fit.
 #'
 #' Variance components used for ICC and R\eqn{^2} are computed directly from
 #' [lme4::VarCorr()] with no additional package dependencies:
@@ -170,20 +174,93 @@ fit_lmm <- function(
 #' *Methods in Ecology and Evolution*, 4(2), 133–142.
 #' \doi{10.1111/j.2041-210x.2012.00261.x}
 #'
-#' @seealso `precompile_lmm()` and [run_vw_lmm()] for the main interface.
+#' @seealso `make_lmm_refitter()`, `precompile_lmm()` and [run_vw_lmm()] for the
+#'   main interface.
 #'
-#' @importFrom lme4 refit fixef isSingular VarCorr
+#' @importFrom lme4 fixef isSingular VarCorr
 #' @importFrom stats vcov residuals AIC var predict
 #' @noRd
-refit_lmm <- function(model_template_i, y, cov_eff = NULL) {
-  # Refit linear mixed model using `lme4::refit`
-  fitted <- fit_quietly(refit(model_template_i, newresp = y))
+refit_lmm <- function(refitter, y, cov_eff = NULL) {
+  fitted <- fit_quietly(refitter(y))
 
   if (!is.null(fitted$error)) {
     return(list("error" = fitted$error))
   }
 
   extract_lmm_stats(fitted$fit, cov_eff = cov_eff, warning_msg = fitted$warning)
+}
+
+
+#' @title Build a fast refitting function from a linear mixed model template
+#'
+#' @description
+#' Returns a function that fits the template model to a new outcome vector.
+#' It does what [lme4::lmer()] does after the model has been set up (optimise
+#' the deviance, check convergence, build the `merMod`), but re-uses one
+#' deviance function across vertices, only swapping the response in place.
+#' This avoids both the model construction of [lme4::lmer()] and the deep copy
+#' of the model that [lme4::refit()] makes at every call.
+#'
+#' The deviance function is built lazily, once per R process: the returned
+#' closure is serialized to the parallel workers, and the (pointer-based)
+#' objects behind a deviance function are not meant to be serialized.
+#'
+#' @param model_template_i A fitted `lmerMod` template, see `precompile_lmm()`.
+#' @param lf The output of [lme4::lFormula()] for the same model and data
+#'   (stored by `precompile_lmm()` in its `"lf"` attribute).
+#' @param lmm_control A [lme4::lmerControl()] object. All of its settings are
+#'   honoured (the optimizer, its `optCtrl`, `calc.derivs`, `checkConv`, ...),
+#'   as in [run_vw_slowlmm()].
+#'
+#' @returns A function of a numeric vector `y` (the vertex outcome, with one
+#'   value per row of the phenotype data) returning a fitted `lmerMod`.
+#'
+#' @noRd
+make_lmm_refitter <- function(model_template_i, lf, lmm_control) {
+  theta0 <- lme4::getME(model_template_i, "theta")
+  na_act <- attr(lf$fr, "na.action")
+  n_fit <- nrow(lf$fr)
+  mc <- model_template_i@call
+  cache <- new.env(parent = emptyenv())
+
+  function(y) {
+    if (!identical(cache$pid, Sys.getpid())) {
+      cache$devfun <- lme4::mkLmerDevfun(
+        fr = lf$fr,
+        X = lf$X,
+        reTrms = lf$reTrms,
+        REML = lf$REML,
+        control = lmm_control
+      )
+      cache$pid <- Sys.getpid()
+    }
+    devfun <- cache$devfun
+    rho <- environment(devfun)
+
+    # Rows dropped by `na.action` when the template was built
+    if (length(y) != n_fit && !is.null(na_act)) {
+      y <- y[-na_act]
+    }
+    rho$resp$setResp(as.numeric(y))
+
+    opt <- lme4::optimizeLmer(
+      devfun,
+      optimizer = lmm_control$optimizer,
+      restart_edge = lmm_control$restart_edge,
+      boundary.tol = lmm_control$boundary.tol,
+      control = lmm_control$optCtrl,
+      start = list(theta = theta0),
+      calc.derivs = lmm_control$calc.derivs,
+      use.last.params = lmm_control$use.last.params
+    )
+    conv <- lme4::checkConv(
+      attr(opt, "derivs"),
+      opt$par,
+      ctrl = lmm_control$checkConv,
+      lbound = rho$lower
+    )
+    lme4::mkMerMod(rho, opt, lf$reTrms, fr = lf$fr, mc = mc, lme4conv = conv)
+  }
 }
 
 
@@ -297,8 +374,14 @@ extract_lmm_stats <- function(fit, cov_eff = NULL, warning_msg = character(0)) {
 
   list(
     "stats" = fixed_stats,
-    # Extract model residuals for smoothness estimation
-    "resid" = residuals(fit),
+    # Marginal residuals (y - X beta, i.e. random effects *not* removed) for
+    # the smoothness estimate: for between-subject terms the noise that drives
+    # the statistic includes the (smooth) subject-level deviations
+    "resid" = as.vector(
+      lme4::getME(fit, "y") - lme4::getME(fit, "X") %*% coefs
+    ),
+    # Residual degrees of freedom, for the p-values (as in `mice`)
+    "df_resid" = stats::df.residual(fit),
     # Add model performance metrics
     "model_fit" = c(
       is_singular = is_singular,

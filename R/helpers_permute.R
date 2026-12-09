@@ -739,7 +739,7 @@ compute_perm_tmaps_fastlmm <- function(
     qhat = qhat,
     se = se_l,
     m = m,
-    df_com = df,
+    df_com = template$df_test,
     pvalue_method = "t"
   )
 

@@ -67,8 +67,13 @@ the likelihood. Use \code{REML = FALSE} if you intend to compare models by AIC.}
 named \code{list} of its arguments (\code{grid}, \code{n_refine}, \code{n_refine_rounds}), or
 \code{NULL} (default) for the defaults. See Details.}
 
-\item{pvalue_method}{Either \code{"t"} (default), using the residual degrees of
-freedom, or \code{"t-as-z"} (the normal approximation \code{\link[=run_vw_lmm]{run_vw_lmm()}} uses).}
+\item{pvalue_method}{Either \code{"t"} (default), using \eqn{n - p} residual
+degrees of freedom (with \code{REML = TRUE} or \code{FALSE} alike), or \code{"t-as-z"}
+(the normal approximation). \eqn{n - p} counts observations, not
+participants, so for between-subject terms it is liberal when there are
+few participants (the "between-within" rule would give roughly the number
+of participants minus the number of between-subject terms; Pinheiro &
+Bates, 2000, section 2.4.2). This is negligible at typical cohort sizes.}
 
 \item{seed}{Integer random seed. Default: 3108.}
 
@@ -218,6 +223,10 @@ See \code{vignette("09-multiple-testing-correction")} for how to choose between
 them.
 }
 
+\references{
+Pinheiro, J.C. & Bates, D.M. (2000). \emph{Mixed-Effects Models in S and
+S-PLUS}. Springer. \doi{10.1007/b98882}
+}
 \seealso{
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for the general (\code{lme4}) mixed model,
 \code{\link[=run_vw_lm]{run_vw_lm()}} for single-level models, and

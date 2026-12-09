@@ -91,9 +91,11 @@ Default: \code{TRUE}.
 
 \strong{Statistical Approach:}
 The function uses \code{lme4::lmer()} for mixed-effects modeling, enabling
-analysis of longitudinal and hierarchical data. P-values are computed using
-the t-as-z approximation, and corrected for multiple testing with the
-Benjamini-Hochberg false discovery rate (written to the \verb{*.fdr.mgh} maps).
+analysis of longitudinal and hierarchical data. Fixed effects are tested
+with Wald t statistics on the residual degrees of freedom of the model
+(Barnard-Rubin degrees of freedom when imputed datasets are pooled), and
+corrected for multiple testing with the Benjamini-Hochberg false discovery
+rate (written to the \verb{*.fdr.mgh} maps).
 
 \strong{Multiple Imputation:}
 The function automatically detects and handles multiple imputed datasets

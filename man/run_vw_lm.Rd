@@ -99,8 +99,7 @@ Default: \code{NULL} (no weights, i.e. ordinary least squares).}
 \item \code{"t"} (default) = t-distribution, using the exact residual degrees of
 freedom of the model (and the Barnard-Rubin adjustment when multiple
 imputed datasets are pooled).
-\item \code{"t-as-z"} = normal approximation (this is what \code{\link[=run_vw_lmm]{run_vw_lmm()}} uses,
-where exact degrees of freedom are not available).
+\item \code{"t-as-z"} = normal approximation (infinite degrees of freedom).
 }}
 
 \item{seed}{Integer specifying the random seed for reproducibility

@@ -20,14 +20,15 @@
 #' complete data model, and computes relevant statistics, following Rubin's
 #' rules (Rubin, 1987, p. 76).
 #'
-#' \strong{P-values estimation}
-#' Default:
-#' P-values are estimated using the *t-as-z* approach. This is known
-#' to the anti-conservative for small sample sizes but provides a
-#' computationally efficient solution. Type I error control is addressed
-#' more rigorously at the cluster-forming stage.
-#' Wald Chi-square test
-#' Satterthwaite Approximation
+#' \strong{P-values}
+#' Each fixed effect is tested with a Wald t statistic, referred to a t
+#' distribution with the residual degrees of freedom of the model,
+#' `stats::df.residual()` (\eqn{n - } number of parameters, including the
+#' variance components). With multiple imputation these are combined into the
+#' Barnard-Rubin degrees of freedom, exactly as `mice::pool()` does for
+#' `lmer` fits. This is not a Satterthwaite or Kenward-Roger correction, so it
+#' is still somewhat anti-conservative in small samples (Luke, 2017), but it no
+#' longer ignores the extra uncertainty due to the imputation.
 #'
 #' The residuals of the model are currently simply averaged across imputed
 #' datasets, for lack of a better idea of how to combine them.
@@ -37,15 +38,15 @@
 #'    \item \code{"stats"}: a dataframe with estimates and SEs for each fixed
 #'                          effect term)
 #'    \item \code{"resid"}: a vector of residuals for the given model.
+#'    \item \code{"df_resid"}: the residual degrees of freedom of the model.
 #'    \item \code{"warning"}: a character vector with warning messages (if any)
 #'  }
 #'  Note that if a model failed for that dataset \code{out_stats} has form
 #'  \code{list("error"="Error message")}
 #' @param m Integer indicating the number of (imputed) dataset
 #' @param n_terms Integer indicating the number of fixed effect terms
-#' @param pvalue_method String indicating which approximation methods should be
-#'   used to compute p-values. Options: \code{"t-as-z"}, \code{"wald-chi2"},
-#'   \code{"satterthwaite"} (see Details). Default: \code{"t-as-z"}.
+#' @param pvalue_method `"t"` (default, see Details) or `"t-as-z"` (the
+#'   normal approximation, used before 1.4.0).
 #' @param min_pvalue Float, used to avoid pvalues == 0L for which log10 is Inf.
 #'   Set this to 0L if no trimming should be applied.
 #'   Default: \code{2^-149} ( == 1.401298e-45) the smallest positive subnormal
@@ -58,7 +59,6 @@
 #'
 #' @return A list containing the pooled coefficients, SEs, t- and p- values.
 #'
-#' @importFrom stats pnorm var
 #'
 #' @author Serena Defina, 2024.
 #'
@@ -69,12 +69,14 @@
 #' New York: John Wiley and Sons.
 #' Luke, S.G. (2017). *Evaluating significance in linear mixed-effects models in R.*
 #' Behavior research methods, 49(4), 1494-1502.
+#' Barnard, J. and Rubin, D.B. (1999). Small-sample degrees of freedom with
+#' multiple imputation. *Biometrika*, 86(4), 948-955.
 #' @noRd
 pool_vertex <- function(
   out_stats,
   m,
   n_terms,
-  pvalue_method = "t-as-z",
+  pvalue_method = "t",
   min_pvalue = 2^-149,
   cov_eff = NULL
 ) {
@@ -91,15 +93,6 @@ pool_vertex <- function(
     return(paste0(prefix, ". Errors: ", error_msg))
   }
 
-  if (pvalue_method != "t-as-z") {
-    # TODO: https://www.r-bloggers.com/2014/02/three-ways-to-get-parameter-specific-p-values-from-lmer/
-    # Wald chi-square tests / Satterthwaite approximation
-    cli::cli_warn(
-      "p-value method {.val {pvalue_method}} is not supported for
-                   mixed models; {.val t-as-z} was used."
-    )
-  }
-
   # Pool estimates and standard errors (Rubin's rules). `pool_chunk()` is the
   # single implementation of this math in the package: here it is applied to a
   # one-column "chunk" (i.e. one vertex).
@@ -107,8 +100,10 @@ pool_vertex <- function(
     qhat = lapply(out_stats, function(o) matrix(o$stats$qhat, nrow = n_terms)),
     se = lapply(out_stats, function(o) matrix(o$stats$se, nrow = n_terms)),
     m = m,
-    df_com = Inf, # degrees of freedom are not defined for `lmer` models
-    pvalue_method = "t-as-z",
+    # The same for every imputed dataset (same rows, same model), as in
+    # `mice:::get.dfcom()`
+    df_com = out_stats[[1]]$df_resid %||% Inf,
+    pvalue_method = pvalue_method,
     min_pvalue = min_pvalue
   )
 

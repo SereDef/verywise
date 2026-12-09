@@ -223,9 +223,16 @@ among:
 
 \strong{Statistical Approach:}
 The function uses \code{\link[lme4:lmer]{lme4::lmer()}} for mixed-effects modeling, enabling
-analysis of longitudinal and hierarchical data. P-values are computed using
-the t-as-z approximation, with cluster-wise correction applied using
-FreeSurfer's Monte Carlo simulation approach.
+analysis of longitudinal and hierarchical data. The model is built once
+and re-optimised at every vertex: variance components and fixed effects
+are fully re-estimated each time, and all of \code{lmm_control} is honoured.
+Fixed effects are tested with Wald t statistics on the residual degrees of
+freedom of the model (\code{stats::df.residual()}, as \code{mice} does), combined into
+the Barnard-Rubin degrees of freedom when imputed datasets are pooled. This
+is not a Satterthwaite or Kenward-Roger correction, so p-values are somewhat
+liberal in small samples (Luke, 2017). The smoothness used by the
+cluster-wise correction is estimated from the \emph{marginal} residuals,
+\eqn{y - X\hat\beta}, see the multiple testing correction section.
 
 \strong{Multiple Imputation:}
 The function automatically detects and handles multiple imputed datasets
@@ -340,6 +347,15 @@ results <- run_vw_lmm(
   n_cores = 4)
 }
 
+}
+\references{
+Luke, S.G. (2017). Evaluating significance in linear mixed-effects models in
+R. \emph{Behavior Research Methods}, 49(4), 1494-1502.
+\doi{10.3758/s13428-016-0809-y}
+
+Barnard, J. & Rubin, D.B. (1999). Small-sample degrees of freedom with
+multiple imputation. \emph{Biometrika}, 86(4), 948-955.
+\doi{10.1093/biomet/86.4.948}
 }
 \seealso{
 \code{\link[=run_vw_slowlmm]{run_vw_slowlmm()}}, which builds the model from scratch at every

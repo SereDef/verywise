@@ -169,9 +169,16 @@
 #'
 #' \strong{Statistical Approach:}
 #' The function uses [lme4::lmer()] for mixed-effects modeling, enabling
-#' analysis of longitudinal and hierarchical data. P-values are computed using
-#' the t-as-z approximation, with cluster-wise correction applied using
-#' FreeSurfer's Monte Carlo simulation approach.
+#' analysis of longitudinal and hierarchical data. The model is built once
+#' and re-optimised at every vertex: variance components and fixed effects
+#' are fully re-estimated each time, and all of `lmm_control` is honoured.
+#' Fixed effects are tested with Wald t statistics on the residual degrees of
+#' freedom of the model (`stats::df.residual()`, as `mice` does), combined into
+#' the Barnard-Rubin degrees of freedom when imputed datasets are pooled. This
+#' is not a Satterthwaite or Kenward-Roger correction, so p-values are somewhat
+#' liberal in small samples (Luke, 2017). The smoothness used by the
+#' cluster-wise correction is estimated from the *marginal* residuals,
+#' \eqn{y - X\hat\beta}, see the multiple testing correction section.
 #'
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
@@ -245,6 +252,15 @@
 #' }
 #'
 #' @template mtc-section
+#'
+#' @references
+#' Luke, S.G. (2017). Evaluating significance in linear mixed-effects models in
+#' R. *Behavior Research Methods*, 49(4), 1494-1502.
+#' \doi{10.3758/s13428-016-0809-y}
+#'
+#' Barnard, J. & Rubin, D.B. (1999). Small-sample degrees of freedom with
+#' multiple imputation. *Biometrika*, 86(4), 948-955.
+#' \doi{10.1093/biomet/86.4.948}
 #'
 #' @author Serena Defina, 2024.
 #'
@@ -374,8 +390,8 @@ run_vw_lmm <- function(
 
   vw_message("Statistical model fitting", type = 'step', verbose = verbose)
 
-  # Cache the model frame: `refit_lmm` uses an "update"-based workflow to minimize
-  # repeated parsing and model construction overhead
+  # Build the model once: `refit_lmm()` only re-optimises it at each vertex,
+  # which avoids repeated parsing and model construction
   model_template <- precompile_lmm(
     formula = formula,
     data_list = data_list,
@@ -408,8 +424,14 @@ run_vw_lmm <- function(
   )
 
   # Loop through imputed datasets and refit the cached template at each vertex
+  refitters <- Map(
+    make_lmm_refitter,
+    model_template,
+    attr(model_template, "lf"),
+    MoreArgs = list(lmm_control = lmm_control)
+  )
   fit_fun <- function(y) {
-    lapply(model_template, refit_lmm, y = y, cov_eff = cov_terms)
+    lapply(refitters, refit_lmm, y = y, cov_eff = cov_terms)
   }
 
   # Prepare FBM output =========================================================

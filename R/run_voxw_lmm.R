@@ -80,9 +80,11 @@
 #'
 #' \strong{Statistical Approach:}
 #' The function uses \code{lme4::lmer()} for mixed-effects modeling, enabling
-#' analysis of longitudinal and hierarchical data. P-values are computed using
-#' the t-as-z approximation, and corrected for multiple testing with the
-#' Benjamini-Hochberg false discovery rate (written to the `*.fdr.mgh` maps).
+#' analysis of longitudinal and hierarchical data. Fixed effects are tested
+#' with Wald t statistics on the residual degrees of freedom of the model
+#' (Barnard-Rubin degrees of freedom when imputed datasets are pooled), and
+#' corrected for multiple testing with the Benjamini-Hochberg false discovery
+#' rate (written to the `*.fdr.mgh` maps).
 #'
 #' \strong{Multiple Imputation:}
 #' The function automatically detects and handles multiple imputed datasets
@@ -302,8 +304,8 @@ run_voxw_lmm <- function(
 
   vw_message("Statistical model fitting", type = 'step', verbose = verbose)
 
-  # Cache the model frame: `refit_lmm` uses an "update"-based workflow to minimize
-  # repeated parsing and model construction overhead
+  # Build the model once: `refit_lmm()` only re-optimises it at each vertex,
+  # which avoids repeated parsing and model construction
   model_template <- precompile_lmm(
     formula = formula,
     data_list = data_list,
@@ -356,8 +358,14 @@ run_voxw_lmm <- function(
   progress_file <- paste0(result_path, ".progress.log")
 
   # Loop through imputed datasets and refit the cached template at each voxel
+  refitters <- Map(
+    make_lmm_refitter,
+    model_template,
+    attr(model_template, "lf"),
+    MoreArgs = list(lmm_control = lmm_control)
+  )
   fit_fun <- function(y) {
-    lapply(model_template, refit_lmm, y = y, cov_eff = NULL)
+    lapply(refitters, refit_lmm, y = y, cov_eff = NULL)
   }
 
   run_chunks(

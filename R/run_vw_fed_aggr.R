@@ -507,7 +507,7 @@ run_vw_fed_aggr <- function(
         site_names
       )),
       n_observations = as.integer(N),
-      residual_df = as.integer(df),
+      residual_df = as.integer(N - p),
       REML = REML,
       lambda_search = c(
         summarize_lambda_search(lambda_search),

@@ -592,9 +592,8 @@ precompile_lm_predictor <- function(
 #'
 #' @returns A `list` of the same length as `data_list`, where each element
 #'   is a fitted `lmerMod` object estimated on the corresponding imputed
-#'   dataset with the dummy outcome. These objects are intended for use
-#'   with [lme4::refit()] or equivalent downstream functions in the
-#'   `verywise` pipeline.
+#'   dataset with the dummy outcome. Its `"lf"` attribute holds the matching
+#'   [lme4::lFormula()] outputs, used by `make_lmm_refitter()`.
 #'
 #' @author Serena Defina, 2026
 #'
@@ -614,28 +613,29 @@ precompile_lmm <- function(
   }
 
   # Fit model template (once per imputed dataset)
-  model_template <- lapply(data_list, function(imp) {
+  lf <- vector("list", length(data_list))
+
+  model_template <- lapply(seq_along(data_list), function(i) {
+    imp <- data_list[[i]]
     imp[paste0("vw_", measure)] <- tmp_y # dummy outcome
 
     weight_vec <- if (is.character(weights)) imp[[weights]] else weights
 
-    tmp_fit <- suppressMessages(do.call(
-      lme4::lmer,
-      list(
-        formula = formula,
-        data = imp,
-        REML = REML,
-        control = lmm_control,
-        weights = weight_vec
-      )
-    ))
+    args <- list(
+      formula = formula,
+      data = imp,
+      REML = REML,
+      control = lmm_control,
+      weights = weight_vec
+    )
+    # The parsed model (frame, design and random-effect matrices) that
+    # `make_lmm_refitter()` re-uses at every vertex
+    lf[[i]] <<- suppressMessages(do.call(lme4::lFormula, args))
 
-    # Embed the control settings into the call so update() can access them ?
-    # tmp_fit@call$control <- lmm_control
-    # mp_fit@call$REML <- REML
-
-    return(tmp_fit)
+    suppressMessages(do.call(lme4::lmer, args))
   })
+  names(model_template) <- names(data_list)
+  attr(model_template, "lf") <- lf
 
   if (verbose) {
     cli::cli_progress_done()
@@ -675,7 +675,11 @@ precompile_lmm <- function(
 #'
 #' @returns An object of class `vw_fastlmm_template`: a `list` with one entry
 #'   per imputed dataset (`fits`) plus the shared `terms`, `group`, `keep`,
-#'   `n_obs`, `n_groups`, `n_terms`, `df`, `REML` and `m`.
+#'   `n_obs`, `n_groups`, `n_terms`, `df`, `df_test`, `REML` and `m`. `df` is
+#'   the divisor of the residual variance (`n_obs - n_terms` under REML,
+#'   `n_obs` under ML) and enters the likelihood; `df_test` (`n_obs - n_terms`)
+#'   is the residual degrees of freedom of the t-tests, whatever the estimator
+#'   of the variance.
 #'
 #' @seealso `fit_chunk_fastlmm()`, which consumes this, and [run_vw_fastlmm()].
 #'
@@ -826,6 +830,7 @@ precompile_fastlmm <- function(
       n_groups = n_groups,
       n_terms = n_terms,
       df = df,
+      df_test = n_obs - n_terms,
       REML = REML,
       n_lambda = length(lambda_prof),
       lambda_search = lambda_search,

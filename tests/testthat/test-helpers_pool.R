@@ -4,7 +4,7 @@ test_that("pool_chunk matches pool_vertex on the same input", {
   qhat <- lapply(1:3, function(i) matrix(stats::rnorm(8), nrow = 2))
   se <- lapply(1:3, function(i) matrix(stats::runif(8, 0.1, 0.5), nrow = 2))
 
-  fast <- pool_chunk(qhat, se, m = 3, pvalue_method = "t-as-z")
+  fast <- pool_chunk(qhat, se, m = 3, df_com = 50, pvalue_method = "t")
 
   for (v in 1:4) {
     # Re-shape into the one-vertex-at-a-time format pool_vertex expects
@@ -16,6 +16,7 @@ test_that("pool_chunk matches pool_vertex on the same input", {
           se = se[[i]][, v]
         ),
         resid = c(0, 0),
+        df_resid = 50,
         model_fit = c(0),
         warning = character(0)
       )
@@ -194,4 +195,61 @@ test_that("pool_vertex covariance pooling handles NA covariance values gracefull
 
   # ubar_cov uses na.rm = TRUE internally, so this should not be NA/NaN
   expect_false(is.na(result$cov))
+})
+
+test_that("pool_vertex matches mice::pool() on lmer fits", {
+  skip_if_not_installed("mice")
+  skip_if_not_installed("lme4")
+
+  withr::local_seed(11)
+  n_sub <- 60
+  dat <- data.frame(
+    id = factor(rep(seq_len(n_sub), each = 3)),
+    t = rep(0:2, n_sub),
+    x = rep(stats::rnorm(n_sub), each = 3)
+  )
+  dat$y <- 1 +
+    0.3 * dat$t +
+    0.2 * dat$x +
+    rep(stats::rnorm(n_sub), each = 3) +
+    stats::rnorm(nrow(dat))
+  dat$x[sample(nrow(dat), 40)] <- NA
+  imp <- suppressWarnings(mice::mice(dat, m = 4, printFlag = FALSE, seed = 1))
+
+  fits <- lapply(seq_len(4), function(i) {
+    lme4::lmer(y ~ t + x + (1 | id), data = mice::complete(imp, i))
+  })
+  out_stats <- lapply(fits, extract_lmm_stats)
+  got <- pool_vertex(out_stats, m = 4, n_terms = 3)
+
+  # mice's own Barnard-Rubin pooling, with dfcom = df.residual() as in
+  # mice:::get.dfcom()
+  dfcom <- stats::df.residual(fits[[1]])
+  for (j in 1:3) {
+    ref <- mice::pool.scalar(
+      Q = vapply(fits, \(f) lme4::fixef(f)[j], numeric(1)),
+      U = vapply(fits, \(f) as.matrix(stats::vcov(f))[j, j], numeric(1)),
+      n = dfcom + 1,
+      k = 1
+    )
+    expect_equal(unname(got$coef[j]), ref$qbar, tolerance = 1e-10)
+    expect_equal(unname(got$se[j]), sqrt(ref$t), tolerance = 1e-10)
+    expect_equal(
+      unname(got$p[j]),
+      2 * stats::pt(-abs(ref$qbar / sqrt(ref$t)), df = ref$df),
+      tolerance = 1e-10
+    )
+  }
+})
+
+test_that("pool_vertex uses the residual df of the model when m = 1", {
+  out_stats <- list(list(
+    stats = data.frame(term = c("a", "b"), qhat = c(1, 0.5), se = c(0.5, 0.25)),
+    resid = c(0, 0),
+    df_resid = 12,
+    model_fit = c(0),
+    warning = character(0)
+  ))
+  got <- pool_vertex(out_stats, m = 1, n_terms = 2)
+  expect_equal(unname(got$p), 2 * stats::pt(-2, df = 12) * c(1, 1))
 })

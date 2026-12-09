@@ -43,8 +43,13 @@
 #'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a [lambda_search_control()] object, a
 #'   named `list` of its arguments (`grid`, `n_refine`, `n_refine_rounds`), or
 #'   `NULL` (default) for the defaults. See Details.
-#' @param pvalue_method Either `"t"` (default), using the residual degrees of
-#'   freedom, or `"t-as-z"` (the normal approximation [run_vw_lmm()] uses).
+#' @param pvalue_method Either `"t"` (default), using \eqn{n - p} residual
+#'   degrees of freedom (with `REML = TRUE` or `FALSE` alike), or `"t-as-z"`
+#'   (the normal approximation). \eqn{n - p} counts observations, not
+#'   participants, so for between-subject terms it is liberal when there are
+#'   few participants (the "between-within" rule would give roughly the number
+#'   of participants minus the number of between-subject terms; Pinheiro &
+#'   Bates, 2000, section 2.4.2). This is negligible at typical cohort sizes.
 #' @param seed Integer random seed. Default: 3108.
 #' @param n_cores Integer number of CPU cores. Default: 1.
 #' @param chunk_size Integer number of vertices per chunk. Default: 1000.
@@ -119,6 +124,10 @@
 #'   correction. Results are also written to disk in `.mgh` format.
 #'
 #' @template mtc-section
+#'
+#' @references
+#' Pinheiro, J.C. & Bates, D.M. (2000). *Mixed-Effects Models in S and
+#' S-PLUS*. Springer. \doi{10.1007/b98882}
 #'
 #' @seealso [run_vw_lmm()] for the general (`lme4`) mixed model,
 #'   [run_vw_lm()] for single-level models, and
@@ -407,7 +416,7 @@ run_vw_fastlmm <- function(
       n_datasets = m,
       n_observations = n_obs,
       n_observations_effective = n_obs_effective,
-      residual_df = as.integer(model_template$df),
+      residual_df = as.integer(model_template$df_test),
       REML = REML,
       lambda_search = summarize_lambda_search(model_template$lambda_search),
       n_vertices = as.integer(count_vertices(fs_template)),

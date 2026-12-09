@@ -82,8 +82,7 @@
 #'   \item `"t"` (default) = t-distribution, using the exact residual degrees of
 #'     freedom of the model (and the Barnard-Rubin adjustment when multiple
 #'     imputed datasets are pooled).
-#'   \item `"t-as-z"` = normal approximation (this is what [run_vw_lmm()] uses,
-#'     where exact degrees of freedom are not available).
+#'   \item `"t-as-z"` = normal approximation (infinite degrees of freedom).
 #'   }
 #' @param seed Integer specifying the random seed for reproducibility
 #'   Default: 3108.

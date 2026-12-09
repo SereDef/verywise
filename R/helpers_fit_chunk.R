@@ -125,7 +125,6 @@ fit_chunk_lmer <- function(
       out_stats,
       m = m,
       n_terms = n_terms,
-      pvalue_method = "t-as-z",
       cov_eff = cov_eff
     )
 
@@ -264,7 +263,7 @@ fit_chunk_closed_form <- function(
 #'   simple slope analyses).
 #' @param pvalue_method Either `"t"` (p-values from the t-distribution, using
 #'   the exact residual degrees of freedom and, with multiple imputation, the
-#'   Barnard-Rubin adjustment) or `"t-as-z"` (normal approximation, as used in
+#'   Barnard-Rubin adjustment) or `"t-as-z"` (normal approximation, as once used in
 #'   [run_vw_lmm()]).
 #' @param min_pvalue Numeric lower bound for p-values, to avoid
 #'   \eqn{-\log_{10}(0) = \infty}. Default: `2^-149`.
@@ -768,7 +767,7 @@ compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
 #'   restricted and ordered to `template$keep`) and one **column per vertex**.
 #' @param template A `vw_fastlmm_template`, see `precompile_fastlmm()`.
 #' @param pvalue_method Either `"t"` (default, using the residual degrees of
-#'   freedom) or `"t-as-z"` (normal approximation, as [run_vw_lmm()] uses).
+#'   freedom) or `"t-as-z"` (normal approximation).
 #' @param min_pvalue Numeric lower bound for p-values, to avoid
 #'   \eqn{-\log_{10}(0) = \infty}. Default: `2^-149`.
 #'
@@ -781,15 +780,18 @@ compute_vcov_entry_predictor <- function(a, b, bc, zc, Sinv, PB, ZtZ_inv) {
 #' sharing a \eqn{\lambda} are finished together, so each Cholesky factor is
 #' reused rather than recomputed.
 #'
-#' Residuals are returned **conditional** on the fitted random intercept, i.e.
-#' at the \eqn{\sigma^2} level, since that is what the smoothness estimate
-#' (`mris_fwhm`) should see. The random intercept is the best linear unbiased
-#' predictor \eqn{\hat u_k = w_k \sum_{i \in k} (y_i - x_i'\hat\beta)}.
+#' Residuals are **marginal**, \eqn{y - X\hat\beta} (the random intercept is
+#' not subtracted), because that is what the smoothness estimate (`mris_fwhm`)
+#' should see for between-subject terms: their statistic is driven by the
+#' subject-level deviations as well as by the residual noise. For
+#' within-subject terms this overestimates the smoothness, i.e. it is
+#' conservative.
 #'
 #' @returns A named `list` of matrices, each with one column per vertex:
 #' \describe{
 #'   \item{`coef`, `se`, `p`}{`n_terms` x `n_vertices` pooled estimates.}
-#'   \item{`resid`}{`n_obs` x `n_vertices` conditional residuals.}
+#'   \item{`resid`}{`n_obs` x `n_vertices` marginal residuals,
+#'     \eqn{Y - X\hat\beta}.}
 #'   \item{`mfit`}{5 x `n_vertices` fit statistics, see `FASTLMM_FIT_STATS`.}
 #' }
 #'
@@ -859,8 +861,7 @@ fit_chunk_fastlmm <- function(
       ridge = template$ridge,
       chol_tol = template$chol_tol,
       Y = Y,
-      X = X,
-      group = group
+      X = X
     )
 
     qhat[[i]] <- fin$coef
@@ -874,7 +875,7 @@ fit_chunk_fastlmm <- function(
     se = se,
     resid_sum = resid_sum,
     mfit = mfit,
-    df = df,
+    df = template$df_test,
     pvalue_method = pvalue_method,
     min_pvalue = min_pvalue
   )
@@ -892,8 +893,8 @@ fit_chunk_fastlmm <- function(
 #' @param best The per-vertex solution of `search_lambda()`.
 #' @param XtX,G,n_per_group,ridge,chol_tol See `compute_lambda_profile()`.
 #' @param df,REML Residual degrees of freedom, and whether they are REML ones.
-#' @param Y,X,group Optional brain data, design matrix and grouping index: when
-#'   given, the residuals are computed too.
+#' @param Y,X Optional brain data and design matrix: when given, the residuals
+#'   are computed too.
 #'
 #' @returns A `list` with `n_terms` x `n_vertices` matrices `coef` and `se`,
 #'   the `mfit` matrix (rows as `FASTLMM_FIT_STATS`) and the residuals `resid`
@@ -910,12 +911,10 @@ finish_fastlmm <- function(
   ridge = 0,
   chol_tol = 1e-12,
   Y = NULL,
-  X = NULL,
-  group = NULL
+  X = NULL
 ) {
   p <- nrow(best$beta)
   n_vert <- ncol(best$beta)
-  K <- length(n_per_group)
 
   coef <- matrix(NA_real_, p, n_vert)
   se <- matrix(NA_real_, p, n_vert)
@@ -946,12 +945,12 @@ finish_fastlmm <- function(
     se[, sel] <- sqrt(outer(lp$Ainv_diag, sigma2))
 
     if (!is.null(Y)) {
-      # Marginal residuals, then subtract the predicted random intercept, so
-      # the residuals returned are at the sigma^2 level (which is what the
-      # smoothness estimate should see)
-      r_marg <- Y[, sel, drop = FALSE] - X %*% beta
-      u_hat <- lp$w * sum_rows_by_group(r_marg, group, K) # K x n_sel
-      resid[, sel] <- r_marg - u_hat[group, , drop = FALSE]
+      # Marginal residuals (random intercept *not* removed): for between-subject
+      # terms the noise that drives the statistic includes the (smooth)
+      # subject-level deviations, so this is what the smoothness estimate
+      # should see. For within-subject terms it overestimates the smoothness,
+      # which is conservative.
+      resid[, sel] <- Y[, sel, drop = FALSE] - X %*% beta
     }
 
     # Log-likelihood with the constants restored, for a reportable AIC
@@ -1115,7 +1114,8 @@ fit_chunk_fed <- function(
     qhat = list(fin$coef),
     se = list(fin$se),
     m = 1L,
-    df_com = df,
+    # The t-tests have n - p residual df whether the variance is ML or REML
+    df_com = sum(n_per_group) - n_terms,
     pvalue_method = pvalue_method,
     min_pvalue = min_pvalue
   )
