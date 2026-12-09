@@ -81,6 +81,7 @@ articles:
   - articles/09-multiple-testing-correction
   - articles/05-visualize-results
   - articles/07-model-fit-comparison
+  - articles/10-weights-missing-data
 - title: Multi-site and large-scale analyses
   navbar: Multi-site and large-scale analyses
   contents:

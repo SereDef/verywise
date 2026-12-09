@@ -1,15 +1,13 @@
 ---
 title: "Optional: simulating data"
 author: "Serena Defina"
-date: "`r Sys.Date()`"
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
 ---
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
-```
 
 ## Data poor? Simulate yourself some data, son
 
@@ -19,19 +17,22 @@ The simulated dataset will automatically be stored into a `verywise` directory s
 
 Let's see how to get there. First, load the package:
 
-```{r setup}
+```{r}
+#| label: setup
 library(verywise)
 ```
 
 Now, decide what data you want to generate. In this (small) example, I will simulate a dataset with 250 subjects, who belong to two cohorts (including 100 and 150 subjects respectively) and all underwent two MRI sessions (`"01"` and `"02"`). 
 
-These subjects are on average 10 years old at baseline (i.e. at session `"01"`) and then attendend session `"02"` after 4 years (on average). I also simulate their sex (50% males) and wisdom (mean = 0 and SD = 1), which also increases by 1 SD on average over time (i.e., between sessions). 
+These subjects are on average 10 years old at baseline (i.e. at session `"01"`) and then attended session `"02"` after 4 years (on average). I also simulate their sex (50% males) and wisdom (mean = 0 and SD = 1), which also increases by 1 SD on average over time (i.e., between sessions). 
 
-On the brain side, i simulate surface `"area"` maps across both hemispheres a. The resolution of these fake surface maps is 163842 vertices (corresponding to the most detailed FreeSurfer template `"fsaverage"`). The mean area is 2.5 (SD = 0.5)
+On the brain side, I simulate surface `"area"` maps for both hemispheres. The resolution of these fake surface maps is 163842 vertices (corresponding to the most detailed FreeSurfer template `"fsaverage"`). The mean area is 2.5 (SD = 0.5)
 
 I also inject a few associations between my covariates and surface area in my favorite regions from the Desikan-Killiany atlas.
 
-```{r simulate everything, eval = FALSE}
+```{r}
+#| label: simulate-everything
+#| eval: false
 
 data_structure <- list(
       cohort1 = list(sessions = c("01", "02"), n_subjects = 100),
@@ -46,7 +47,7 @@ change <- list(
   age = c(mean=4, sd=0.5),
   wisdom = c(mean = 1, sd = 0.5))
 
-roi_associations < list(
+roi_associations <- list(
   temporalpole = c(age = 1.3, sex = 0.5), 
   entorhinal = c(age = 0.9), 
   frontalpole = c(wisdom = 0.7))
@@ -63,7 +64,7 @@ simulate_longit_dataset(
     fs_template = "fsaverage")
 ```
 
-This should give you everything you need to play around with `verywise` model fitting. If you do run a model using this data now, you should be able to recover an association with age located in two clusters (perfectly overlapping with the temporalpole and entorhinal regions), same goes for sex and age. How *neat*.
+This should give you everything you need to play around with `verywise` model fitting. If you do run a model using this data now, you should be able to recover an association with age located in two clusters (perfectly overlapping with the temporalpole and entorhinal regions), one with sex in the temporal pole, and one with wisdom in the frontal pole. How *neat*.
 
 Under the hood, `simulate_longit_dataset()` will call two functions:
 
@@ -75,11 +76,13 @@ You can also call these two functions separately, in case you only need one of t
 ### Only generate the brain data 
 If you have a phenotype dataset already, but you are waiting for the FreeSurfer data to cook. 
 
-In this case the phenotype data is ready and stored in a CSV file located at `"path/to/my_phenotype_data.rds"`. This dataset should be in long format and it should contain, a "folder_id" variable as well as the the two variables "good_variable" and "bad_variable" that I am going to use to simulate a positive and a negative association respectively.
+In this case the phenotype data is ready and stored in an RDS file located at `"path/to/my_phenotype_data.rds"`. This dataset should be in long format and it should contain, a "folder_id" variable as well as the the two variables "good_variable" and "bad_variable" that I am going to use to simulate a positive and a negative association respectively.
 
-The following code will simulate left hemisphere thickness maps, smoothed at `10mm` FWHM, with an overall mean of `6.5` (mm thickness) and a standard deviation of `1.5`. This time, to save us some time, I will use a smaller surface template (`"fsaverage3"`), which has only `40962` vertices in total.
+The following code will simulate left hemisphere thickness maps, smoothed at `10mm` FWHM, with an overall mean of `6.5` (mm thickness) and a standard deviation of `1.5`. This time, to save us some time, I will use a smaller surface template (`"fsaverage3"`), which has only `642` vertices per hemisphere.
 
-```{r simulate brain, eval = FALSE}
+```{r}
+#| label: simulate-brain
+#| eval: false
 
 phenotype_data <- readRDS("path/to/my_phenotype_data.rds")
 
@@ -102,7 +105,9 @@ simulate_freesurfer_data(path = "path/to/simulated_FreeSurfer_output",
 ### Only generate the phenotype data
 On the other hand, if you already have some surfaces to use but you would like a phenotype to go with it, you can generate a minimal "long format" data.frame with the variables you like (though you may need to adapt the "folder_id" variable to your brain data structure).
 
-```{r simulate pheno, eval = FALSE}
+```{r}
+#| label: simulate-pheno
+#| eval: false
 # Simulate phenotype dataset, using the same data_structure as above
 phenotype_data <- simulate_long_pheno_data(data_structure = data_structure, 
                                            baseline = baseline, 
@@ -116,7 +121,9 @@ phenotype_data <- simulate_long_pheno_data(data_structure = data_structure,
 ## Simulate "distributed" data 
 `verywise` also handles datasets that are not accessible by a single analyst (distributed framework). To simulate a similar dataset for testing: 
 
-```{r simulate distrib, eval = FALSE}
+```{r}
+#| label: simulate-distrib
+#| eval: false
 site_sizes = c(
    site1 = 50, 
    site2 = 100, 
@@ -146,5 +153,6 @@ for (hemi in c('rh','lh')) {
 }
 ```
 
-## {-}
+---
+
 Next article: [Run a vertex-wise linear mixed model](03-run-vw-lmm.html)

@@ -1,22 +1,19 @@
 ---
 title: "Running vertex-wise federated analyses and meta-analyses"
 author: "Serena Defina"
-date: "`r Sys.Date()`"
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
 ---
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
-```
 
 Quite commonly, the data we want to analyze is annoyingly scattered around. For example, multiple sites/hospitals collect sensitive individual-level data that cannot be shared publicly due to privacy concerns.
 
 We generally strive towards integrating such *distributed* data because it would increase **statistical power** and **generalizability**, and therefore lead to more robust inferences.
 
-```{r, echo = FALSE}
-#| fig.alt: >
-#|   Example of a verywise analysis types.
-knitr::include_graphics("img/06-meta-mega-fed.png", dpi=200)
-```
+![](img/06-meta-mega-fed.png){fig-alt="Example of a verywise analysis types." width="100%"}
 
 The core `verywise` [linear mixed model functionality](03-run-vw-lmm.html) allows you to account for "multi-site" settings quite flexibly (e.g. using random intercepts `(1 | site)` and even slopes `(age | site)`). However this "mega-analysis" approach is only possible when you have direct access to the entire dataset (all sites).
 
@@ -24,29 +21,39 @@ If you do not have access to the entire dataset, there are 2 options to consider
 
 ## 1. (traditional) meta-analysis
 
-`verywise` implements vertex-wise meta-analysis via the `metafor` package.
+Each site runs its own analysis (with any `run_vw_*` function, as long as the model and the term of interest are the same), and shares only its **result maps**: the coefficient and standard error of the term, at every vertex. `run_vw_meta` then pools them, vertex by vertex, with a random-effects meta-analysis using `metafor` [@viechtbauer2010].
 
-```{r meta, eval = FALSE}
+```{r}
+#| label: meta
+#| eval: false
 # Run a meta-analysis
 run_vw_meta(
   term = "age", # Which "term" / predictor / effect to pool
   hemi = "lh", # (default) or "rh": which hemisphere to run
   measure = "area", # (default) or any available FreeSurfer metric.
   study_names = c("Study1", "Study2"),
-  study_weights = c(sample_size1, sample_size2), # Or leave NULL for no weighting
+  # study_weights = NULL,      # (default) standard inverse-variance weights
   res_dirs = c("/path/to/study1/results", "/path/to/study2/results"),
   outp_dir = "/path/to/metaanalysis/results",
   n_cores = 4  # parallel processing
 )
 ```
 
-[TODO: expand with more details]
+A few details worth knowing:
+
+- **Model.** By default a random-effects model (`meta_method = "REML"`), which lets the true effect differ between sites. `meta_method = "FE"` gives a fixed-effect (common effect) meta-analysis instead.
+- **P-values.** By default with the Knapp-Hartung adjustment (`meta_pvalue = "knha"`; @knapp2003), which accounts for the uncertainty in the between-site variance. This matters with few sites, which is the usual case.
+- **Weights.** Studies are weighted by the inverse of their (sampling + between-site) variance, which is the standard choice. `study_weights` *replaces* these weights with your own; you rarely want that, since the standard errors already reflect sample size.
+- **Corrections.** `"mcz"`, `"rft"` and `"fdr"`. There are no residuals to estimate a smoothness from, so cluster-wise corrections use the average smoothness of the input studies (their `fwhm.dat` files).
+- Each site needs its results for the same `term`, `measure`, `hemi` and `fs_template`.
 
 ## 2. Federated / distributed analysis
 
-`verywise` implements a lossless algorithm (i.e. results are identical to running the model on the entire dataset, as in a *mega-analysis*, but privacy preserving).
+`verywise` implements a lossless algorithm: the results are identical to running the model on the entire dataset (as in a *mega-analysis*), but no individual-level data ever leave a site.
 
-[TODO: expand with more details]
+**The model** is a linear mixed model with a random intercept per site: `vw_area ~ sex + age + (1 | site)`, fitted by REML (default) or ML. Each site sends only *sufficient statistics* of its data (sums of squares and cross-products such as $X'X$, $X'Y$ and $Y'Y$, at every vertex), which is all the likelihood of this model needs: the aggregator profiles out the variance ratio exactly as [`run_vw_fastlmm`](03-run-vw-lmm.html#run_vw_fastlmm) does, with sites as groups.
+
+**What it cannot do:** observations within a site are treated as independent, so there is no participant-level random effect (use one observation per participant) and no random slopes. For repeated measures, use a meta-analysis of each site's own mixed model instead.
 
 #### STEP 1: at each local site
 
@@ -80,11 +87,13 @@ tot_res <- run_vw_fed_aggr(
   n_cores = 1)
 ```
 
-This writes `.mgh` maps, FDR-adjusted p-values (`mtc = "fdr"`, the only
-correction available here — see
-[Choosing a multiple testing correction](09-multiple-testing-correction.html))
-and a `<hemi>.<measure>.model.summary.yml` recording every site, its number of
-observations, and the `verywise` version its payload was built with.
+This writes `.mgh` maps, FDR-adjusted p-values (`mtc = "fdr"`, the default) and
+a `<hemi>.<measure>.model.summary.yml` recording every site, its number of
+observations, and the `verywise` version its payload was built with. The
+aggregator never sees residuals, so it cannot estimate the smoothness that
+cluster-wise corrections need: pass a known `fwhm` (e.g. from one site's own
+analysis) to use `"mcz"` or `"rft"`. See
+[Choosing a multiple testing correction](09-multiple-testing-correction.html).
 
 #### Tuning the variance-ratio search
 
@@ -124,3 +133,8 @@ federated case:
   over sites and so cannot inspect collinearity directly. If a run reports that
   the aggregate design is not positive-definite under any $\lambda$, try
   `ridge = 1e-6`.
+
+## References
+
+::: {#refs}
+:::

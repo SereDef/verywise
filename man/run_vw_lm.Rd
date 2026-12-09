@@ -327,8 +327,9 @@ observation-level inverse probability of attrition weights, \verb{se_type = "rob
 equations of Robins, Rotnitzky & Zhao (1995) with an independence working
 correlation: for a linear model these estimate the same fixed effects as a
 linear mixed model. The sandwich ignores that the weights were estimated,
-which usually makes it slightly conservative. See
-\code{vignette("03-run-vw-lmm")} for when weighting is needed at all.
+which usually makes it slightly conservative. See the article "Weights,
+selection and dropout" on the package website for when weighting is needed
+at all, and which estimator fits which kind of weight.
 
 \strong{Weights and permutation:}
 With \code{weights} and \code{mtc = "tfce"}, the residuals are permuted while the

@@ -1,15 +1,13 @@
 ---
 title: "Get ready - step 1: Installation and system requirements"
 author: "Serena Defina"
-date: "`r Sys.Date()`"
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
 ---
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
-```
 
 ## Installation
 
@@ -17,10 +15,12 @@ We are planning to submit `verywise` to [CRAN](https://cran.r-project.org/) soon
 
 In the meantime, you can install the development version of `verywise` from [GitHub](https://github.com/) using either [`pak`](https://pak.r-lib.org/) or [`devtools`](https://devtools.r-lib.org/) (provided these packages are already installed on your system).
 
-## {.tabset .unlisted .unnumbered}
+::: {.panel-tabset}
 
 ### using `pak`
-```{r install-pak, eval = FALSE}
+```{r}
+#| label: install-pak
+#| eval: false
 # Install pak (if not there yet)
 if (!requireNamespace("pak"))
   install.packages('pak')
@@ -30,7 +30,9 @@ pak::pak("SereDef/verywise")
 ```
 
 ### using `devtools`
-```{r install-devtools, eval = FALSE}
+```{r}
+#| label: install-devtools
+#| eval: false
 # Install devtools (if not there yet)
 if (!requireNamespace("devtools"))
   install.packages('devtools')
@@ -39,13 +41,15 @@ if (!requireNamespace("devtools"))
 devtools::install_github("SereDef/verywise")
 ```
 
-## {-}
+:::
 
 This will also download a few other R packages that are needed, so give it a teensy-weensy little minute to do its thing. 
 
 Finally, you can attach the package in your session, to make it easier to use:
 
-```{r setup, eval = FALSE}
+```{r}
+#| label: setup
+#| eval: false
 library(verywise)
 ```
 
@@ -53,7 +57,7 @@ library(verywise)
 
 In order for `verywise` to run smoothly, you will need:
 
--  **`R`** (version \>= **4.0**) installed.
+-  **`R`** (version \>= **4.1**) installed.
 -  [**FreeSurfer**](https://surfer.nmr.mgh.harvard.edu/) installed.
 - A **Unix system**: currently, `verywise` works on macOS and on most Linux distributions, but <ins>*not on Windows*</ins>. This is because we rely on functions from the FreeSurfer suite which require Unix.
 
@@ -71,12 +75,13 @@ Here is a quick summary of what needs to happen:
 1. Download and install FreeSurfer ([instructions](https://surfer.nmr.mgh.harvard.edu/fswiki/DownloadAndInstall)).
 2. Request a FreeSurfer license [here](https://surfer.nmr.mgh.harvard.edu/registration.html).
 3. (Optionally) set up the FreeSurfer environment variables (`FREESURFER_HOME` and `SUBJECTS_DIR`) by adding the following lines to your shell configuration file (e.g., `~/.bashrc` or `~/.zshrc`):
-``` {sh, eval = FALSE}
+```sh
 export FREESURFER_HOME=/path/to/freesurfer
 source $FREESURFER_HOME/SetUpFreeSurfer.sh
 
 export SUBJECTS_DIR=/path/to/subjects_directory
 ```
 
-## {-}
+---
+
 Next article: [Preparing your data for `verywise`](01-format-data.html)

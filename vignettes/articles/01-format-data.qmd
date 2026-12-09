@@ -1,15 +1,13 @@
 ---
 title: "Get ready - step 2: preparing your data"
 author: "Serena Defina"
-date: "`r Sys.Date()`"
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
 ---
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
-```
 
 The `verywise` package was specifically developed to handle **complex datasets**, with *multiple cohorts/sites/scanners* as well as *repeated neuro-imaging measures*. In order to run such bussin analyses however, you will need to prepare two data inputs:
 
@@ -22,22 +20,18 @@ In this article we describe how the software expects the input data directory to
 
 Here is an example of a typical `verywise` input directory:
 
-```{r, echo = FALSE}
-#| fig.alt: >
-#|   Example of a verywise input directory structure.
-knitr::include_graphics("img/01-folder-structure.png", dpi=200)
-```
+![](img/01-folder-structure.png){fig-alt="Example of a verywise input directory structure." width="100%"}
 
 This is also what you will see if you use our data simulation functions (see tutorial [here](02-simulate-data.html)). <ins>Note</ins>: the phenotype file does not *need* to be inside the same folder as the neuroimaging data, but we placed it in there to keep things tidy.
 
-If you have more than one neuroimaging "site" (or "cohort" or dataset, however you want to call it), then **each site should have it's own folder**. Inside each site folder you should have one sub-folder for each individual measurement (or "session"). These sub-folders should follow the [BIDS convention](https://bids.neuroimaging.io/), so for example: `sub-47_ses-03` will have the 3rd measurement of subject #47. Inside each sub-folder `verywise` expects to find (at a minimum) a "surf" directory, where the FreeSurfer output for that subject-session is stored.
+If you have more than one neuroimaging "site" (or "cohort" or dataset, however you want to call it), then **each site should have its own folder**. Inside each site folder you should have one sub-folder for each individual measurement (or "session"). These sub-folders should follow the [BIDS convention](https://bids.neuroimaging.io/), so for example: `sub-47_ses-03` will have the 3rd measurement of subject #47. Inside each sub-folder `verywise` expects to find (at a minimum) a "surf" directory, where the FreeSurfer output for that subject-session is stored.
 
 If you have run FreeSurfer correctly (see next section), this should be already all set up for you.
 
 ## Preparing your brain data
 
 To obtain the brain surface data, you should first run your structural MRI data files through FreeSurfer's cortical reconstruction process. In a nutshell, this can be done using the command:
-``` {sh, eval=FALSE}
+```sh
 recon-all -s <subject-id> -qcache
 ```
 
@@ -58,13 +52,9 @@ In `verywise`, we expect the phenotype data to be some kind of tabular data stru
 
 The phenotype data can be either stored in a file (supported file types: `.rds`, `.csv`, `.sav`, `.txt`), or it can be an object loaded in memory. 
 
-Either way, it should it should look something like this: 
+Either way, it should look something like this: 
 
-```{r, echo = FALSE}
-#| fig.alt: >
-#|   Example of a phenotype data frame.
-knitr::include_graphics("img/01-pheno-structure.png", dpi=200)
-```
+![](img/01-pheno-structure.png){fig-alt="Example of a phenotype data frame." width="100%"}
 
 Some important characteristics of the phenotype data that we need to point out, so we can remain friends:
 
@@ -76,7 +66,7 @@ If necessary, you can convert your data from "wide" to long format using a varie
 ### Essential columns and naming conventions 
 The phenotype data content will vary, of course, depending on what variables are of interest / needed in your analysis. 
 
-The only requirement is that the phenotype must always include a **folder ID** column (by default, this is expected to be called `folder_id`). This column is important because it specifies link between the phenotype data to the (correct) brain surface data file. It should contain the *relative path* to the subject-session sub-folders inside your neuroimaging data directory (or `subj_dir`). 
+The only requirement is that the phenotype must always include a **folder ID** column (by default, this is expected to be called `folder_id`). This column is important because it links the phenotype data to the (correct) brain surface data file. It should contain the *relative path* to the subject-session sub-folders inside your neuroimaging data directory (or `subj_dir`). 
 
 For example, if your repeated measurement analysis includes only one site, the `folder_id` column could look like `"sub-001_ses-baseline", "sub-001_ses-F1", "sub-002_ses-baseline"...`. 
 
@@ -89,13 +79,14 @@ Note that no duplicates or missing values are allowed in the `folder_id` column.
 ### Multiple imputation support
 Now something fairly dope: the phenotype data object can also be an **imputed dataset**.
 
-`verywise` supports several of the most common multiple imputation data formats in R, including the outputs of `mice`, `mi`, `Amelia`, and `missForest`. This can also simply be a *list of data.frames*, where each data.frame corresponds to a single imputed dataset.
+`verywise` supports several of the most common multiple imputation data formats in R, including the outputs of `mice`, `mi`, `Amelia`, and `missForest` (see `?imp2list`). This can also simply be a *list of data.frames*, where each data.frame corresponds to a single imputed dataset.
 
 Note that each dataset in the set must have identical dimensions, and contain all the required columns (including the `folder_id`).
 
-When using imputed data, `verywise` will automatically run the vertex-wise analysis on each imputed dataset separately, and then pool the results together using Rubin's rules.
+When using imputed data, `verywise` will automatically run the vertex-wise analysis on each imputed dataset separately, and then pool the results together using Rubin's rules [@rubin1987], with the Barnard-Rubin small-sample degrees of freedom [@barnard1999]. The brain data themselves are never imputed: the *missing-data pattern* (which rows are complete on the model variables) must be the same in every imputed dataset.
 
-## {-}
+---
+
 Optional read: [Simulate data for `verywise`](02-simulate-data.html) 
 
 Next article: [Run a vertex-wise linear mixed model](03-run-vw-lmm.html)

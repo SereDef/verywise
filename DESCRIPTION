@@ -54,7 +54,7 @@ Imports:
     rlang,
     yaml
 SystemRequirements: Unix (not supported on Windows), FreeSurfer (for some functionality)
-Config/Needs/website: rmarkdown
+Config/Needs/website: quarto, rmarkdown
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3

@@ -1,19 +1,17 @@
 ---
 title: "Run many `verywise` analyses in parallel (on SLURM)"
 author: "Serena Defina"
-date: "`r Sys.Date()`"
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
 ---
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
-```
 
 ## Define a job array 
 
-The `run_vw_*()"` functions in `verywise` are designed to run **one** vertex-wise analysis: i.e. a single model in one hemisphere. 
+The `run_vw_*()` functions in `verywise` are designed to run **one** vertex-wise analysis: i.e. a single model in one hemisphere. 
 
 However, in practice, you are probably interested in both hemispheres, and possibly you'd like to assess multiple models (i.e. looking a more than one brain outcome, or at more than one set of predictors and so on). 
 
@@ -32,7 +30,8 @@ The exact content of `analysis.R` will depend on your study, but the basic struc
 
 <ins>Step 1</ins>: define paths and **constants**. These are things that will be the same across all the analyses (note: you don't really *need* to set these up as variables, but I think it makes the code cleaner and easier to maintain, and I am in charge here so we do this how I like it).
 
-```{r, eval = FALSE}
+```{r}
+#| eval: false
 # Load verywise
 library(verywise)
 
@@ -58,7 +57,8 @@ random_effects <- '(1 | id)'
   
 We will define these values in the SLURM job script below (be patient).
 
-```{r, eval = FALSE}
+```{r}
+#| eval: false
 # Get SLURM parameters ------------------------------------------------------------
 
 analysis_id <- as.integer(Sys.getenv('SLURM_ARRAY_TASK_ID', unset = 1))
@@ -75,7 +75,8 @@ The base R function `expand.grid()` is a useful way to create such a grid of all
 
 <ins>Step 4</ins>: We then use the `analysis_id` variable to select one specific parameter combination (i.e. a row in the grid) and use that to define the analysis.
 
-``` {r, eval = FALSE}
+```{r}
+#| eval: false
 # Define parameter space ==========================================================
 
 hemis <- c('lh','rh')
@@ -98,7 +99,8 @@ model_spec <- as.formula(paste(outc, '~ age', params$mode, 'sex +', covariates, 
 
 <ins>Step 5</ins>: Run the model with the selected combination of parameters, for example:
 
-```{r, eval = FALSE}
+```{r}
+#| eval: false
 # Run analysis --------------------------------------------------------------------
 
 output <- run_vw_lmm(formula = model_spec,
@@ -120,13 +122,13 @@ rows in `param_grid` (or a subset of them)
 - which R script to run (e.g. our `analysis.R`)
 - (optionally) you can also control other aspects, e.g. set a time limit, logs, and email notifications
 
-``` {sh, eval = FALSE}
+```sh
 #!/bin/bash
 
 #SBATCH --job-name=verywise_job_array
 #SBATCH --array=1-12 # 12 models in total (see above)
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=64    # NOTE R limit parallel processes = 124
+#SBATCH --cpus-per-task=64    # NOTE: R allows ~125 parallel workers at most
 #SBATCH --time=1-00:00:00     # 1 day time limit, just to be on the safe side
 #SBATCH --error=logs/analysis_%a
 #SBATCH --output=logs/analysis_%a
@@ -179,7 +181,7 @@ Simple models with a moderate number of fixed effects and a single random term o
 Say you got greedy. You are running several high-resolution LMM models with many parameters (e.g. > 15), a complex random effect structure (e.g. multiple correlated random effects and > 10.000 groups), in a multiple imputation setting (e.g. with 30 datasets). 
 Even with a good parallel set up (e.g. I tried this with 64 workers on my hands), you can expect such analyses to take a 1 or 2 days to finish running. 
 
-Here are a few tricks can help mantaining speed even when scaling up to large analysis batches.
+Here are a few tricks that can help maintain speed even when scaling up to large analysis batches.
 
 ### Avoid implicit parallelization
 
@@ -188,7 +190,7 @@ can interfere with the explicit parallelization used by `verywise` and actually 
 
 To avoid this problem, it is best to disable implicit threading. You can do so, for example by setting the following environment variables in your shell or in your SLURM job script (before calling `Rscript [...]`):
 
-``` {sh, eval = FALSE}
+```sh
 export OPENBLAS_NUM_THREADS=1
 export OMP_NUM_THREADS=1
 export MKL_NUM_THREADS=1
@@ -197,16 +199,17 @@ export NUMEXPR_NUM_THREADS=1
 ```
 
 ### Number of cores and chunk size 
-Using more cores will not always get you faster analyses. Using a very large number of cores (e.g. **> 120**) may instead cause worker startup and scheduling issues on some systems (e.g. addionally you may run into R parallel processes limits).
+Using more cores will not always get you faster analyses. Using a very large number of cores (e.g. **> 120**) may instead cause worker startup and scheduling issues on some systems (additionally, R itself allows only about 125 connections, hence parallel workers).
 
-Internally, verywise spits the job into "chunks" (i.e. groups of vertices) that are independently run in parallel. You can further optimize the speed of your analyses by picking a smart chunk size: e.g. by splitting the size of your template of choice by the number of cores available, and then further divide this number so that the chunks remain reasonably small (1000-2000 max) to avoid bottlenecks and memory issues. 
+Internally, verywise splits the job into "chunks" (i.e. groups of vertices) that are independently run in parallel. You can further optimize the speed of your analyses by picking a smart chunk size: e.g. by splitting the size of your template of choice by the number of cores available, and then further divide this number so that the chunks remain reasonably small (1000-2000 max) to avoid bottlenecks and memory issues. 
 
 ### Precompute and re-use the super-subject matrix
 If you find yourself running multiple analyses on the same dataset (i.e. *same hemisphere* and *same brain measure*), you can save some computation time by precomputing the "super-subject matrix" only once, and re-using it across all your analyses.
 
 This is especially helpful when you are fitting many alternative model specifications to the same imaging data.
 
-```{r, eval = FALSE}
+```{r}
+#| eval: false
 library(verywise)
 
 pheno <- readRDS("/path/to/phenotype_clean.rds")
@@ -239,13 +242,18 @@ Once the model behaves as expected, rerun the final analysis on the high-resolut
 
 ### Derivative checks are off by default
 
-`run_vw_lmm()`, `run_vw_slowlmm()` and `run_voxw_lmm()` use `lmm_control = lmerControl(calc.derivs = FALSE)` by default. This skips the derivative-based convergence checks and cuts ~20% of computation time.
+`run_vw_lmm()`, `run_vw_slowlmm()` and `run_voxw_lmm()` use `lmm_control = lmerControl(calc.derivs = FALSE)` by default. This skips the finite-difference gradient and Hessian computed after each fit to double-check convergence, which saves time without changing the estimates or their standard errors.
 
 During model development, diagnostics are often more valuable than a speed-up: consider turning the checks back on with `lmm_control = lmerControl()` until you are confident that the model behaves well. See [this article](07-model-fit-comparison.html) for more information on model convergence and fit. 
 
-### Center and scale continuous predictors.
+### Center and scale continuous predictors
 
-Convergence is generally easier when all continuous predictors are on a comparable numerical scale. s
+Convergence is generally easier when all continuous predictors are on a comparable numerical scale. Centering also makes intercepts (and, with random slopes, the random-intercept variance and ICC) refer to a meaningful value of the predictor.
 
-## {-}
+### Consider `run_vw_fastlmm()`
+
+If a single random intercept (e.g. `(1 | id)`) describes your design, `run_vw_fastlmm()` solves all vertices in closed form and is several times faster than `run_vw_lmm()` (more so at high resolution and with large samples). See [this article](03-run-vw-lmm.html#run_vw_fastlmm).
+
+---
+
 Next article: [Inspect and *visualize* verywise results](05-visualize-results.html)

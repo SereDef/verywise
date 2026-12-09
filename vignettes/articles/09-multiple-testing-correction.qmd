@@ -1,18 +1,13 @@
 ---
 title: "Choosing a multiple testing correction"
 author: "Serena Defina"
-date: "`r Sys.Date()`"
-editor_options:
-  markdown:
-    wrap: 72
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
 ---
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
-```
 
 A whole-brain analysis fits one model per vertex. At `fsaverage` resolution
 that is 163,842 tests per hemisphere, so at an uncorrected $\alpha$ = 0.05 you would
@@ -24,8 +19,8 @@ what they promise, what they assume, and what you are allowed to say about the r
 
 |            | unit of inference | error rate | null distribution | main assumption |
 |------------|-------------------|------------|-------------------|-----------------|
-| **`"mcz"`**  | cluster | FWE | Monte Carlo simulation of a smooth Gaussian field | smoothness matches the simulated FWHM, and is uniform |
-| **`"rft"`**  | cluster | FWE | closed-form Gaussian random field theory | high threshold, sufficient and uniform smoothness |
+| **`"mcz"`**  | cluster | FWE | Monte Carlo simulation of a smooth Gaussian field | Gaussian spatial autocorrelation, uniform smoothness, matching the estimated FWHM |
+| **`"rft"`**  | cluster | FWE | Gaussian random field approximation | as `"mcz"`, plus a high enough threshold and smoothness for the approximation |
 | **`"fdr"`**  | vertex  | FDR | parametric, per vertex | p-values are valid |
 | **`"tfce"`** | vertex  | FWE | permutation of your own data | observations are exchangeable under the null |
 
@@ -46,7 +41,7 @@ Repeat after me: *clusters do not localize*. This one is easy to overlook.
 
 A significant `"mcz"` or `"rft"` cluster licenses only the claim: "there is some signal *somewhere* in 
 this blob". It does not say which vertex, and with a liberal cluster-forming threshold a blob can span
-several anatomical regions, at which point the claim carries very little information (Woo, Krishnan & Wager, 2014).
+several anatomical regions, at which point the claim carries very little information [@woo2014].
 
 That is why `mcz_thr = 30` (p < 0.001) is set as default here rather than something more permissive. 
 
@@ -63,13 +58,15 @@ Note, however that not every analysis function offers all strategies:
 
 | function | model | `mtc` options | default |
 |----------|-------|---------------|---------|
-| [`run_vw_lm`](08-run-vw-lm.html)     | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
+| [`run_vw_lm`](08-run-vw-lm.html)     | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"`¹ | `"mcz"` |
 | [`run_vw_lmm`](03-run-vw-lmm.html)   | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-| `run_vw_fastlmm`                     | linear mixed model with 1 random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"` | `"mcz"` |
-| `run_vw_slowlmm`                        | linear mixed model, no template refit | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+| [`run_vw_fastlmm`](03-run-vw-lmm.html#run_vw_fastlmm) | linear mixed model with 1 random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"`¹ | `"mcz"` |
+| `run_vw_slowlmm`                     | linear mixed model, `lmer()` from scratch at every vertex | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
 | [`run_vw_meta`](06-run-vw-meta-and-fed.html) | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-| [`run_vw_fed_aggr`](06-run-vw-meta-and-fed.html) | federated / distributed linear mixed model | `"fdr"` only | `"fdr"` |
+| [`run_vw_fed_aggr`](06-run-vw-meta-and-fed.html) | federated / distributed linear mixed model | `"fdr"`; `"mcz"`, `"rft"` only if you supply `fwhm` | `"fdr"` |
 | `run_voxw_lmm`                       | voxel-wise linear mixed model | `"fdr"` only — no `mtc` argument | `"fdr"` |
+
+¹ Not with robust standard errors (`run_vw_lm(se_type = "robust")`) or participant weights (`run_vw_fastlmm(weights = )`).
 
 Three things to take from this table.
 
@@ -80,25 +77,28 @@ null at a sensible cost — see [below](#which-models-can-be-permuted).
 that FreeSurfer only ships for `fsaverage`, so at a lower-resolution template it cannot run and `"rft"` is
 used instead — see [below](#mcz-fallback).
 
-**Two pipelines offer `"fdr"` only, for different reasons.** `run_voxw_lmm` works on volumes, and the
+**Two pipelines are (mostly) limited to `"fdr"`, for different reasons.** `run_voxw_lmm` works on volumes, and the
 cluster-wise machinery here is surface-based (`mris_fwhm` and `mri_surfcluster`), so it applies FDR and
 takes no `mtc` argument at all. `run_vw_fed_aggr` never sees individual-level data: each site sends only
 sufficient statistics ($X'X$, $X'Y$, $Y'Y$ and group sums), which leaves no residuals to estimate a
-smoothness from and nothing to permute. Both would need work beyond the aggregation step itself; see
-`vignette("06-run-vw-meta-and-fed")`.
+smoothness from and nothing to permute. If you know the smoothness (e.g. from a site's own analysis), pass
+it as `fwhm` to enable `"mcz"` and `"rft"`; see the [federated analysis article](06-run-vw-meta-and-fed.html).
 
 ## `"mcz"` — FreeSurfer Monte Carlo simulations
 
 The default. Cluster-extent inference, where the null distribution of cluster
 size comes from FreeSurfer's pre-computed simulations of smooth Gaussian noise
-on the cortical surface (Hagler, Saygin & Sereno, 2006; Greve & Fischl, 2018).
+on the cortical surface [@hagler2006; @greve2018].
 
-```{r mcz, eval=FALSE}
+```{r}
+#| label: mcz
+#| eval: false
 run_vw_lm(..., mtc = "mcz", mcz_thr = 30, cwp_thr = 0.025)
 ```
 
 * `mcz_thr` is the cluster-forming threshold as $-10 \log_{10}(p)$, so `30`
   means p < 0.001. Only the values FreeSurfer ships tables for are accepted.
+  Which ones are safe depends on your measure, see [below](#is-mcz-safe-for-my-measure).
 * `cwp_thr` is the cluster-wise p-value threshold. Use `0.025` when you analyze
   both hemispheres (a Bonferroni correction for the two tests). Anything in
   [0, 0.05] is accepted; `0` reports every cluster, unpruned.
@@ -108,17 +108,31 @@ run_vw_lm(..., mtc = "mcz", mcz_thr = 30, cwp_thr = 0.025)
   (`cache` is FreeSurfer's own name for the cached simulations). See
   [Output files](#output-files).
 
+### Is `"mcz"` safe for my measure? {#is-mcz-safe-for-my-measure}
+
+@greve2018 tested FreeSurfer's cluster-wise correction on real data with random group labels, where nothing should be found. With Monte Carlo simulations the family-wise error rate was about 10% (instead of 5%) for **thickness**, and 20-30% for **surface area and volume**, with permutation staying close to the nominal 5%. A cluster-forming threshold of p < 0.05 was clearly unsafe (about 20% even for thickness). The cause is that the spatial autocorrelation of anatomical data has heavier tails than the Gaussian shape the simulations assume.
+
+Their recommendations, translated to `verywise` arguments:
+
+| measure | safe settings |
+|---|---|
+| thickness | `mcz_thr = 30` (p < 0.001), or `mcz_thr = 23` (p < 0.005) if the estimated FWHM is above 10 mm |
+| volume | as thickness, but prefer `"tfce"` |
+| surface area | `"tfce"` if your model allows it; otherwise `mcz_thr = 30` **and** an FWHM above 10 mm |
+
+`"tfce"` builds its null by permuting your own data, so it makes no assumption about the shape of the spatial autocorrelation. It is available in `run_vw_lm` and `run_vw_fastlmm`. For the `lme4` pipelines, consider `run_vw_fastlmm` if a single random intercept describes your design, or use `mcz_thr = 40` (p < 0.0001). Their study used 20 participants per analysis; the estimated FWHM of your run is in the model summary.
+
 ### When there is no simulation table {#mcz-fallback}
 
 The tables live under
 `$FREESURFER_HOME/average/mult-comp-cor/<fs_template>/<hemi>/cortex/fwhmNN/<sign>/thNN/mc-z.csd`,
 and FreeSurfer ships them for `fsaverage` only (at integer FWHM 1-30 and the six
-thresholds above). So a run at `fsaverage5`, or at a smoothness outside that
+thresholds above). So a run at any other template (including `fsaverage6`), or at a smoothness outside that
 range, has nothing to look up.
 
 Rather than quietly skipping the correction you asked for, `verywise`
-**substitutes `"rft"`**, which needs no tables and answers the same
-cluster-level question. You get a message when it happens:
+**substitutes `"rft"`**, which needs no tables and approximates the same
+cluster-level correction. You get a message when it happens:
 
 ```
 ! No Monte Carlo simulation table for fsaverage5 at smoothness 7, so "mcz"
@@ -143,11 +157,14 @@ above; the lookup will find them.
 
 ## `"rft"` — random field theory
 
-The same cluster-level inference, but the null distribution of cluster size is
-derived analytically from the estimated smoothness (Worsley et al., 1996) rather than
-simulated.
+The same cluster-level inference, but the null distribution of cluster size comes from
+a Gaussian random field approximation [@worsley1996], computed by `mri_surfcluster`
+from the estimated smoothness, rather than from simulations. @hagler2006 validated it
+against Monte Carlo simulations on the cortical surface.
 
-```{r rft, eval=FALSE}
+```{r}
+#| label: rft
+#| eval: false
 # Works at fsaverage5, where "mcz" cannot
 run_vw_lm(..., fs_template = "fsaverage5", mtc = "rft")
 ```
@@ -162,16 +179,39 @@ The practical difference is portability:
   the same names `"mcz"` uses with `grf` in place of `cache`, so both can sit in
   one output directory. See [Output files](#output-files).
 
-> RFT is a **convenience and portability** win over `"mcz"`, not an accuracy one: both assume 
-Gaussianity and *stationary* (uniform) smoothness. Cortical surfaces are not stationary. Also, the
-approximation is known to run **anti-conservative at low smoothness**, so if `mris_fwhm` reports a 
-small FWHM, treat RFT clusters with more suspicion than MCZ ones.
+> RFT is a **convenience and portability** win over `"mcz"`, not an accuracy one. Both assume
+Gaussian, stationary (uniform) smoothness, which cortical data do not quite have, so the
+caveats [above](#is-mcz-safe-for-my-measure) apply to it too. On top of that it is an
+approximation: with Gaussian data it tends to be conservative at low smoothness, while
+heavy-tailed data push it the other way.
+
+Coarse templates deserve a word of caution. The approximation treats the surface as
+continuous, which works when the smoothness spans several vertices. Average spacing
+between neighbouring vertices:
+
+| template | vertices | spacing |
+|---|---|---|
+| `fsaverage` | 163,842 | 0.7 mm |
+| `fsaverage6` | 40,962 | 1.5 mm |
+| `fsaverage5` | 10,242 | 2.9 mm |
+| `fsaverage4` | 2,562 | 5.7 mm |
+| `fsaverage3` | 642 | 10.6 mm |
+
+With a typical FWHM of 10-15 mm, `fsaverage3` and `fsaverage4` are too coarse for
+cluster-wise results to mean much: use them to tune a model, not to report it.
 
 ## `"fdr"` — false discovery rate
 
-Benjamini-Hochberg (Benjamini & Hochberg, 1995), applied across all analysed vertices.
+Benjamini-Hochberg [@benjamini1995], applied per term and per hemisphere, over the vertices of the template's
+**cortex mask**. Using the cortex rather than "the vertices that were analysed" keeps the number
+of tests the same across models and samples, so the adjusted p-values are comparable between runs.
+Cortex vertices that could not be analysed count as p = 1, and vertices outside the cortex
+(the medial wall) are written as q = 1, i.e. not significant. FDR is controlled per
+hemisphere; if you want a single FDR over both, adjust the two `.p.mgh` maps together yourself.
 
-```{r fdr, eval=FALSE}
+```{r}
+#| label: fdr
+#| eval: false
 run_vw_lm(..., mtc = "fdr")
 ```
 
@@ -185,18 +225,24 @@ guarantee, or as a cheap sanity check alongside something stricter.
 ## `"tfce"` — threshold-free cluster enhancement
 
 Every cluster-extent method forces you to pick one cluster-forming threshold,
-and then shows you only what survives it. TFCE (Smith & Nichols, 2009) removes that choice:
+and then shows you only what survives it. TFCE [@smith2009] removes that choice:
 it integrates cluster support over *all* thresholds, so a vertex earns credit
 for sitting in a large cluster at a low threshold **or** a small cluster at a
 high one.
 
 $$TFCE(v) = \int e(h)^E \, h^H \, dh$$
 
-where $e(h)$ is the size of the cluster containing vertex $v$ at height $h$.
+where $e(h)$ is the extent of the cluster containing vertex $v$ at height $h$. In `verywise` the extent is
+the **number of vertices** in the cluster (not its area in mm²). On the `fsaverage` icosahedron vertices
+are spread fairly evenly over the sphere, so the two are roughly proportional. Positive and negative
+effects are enhanced separately, and the integral is a sum over `n_steps` heights from 0 to the
+map's maximum (as in PALM).
 
 How to use it: 
 
-```{r tfce, eval=FALSE}
+```{r}
+#| label: tfce
+#| eval: false
 run_vw_lm(
   formula = vw_thickness ~ age + sex + site,
   ...,
@@ -215,14 +261,16 @@ What you get:
 * **A null from your data, not from an assumed field.** This matters: parametric
   cluster inference has been shown to inflate the family-wise error rate
   substantially in some settings, while permutation stayed at the nominal level
-  (Eklund, Nichols & Knutsson, 2016; Hayasaka & Nichols, 2003).
+  [@eklund2016; @hayasaka2003; @greve2018].
 
 What you pay: 
 
 This thing takes time. Unlike the other corrections, TFCE costs a **full permutation run per term**, so
 `verywise` does not do it for all terms by default. Name the ones you care about:
 
-```{r tfce-terms, eval=FALSE}
+```{r}
+#| label: tfce-terms
+#| eval: false
 tfce_control(terms = c("age", "sexMale"))
 ```
 
@@ -232,7 +280,9 @@ terms (`educationMid`, `educationHigh`), not one).
 
 ### Other settings
 
-```{r tfce-control, eval=FALSE}
+```{r}
+#| label: tfce-control
+#| eval: false
 tfce_control(
   terms   = "age",  # required: which term(s) to correct
   nperm   = 1000,   # permutations per term
@@ -240,15 +290,21 @@ tfce_control(
   E       = 1,      # cluster-extent exponent
   H       = 2,      # height exponent
   n_steps = 100,    # integration steps
-  p       = 0.05,   # FWE threshold for the output cluster map
+  p       = 0.025,  # FWE threshold for the output cluster map (see below)
   perm_type = "within_between"   # mixed models only, see below
 )
 ```
 
 `nperm` sets a floor on the p-values you can observe: with `nperm`
-permutations the smallest possible p-value is $1/(nperm+1)$. So `nperm =
-1000` resolves p = 0.05 comfortably, while `nperm = 20` cannot
+permutations the smallest possible p-value is $1/(nperm+1)$ [@phipson2010]. So `nperm =
+1000` resolves p = 0.025 comfortably, while `nperm = 20` cannot
 (`tfce_control()` warns if you ask for the impossible).
+
+**Why `p = 0.025`?** Each hemisphere is a separate run with its own permutation null, so the
+FWE is controlled per hemisphere. The default 0.025 is the Bonferroni correction for the two
+hemispheres, which keeps the whole-brain FWE at or below 0.05 (just like `cwp_thr = 0.025` for
+the cluster-wise methods). Use `p = 0.05` if you only analyse one hemisphere. Only the cluster
+map uses `p`: the `tfce_p` and `maxt_p` maps are per-hemisphere FWE p-values, whatever `p` is.
 
 The defaults `E = 1, H = 2` are the convention for surface (2-dimensional)
 data, as opposed to `E = 0.5, H = 2` for 3-dimensional volumes.
@@ -257,7 +313,9 @@ data, as opposed to `E = 0.5, H = 2` for 3-dimensional volumes.
 
 The permutation null is saved, so changing the threshold is instant:
 
-```{r rethreshold, eval=FALSE}
+```{r}
+#| label: rethreshold
+#| eval: false
 vw_tfce_threshold(
   res_dir = "/path/to/output",
   hemi = "lh", measure = "thickness", term = "age",
@@ -289,7 +347,9 @@ the FreeSurfer surface file (a few seconds at `fsaverage`, which has ~327k
 triangles). The result depends only on the template and hemisphere, never on
 your data, so it is cached under
 
-```{r cache, eval=FALSE}
+```{r}
+#| label: cache
+#| eval: false
 tools::R_user_dir("verywise", "cache")
 ```
 
@@ -324,9 +384,12 @@ changes the covariance structure and inflates the error rate.
 
 `run_vw_fastlmm` handles this with **restricted permutation**: it only makes
 moves that preserve the dependence its grouping factor induces
-(Winkler et al., 2014).
+[@winkler2015]. Residuals of the reduced model are permuted, following the
+Freedman-Lane scheme that `run_vw_lm` uses too [@winkler2014].
 
-```{r perm, eval=FALSE}
+```{r}
+#| label: perm
+#| eval: false
 tfce_control(terms = "age", perm_type = "within_between")
 ```
 
@@ -349,7 +412,10 @@ For the mixed model the variance ratio is estimated once, from the real data,
 and then held fixed across permutations rather than re-estimated inside each
 one. The null hypothesis concerns the fixed effect, so the covariance structure
 is a nuisance parameter: conditioning on its estimate is both standard in
-permutation testing and what keeps the cost manageable.
+permutation testing and what keeps the cost manageable. (To be exact, permuted
+maps use the variance ratio rounded to a small set of bins, which makes no
+practical difference.) For between-subject terms with very unbalanced numbers of
+visits, few whole-participant swaps are possible, so the null distribution is coarser.
 
 ## Output files, and how to read them {#output-files}
 
@@ -418,8 +484,7 @@ so the claim you are licensed to make is about the blob, not its parts.
 Four things worth stating, because each is a plausible misreading:
 
 **`.tfce.mgh` is not a p-value, and not comparable between runs.** Its scale
-depends on `E`, `H` and `n_steps`, and on the number of integration steps the
-observed maximum happened to produce. Do not threshold it, and do not report it
+depends on `E`, `H`, the step size (the map's maximum divided by `n_steps`) and the mesh. Do not threshold it, and do not report it
 as an effect size. Threshold `.tfce_p.mgh` and plot `.coef.mgh`.
 
 **`tfce_p` cannot go below $1/(nperm+1)$.** With `nperm = 1000` the floor is
@@ -439,7 +504,9 @@ means the evidence is in the extent, not in any single vertex.
 corrected p-value are properties of the permutation null, so re-thresholding
 re-reads the saved `.tfce.perm.rds` and rewrites `.tfce.sig.ocn.mgh` alone:
 
-```{r rethreshold-outputs, eval=FALSE}
+```{r}
+#| label: rethreshold-outputs
+#| eval: false
 vw_tfce_threshold(res_dir, hemi = "lh", measure = "thickness",
                   term = "age", p = 0.01)
 ```
@@ -449,12 +516,15 @@ vw_tfce_threshold(res_dir, hemi = "lh", measure = "thickness",
 `plot_vw_map()` always plots `.coef.mgh` and uses the correction only to decide
 which vertices to *show*:
 
-```{r plotting-files, eval=FALSE}
+```{r}
+#| label: plotting-files
+#| eval: false
 threshold = "cws"          # any *.sig.ocn.mgh present (cluster-wise)
 threshold = "cws_mcz"      # specifically *.cache.th30.abs.sig.ocn.mgh
 threshold = "cws_rft"      # specifically *.grf.th30.abs.sig.ocn.mgh
 threshold = "fdr < 0.05"   # *.fdr.mgh
 threshold = "tfce < 0.05"  # *.tfce_p.mgh
+threshold = "maxt < 0.05"  # *.maxt_p.mgh
 ```
 
 See [Visualizing results](05-visualize-results.html) for the full argument.
@@ -466,6 +536,23 @@ See [Visualizing results](05-visualize-results.html) for the full argument.
 merely requested — see the [`"mcz"` fallback](#mcz-fallback)), alongside the
 smoothness estimate, the thresholds, and per-cluster or per-term summaries. It
 is the file to check when you come back to an output directory months later.
+
+## Smoothness for mixed models {#smoothness-mixed-models}
+
+`"mcz"` and `"rft"` need the smoothness (FWHM) of the noise behind your statistic, which
+`verywise` estimates from the model residuals with `mris_fwhm`. For mixed models there are
+two kinds of noise: a participant's stable, person-specific anatomy (smooth, spread over large
+areas) and the visit-to-visit noise (much less smooth).
+
+* A **between-subject** term (e.g. sex) is estimated by comparing people, so both kinds of noise drive it.
+* A **within-subject** term (e.g. change with age) is estimated by comparing visits of the same person, so the stable part cancels out.
+
+Smoothness is estimated once per model, so one choice has to serve all terms. `verywise` uses the
+**marginal** residuals ($y - X\hat\beta$, i.e. without subtracting the random effects): right for
+between-subject terms, and an overestimate of the smoothness for within-subject terms. Overestimating
+the smoothness asks for larger clusters, so it is conservative. (The alternative, conditional residuals,
+would underestimate the smoothness for between-subject terms and make clusters look more surprising than
+they are.)
 
 ## Which should I use?
 
@@ -481,9 +568,11 @@ A short decision guide, in rough order of how often it applies:
    control.
 3. **Expecting a broad, diffuse effect?** `"tfce"`. Cluster-extent methods are
    structurally blind to effects that never cross their threshold.
-4. **Downsampling to tune a model?** `"rft"` (cluster-wise) or `"fdr"`, since
+4. **Surface area or volume?** `"tfce"` where available, otherwise a strict
+   cluster-forming threshold ([see above](#is-mcz-safe-for-my-measure)).
+5. **Downsampling to tune a model?** `"rft"` (cluster-wise) or `"fdr"`, since
    `"mcz"` has no tables below `fsaverage`.
-5. **Want the most sensitive option and can accept the weaker guarantee?**
+6. **Want the most sensitive option and can accept the weaker guarantee?**
    `"fdr"`.
 
 And whatever you pick, report it. All settings actually used are written to
@@ -495,19 +584,21 @@ smoothness estimate and the thresholds, so the run documents itself.
 The plotting functions take a `threshold` argument that matches these
 corrections:
 
-```{r plotting, eval=FALSE}
+```{r}
+#| label: plotting
+#| eval: false
 # Cluster-wise significance, whichever method is present
-plot_vw_map(res_dir, measure = "thickness", stack = "age", threshold = "cws")
+plot_vw_map(res_dir, measure = "thickness", term = "age", threshold = "cws")
 
 # ... or a specific method, when a run produced several
-plot_vw_map(res_dir, measure = "thickness", stack = "age",
+plot_vw_map(res_dir, measure = "thickness", term = "age",
             threshold = "cws_rft")
 
 # Vertex-level thresholds
-plot_vw_map(res_dir, measure = "thickness", stack = "age",
+plot_vw_map(res_dir, measure = "thickness", term = "age",
             threshold = "fdr < 0.05")
 
-plot_vw_map(res_dir, measure = "thickness", stack = "age",
+plot_vw_map(res_dir, measure = "thickness", term = "age",
             threshold = "tfce < 0.05")
 ```
 
@@ -517,35 +608,5 @@ correction only decides which vertices are shown. See
 
 ## References
 
-Benjamini, Y. & Hochberg, Y. (1995). Controlling the false discovery rate: a
-practical and powerful approach to multiple testing. *Journal of the Royal
-Statistical Society B*, 57(1), 289-300.
-
-Eklund, A., Nichols, T.E. & Knutsson, H. (2016). Cluster failure: why fMRI
-inferences for spatial extent have inflated false-positive rates. *PNAS*,
-113(28), 7900-7905.
-
-Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based anatomical
-analysis. *NeuroImage*, 171, 6-14.
-
-Hagler, D.J., Saygin, A.P. & Sereno, M.I. (2006). Smoothing and cluster
-thresholding for cortical surface-based group analysis of fMRI data.
-*NeuroImage*, 33(4), 1093-1103.
-
-Hayasaka, S. & Nichols, T.E. (2003). Validating cluster size inference:
-random field and permutation methods. *NeuroImage*, 20(4), 2343-2356.
-
-Smith, S.M. & Nichols, T.E. (2009). Threshold-free cluster enhancement:
-addressing problems of smoothing, threshold dependence and localisation in
-cluster inference. *NeuroImage*, 44(1), 83-98.
-
-Winkler, A.M., Ridgway, G.R., Webster, M.A., Smith, S.M. & Nichols, T.E. (2014).
-Permutation inference for the general linear model. *NeuroImage*, 92, 381-397.
-
-Woo, C.-W., Krishnan, A. & Wager, T.D. (2014). Cluster-extent based
-thresholding in fMRI analyses: pitfalls and recommendations. *NeuroImage*, 91,
-412-419.
-
-Worsley, K.J., Marrett, S., Neelin, P., Vandal, A.C., Friston, K.J. & Evans, A.C.
-(1996). A unified statistical approach for determining significant signals in
-images of cerebral activation. *Human Brain Mapping*, 4(1), 58-73.
+::: {#refs}
+:::

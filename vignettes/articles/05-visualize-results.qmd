@@ -1,15 +1,13 @@
 ---
 title: "Extracting and visualizing `verywise` results"
 author: "Serena Defina"
-date: "`r Sys.Date()`"
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
 ---
-
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
-```
 
 
 All done with the analyses? That was a handful, you must be hungry for some brain maps.
@@ -44,7 +42,9 @@ You can use these functions in R, but they are Python wrappers, so they will req
 The most common function used is `plot_vw_map()`. It takes a `verywise` results directory, locates the coefficient map for
 a term of interest, optionally applies a threshold, and renders the result on a brain surface either interactively (HTML) or as a PNG. 
 
-```{r plot, eval = FALSE}
+```{r}
+#| label: plot
+#| eval: false
 plot_vw_map(
   res_dir = "/path/to/output",
   term = "age",
@@ -66,8 +66,12 @@ The `threshold` argument controls which parts of the beta map are shown. Common 
 - **`"cws"`**: cluster-wise significant vertices (default), assuming cluster correction was computed during the
   analysis.
 - **`"fdr<0.05"`**: an FDR-corrected significance level, assuming FDR-adjusted p-values were calculated at
-  the analysis stage. Note, use whatever threshold you like (e.g. `"fdr<0.001"`), we'll do the rest. 
+  the analysis stage. Note, use whatever threshold you like (e.g. `"fdr<0.001"`), we'll do the rest.
+- **`"tfce<0.05"`** or **`"maxt<0.05"`**: the vertex-level family-wise error p-values from `mtc = "tfce"`.
+- **`"p<0.001"`**: uncorrected p-values (exploration only).
+- **`"cws_mcz"`** or **`"cws_rft"`**: a specific cluster-wise method, when a run produced both.
 - **A numeric value**, e.g. `0.001`: interpreted as a raw coefficient (absolute) threshold
+- **`NULL`**: no masking at all.
 
 In practice, `"cws"` is often the most interpretable option for final figures, while numeric thresholds can be useful during early
 exploration.
@@ -78,35 +82,17 @@ This can be saved as an HTML file, but often, for manuscripts, reports, or slide
 
 This produces a static image in which all views of the brain are visible at once, which is usually easier to share and reproduce.
 
-```{r, echo = FALSE}
-#| fig.alt: >
-#|   Static output of plot_vw_map(): eight views of the cortical surface (left
-#|   and right lateral, dorsal, anterior, left and right medial, ventral,
-#|   posterior) showing the association between cortical thickness and
-#|   attention score in the Generation R cohort. Significant vertices are
-#|   coloured on a red-to-blue scale from +0.0048 to -0.0048, with
-#|   non-significant vertices left grey.
-knitr::include_graphics("img/05-example-png.png", dpi=200)
-```
+![](img/05-example-png.png){fig-alt="Static output of plot_vw_map(): eight views of the cortical surface (left and right lateral, dorsal, anterior, left and right medial, ventral, posterior) showing the association between cortical thickness and attention score in the Generation R cohort. Significant vertices are coloured on a red-to-blue scale from +0.0048 to -0.0048, with non-significant vertices left grey." width="100%"}
 
 The `title`, `cmap` and colorbar arguments are yours to set, so the same call
 produces a figure you can drop straight into a manuscript. Here is a one-sided
 effect, plotted on the pial surface with a sequential palette and a density
 plot of the coefficient distribution alongside the colorbar:
 
-```{r, echo = FALSE}
-#| fig.alt: >
-#|   Static output of plot_vw_map(): eight views of the cortical surface
-#|   showing the association between cortical surface area and ADHD symptoms.
-#|   The effect is negative throughout, so the colour scale runs from 0 to
-#|   -0.0045 in blues and purples, with non-significant vertices left grey. A
-#|   density plot beside the colorbar shows how the coefficients are
-#|   distributed.
-knitr::include_graphics("img/att.agesqr.area.pial.png", dpi=200)
-```
+![](img/att.agesqr.area.pial.png){fig-alt="Static output of plot_vw_map(): eight views of the cortical surface showing the association between cortical surface area and ADHD symptoms. The effect is negative throughout, so the colour scale runs from 0 to -0.0045 in blues and purples, with non-significant vertices left grey. A density plot beside the colorbar shows how the coefficients are distributed." width="100%"}
 
-## Plotting on an HCP cluster 
-If you want to render plots directly on an HPC cluster (e.g. Snellius), this is possible but you will need a working browser backend such as Chrome or Chromium (kaleido default works well) and and a virtual display such as `Xvfb`. 
+## Plotting on an HPC cluster 
+If you want to render plots directly on an HPC cluster (e.g. Snellius), this is possible but you will need a working browser backend such as Chrome or Chromium (kaleido default works well) and a virtual display such as `Xvfb`. 
 
 You will have to set up an Xvfb process **before** starting R (e.g. in your job script or in the shell before launching R). For example, on Snellius, I do: 
 
@@ -125,18 +111,22 @@ For troubleshooting, you can use the helper `plot_sitrep()`.
 ## Extracting mean/median cluster values 
 Sometimes, you may want to extract the mean or the median value of a specific cluster from your results, for example to use this in further analysis. You can do this in `verywise` using the `extract_cluster_stats()` function. 
 
- <ins>Note</ins>: ideally, you should run your analyses with `save_ss = TRUE` or `save_ss = "path/to/ss"`, or you have called `build_supersubject()` in your pipeline, for this to sun smoothly.
+ <ins>Note</ins>: ideally, you should run your analyses with `save_ss = TRUE` or `save_ss = "path/to/ss"`, or you have called `build_supersubject()` in your pipeline, for this to run smoothly.
 
-```{r extract-cluster, eval = FALSE}
+```{r}
+#| label: extract-cluster
+#| eval: false
 # Extract mean from significant clusters
 df <- extract_cluster_stats(stat = "mean", # or "median"
                                 ss_dir = "path/to/ss_directory", 
                                 res_dir = "path/to/results", 
                                 term = "age", # term of interest 
                                 measure = "thickness", 
-                                hemi = "lh")
+                                hemi = "lh",
+                                mtc = "mcz") # which clusters: "mcz", "rft" or "tfce"
 ```
 
 
-## {-}
+---
+
 Next article: [Run vertex-wise federated / meta- analyses](06-run-vw-meta-and-fed.html)

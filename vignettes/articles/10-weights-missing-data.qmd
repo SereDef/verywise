@@ -1,0 +1,110 @@
+---
+title: "Weights, selection and dropout"
+author: "Serena Defina"
+date: today
+bibliography: references.bib
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+---
+
+Cohort studies lose people. Some never take part, others drop out after the first scan, and the ones who stay are rarely a random subset. A common fix is **inverse probability weighting** (IPW): give more weight to the participants who resemble the ones you lost.
+
+This article covers when you need weights at all, and which `verywise` function does what with them. Short version:
+
+| situation | what to do |
+|---|---|
+| dropout that observed variables explain (missing at random) | **no weights**: an unweighted mixed model with those variables in it |
+| selection *into* the study (participant-level weights) | `run_vw_fastlmm(weights = )` |
+| visit-level dropout weights, or time-varying confounding | `run_vw_lm(weights = , se_type = "robust", se_cluster = )` |
+| `lme4` weights (`run_vw_lmm(weights = )`) with IPW | **don't** |
+
+## Do I need weights at all?
+
+Often not. Under **missing at random** (MAR), i.e. when whether someone drops out depends only on things you observed, a likelihood-based mixed model is already unbiased without any weights [@laird1988; @little2019]. Every observed visit of a participant stays in the model, so dropout explained by their *earlier* data is handled automatically. What the model needs is the variables that predict dropout. So the default recommendation is:
+
+> **Fit an unweighted mixed model that includes the variables that predict dropout.**
+
+Three conditions make this work:
+
+1. **Effect modifiers.** If the effect you care about may *differ* by a dropout predictor (e.g. the age effect differs by SES, and low-SES participants drop out more), include the interaction, with the predictor centred at the baseline (or target population) mean: `vw_thickness ~ (age + sex) * ses_c + (1 | id)`. Centring keeps the main coefficient the population-average effect. A main effect alone is not enough in that case.
+2. **No lagged outcomes.** Don't add the previous measurement of the outcome as a covariate. The model already conditions on it (all of a person's visits are in there), and adding it plus a random intercept changes both the model and the estimand. In vertex-wise analyses, dropout is driven by phenotypes anyway, not by that vertex's earlier thickness.
+3. **No covariates affected by the exposure.** Use baseline (pre-exposure) variables. If a time-varying dropout predictor is itself affected by earlier exposure (time-varying confounding), adjusting for it blocks part of the effect: that case needs IPW [@robins2000].
+
+Note that the estimate is now *conditional* on the covariates you added. In a linear model without interactions this is the same number as the marginal effect (unless the covariate is a confounder); with interactions, the centring takes care of it.
+
+What this does **not** fix is **selection into the study**: people who never took part have no data at all. To generalise to a target population you need participant-level weights, or adjustment plus standardisation to that population. That is what weights are for. For a gentle overview of IPW vs. likelihood and multiple imputation, see @seaman2013.
+
+## Which weights, where
+
+### Participant-level weights: `run_vw_fastlmm()`
+
+Weights that are constant within a participant (e.g. the inverse probability of taking part) belong at the *participant level* of the mixed model [@pfeffermann1998; @rabehesketh2006]. `run_vw_fastlmm()` fits exactly that: each participant's likelihood contribution is multiplied by their weight (pseudo-likelihood, the same estimator as `WeMix::mix()` with level-2 weights), with cluster-robust standard errors.
+
+```{r}
+#| label: fastlmm-weights
+#| eval: false
+run_vw_fastlmm(
+  vw_thickness ~ age * sex + site + (1 | id),
+  pheno = pheno,
+  subj_dir = "/path/to/freesurfer/subjects",
+  REML = FALSE,        # required: pseudo-likelihood is ML only
+  weights = "ipw",     # one value per participant, repeated on each row
+  mtc = "mcz"          # "tfce" is not available with weights
+)
+```
+
+The weights must be the same on every row of a participant (otherwise you get an error), and multiplying them all by a constant changes nothing. The AIC is not reported, since a pseudo-likelihood has none.
+
+### Visit-level weights: `run_vw_lm()` with robust standard errors
+
+Weights that change from visit to visit (e.g. inverse probability of still being in the study at each wave) cannot simply go into a mixed model: they would have to be split into a participant part and a conditional visit part, and with few visits per participant the visit part makes the estimates (mostly of the variance components) depend on how the weights are scaled [@pfeffermann1998; @rabehesketh2006]. The standard approach instead is weighted estimating equations with an independence working correlation and a cluster-robust sandwich [@robins1995]. For a linear model, that estimates the same fixed effects as the mixed model:
+
+```{r}
+#| label: lm-robust
+#| eval: false
+run_vw_lm(
+  vw_thickness ~ age * sex + site,
+  pheno = pheno,
+  subj_dir = "/path/to/freesurfer/subjects",
+  weights = "ipw_visit",
+  se_type = "robust",
+  se_cluster = "id"
+)
+```
+
+The sandwich ignores that the weights were estimated, which usually makes it slightly conservative.
+
+### Why not `lme4` weights?
+
+`run_vw_lmm(weights = )` passes the weights to `lme4`, which treats them as **precision weights** (an observation with weight 2 has half the residual variance). That is a different thing. In a mixed model, a participant's influence then grows with their weight only until the random-intercept variance takes over, so heavily under-represented participants are not up-weighted enough. Adding cluster-robust standard errors (e.g. `clubSandwich`) fixes the standard errors, not this bias in the estimate.
+
+## A small simulation
+
+To make this concrete: 300 simulated cohorts with 3 visits each. The effects of a between-subject exposure $x$ (true population effect 0.5) and of time $t$ (0.3) both depend on an auxiliary variable $A$ that drives selection or dropout. Mean estimates over the replicates (Monte Carlo SE ≤ 0.005):
+
+| scenario | estimator | $x$ (0.5) | $t$ (0.3) |
+|---|---|---|---|
+| **selection into the study** on $A$ | unweighted LMM | 1.002 | 0.602 |
+| | `lmer(weights = ipw)` | 0.869 | 0.301 |
+| | WLS + cluster-robust SE (`run_vw_lm`) | 0.506 | 0.301 |
+| | participant-level pseudo-likelihood (`run_vw_fastlmm`) | 0.506 | 0.301 |
+| **visit-level dropout** on $A$ | unweighted LMM | 0.458 | 0.151 |
+| | `lmer(weights = ipw)` | 0.466 | 0.212 |
+| | WLS + cluster-robust SE (`run_vw_lm`) | 0.501 | 0.297 |
+| | unweighted LMM, $A$ as a main effect | 0.454 | 0.191 |
+| | unweighted LMM, interactions with centred $A$ | **0.498** | **0.298** |
+
+Three take-aways:
+
+- `lmer(weights = ipw)` removes only part of the bias for the between-subject effect, and with visit-level weights it is biased for both. It is only right for within-subject terms with participant-constant weights.
+- Both weighted estimators in `verywise` recover the population effects. With participant weights, `run_vw_fastlmm`'s robust confidence intervals also had nominal (95%) coverage in a separate check.
+- Under dropout, the unweighted model works as well as the weighted one *once the dropout predictor and its interactions are in the model*; as a main effect only, it doesn't.
+
+All of this assumes the effects differ by the selection variable. If they don't, the unweighted model is unbiased and weighting only adds variance.
+
+## References
+
+::: {#refs}
+:::
