@@ -45,6 +45,26 @@
       i `run_vw_fastlmm()` needs one grouping factor; nested (`a/b`) and interaction (`a:b`) groupings are not supported.
       > Use `run_vw_lmm()`, or precompute the grouping as one column.
 
+# run_vw_fastlmm fits participant weights by pseudo-likelihood
+
+    Code
+      run(mtc = "tfce")
+    Message
+      -- Fast linear mixed model --- verywise <version> --
+    Condition
+      Error in `run_vw_fastlmm()`:
+      x "tfce" cannot be combined with `weights`.
+      i Its permutation null is built from model-based standard errors, while weighted fits use cluster-robust ones.
+      > Use "fdr", "mcz" or "rft".
+    Code
+      run(REML = TRUE)
+    Message
+      -- Fast linear mixed model --- verywise <version> --
+    Condition
+      Error in `run_vw_fastlmm()`:
+      x Participant weights need `REML = FALSE`.
+      i The weighted pseudo-likelihood has no restricted (REML) version.
+
 # run_vw_fastlmm is reproducible and rejects bad input
 
     Code

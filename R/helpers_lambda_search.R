@@ -25,6 +25,11 @@
 # chunk of vertices gives the fit at any lambda. The remaining one-dimensional
 # problem (profile out lambda) is solved on a grid, per vertex.
 #
+# With participant weights w_k (the pseudo-likelihood of `run_vw_fastlmm(weights
+# = )`), every sum over groups is weighted by w_k: X'X, X'Y and Y'Y become
+# X'WX, X'WY and Y'WY, the group shrinkage weight becomes w_k * lambda /
+# (1 + n_k lambda), and log|V| becomes sum_k w_k log(1 + n_k lambda).
+#
 # The same algebra already powers the federated pipeline, where the groups are
 # study sites (see `fit_chunk_fed()` in `helpers_fit_chunk.R`). The difference here is
 # that groups are participants, so there are thousands rather than a handful:
@@ -202,6 +207,9 @@ print.lambda_search_control <- function(x, ...) {
 #' @param G The \eqn{p \times K} matrix of group sums of the design rows.
 #' @param n_per_group Integer vector of group sizes.
 #' @param ridge,chol_tol See `precompile_fastlmm()`.
+#' @param group_w Optional numeric vector of participant (group) weights, for
+#'   the weighted pseudo-likelihood; `XtX` must then be the weighted
+#'   \eqn{X'WX}. `NULL` (default) for the ordinary likelihood.
 #'
 #' @returns A `list` with `lambda`, the group weights `w`, the Cholesky factor
 #'   `R`, `Ainv_diag`, `logdetA` and `logdetV`; or `NULL` when
@@ -215,12 +223,14 @@ compute_lambda_profile <- function(
   G,
   n_per_group,
   ridge = 0,
-  chol_tol = 1e-12
+  chol_tol = 1e-12,
+  group_w = NULL
 ) {
   p <- nrow(XtX)
+  gw <- group_w %||% 1
 
-  # Per-group shrinkage weight
-  w <- lambda / (1 + n_per_group * lambda)
+  # Per-group shrinkage weight (times the participant weight, if any)
+  w <- gw * lambda / (1 + n_per_group * lambda)
 
   # A(lambda) = X'X - sum_k w_k G[,k] G[,k]'
   Amat <- XtX - tcrossprod(G * rep(w, each = p), G)
@@ -243,7 +253,7 @@ compute_lambda_profile <- function(
     GW = G * rep(w, each = p),
     Ainv_diag = diag(chol2inv(Rmat)),
     logdetA = 2 * sum(log(diag(Rmat))),
-    logdetV = sum(log1p(n_per_group * lambda))
+    logdetV = sum(gw * log1p(n_per_group * lambda))
   )
 }
 
@@ -265,7 +275,8 @@ compute_lambda_profiles <- function(
   G,
   n_per_group,
   ridge = 0,
-  chol_tol = 1e-12
+  chol_tol = 1e-12,
+  group_w = NULL
 ) {
   profiles <- lapply(
     grid,
@@ -274,7 +285,8 @@ compute_lambda_profiles <- function(
     G = G,
     n_per_group = n_per_group,
     ridge = ridge,
-    chol_tol = chol_tol
+    chol_tol = chol_tol,
+    group_w = group_w
   )
   Filter(Negate(is.null), profiles)
 }
@@ -390,6 +402,7 @@ compute_loglik <- function(REML = TRUE, df, Q, logdetV, logdetA) {
 #' @param n_refine,n_refine_rounds Refinement settings, see
 #'   [lambda_search_control()].
 #' @param ridge,chol_tol See `precompile_fastlmm()`.
+#' @param group_w Optional participant weights, see `compute_lambda_profile()`.
 #'
 #' @details
 #' The grid only has to find the right basin; the refinement pins down the
@@ -434,7 +447,8 @@ search_lambda <- function(
   n_refine = 8L,
   n_refine_rounds = 2L,
   ridge = 0,
-  chol_tol = 1e-12
+  chol_tol = 1e-12,
+  group_w = NULL
 ) {
   p <- nrow(XtY)
   n_vert <- ncol(XtY)
@@ -515,7 +529,8 @@ search_lambda <- function(
             G = G,
             n_per_group = n_per_group,
             ridge = ridge,
-            chol_tol = chol_tol
+            chol_tol = chol_tol,
+            group_w = group_w
           )
           if (is.null(lp_f)) {
             next

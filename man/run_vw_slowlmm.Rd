@@ -85,10 +85,15 @@ the number of missing or corrupted files is
 \code{ > tolerate_surf_not_found } execution will stop.
 Default: \code{20L}.}
 
-\item{weights}{Optional string or numeric vector of weights for the linear mixed model.
-You can use this argument to specify inverse-probability weights. If this
-is a string, the function look for a column with that name in the phenotype
-data. Note that these are not normalized or standardized in any way.
+\item{weights}{Optional string (the name of a column in the phenotype data)
+or numeric vector of observation weights, passed to \code{\link[lme4:lmer]{lme4::lmer()}} as
+they are (not normalised). In lme4 these are \strong{precision} weights: an
+observation with weight 2 has half the residual variance. They are not
+sampling or inverse-probability weights (IPW): with IPW, \code{lmer()} does not
+solve the weighted estimating equations, and estimates of between-subject
+effects stay biased. For IPW use \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} with participant-level
+weights, or \code{\link[=run_vw_lm]{run_vw_lm()}} with \code{se_type = "robust"} and \code{se_cluster} for
+visit-level weights (see the article on weights and missing data).
 Default: \code{NULL} (no weights).}
 
 \item{lmm_control}{Optional list (of correct class, resulting from

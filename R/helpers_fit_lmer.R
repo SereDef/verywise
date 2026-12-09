@@ -35,11 +35,9 @@
 #'  containing control parameters to be passed to [lme4::lmer()] (e.g. optimizer choice,
 #'  convergence criteria, see the `?lmerControl` documentation for details.
 #'  Default: (uses default settings).
-#' @param weights Optional string or numeric vector of weights for the linear mixed model.
-#'   You can use this argument to specify inverse-probability weights. If this
-#'   is a string, the function look for a column with that name in the phenotype
-#'   data. Note that these are not normalized or standardized in any way.
-#'   Default: \code{NULL} (no weights).
+#' @param weights Optional string or numeric vector of precision weights,
+#'   passed to [lme4::lmer()] as they are (not inverse-probability weights).
+#'   Default: `NULL` (no weights).
 #' @param cov_eff A vector or fixed effect term indices for which to extract a
 #'   covariance (used in simple slope analyses).
 #'

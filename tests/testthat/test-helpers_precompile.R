@@ -87,6 +87,27 @@ test_that("precompile_fastlmm requires a consistent grouping across imputations"
   )
 })
 
+test_that("precompile_fastlmm rejects unsuitable participant weights", {
+  dat <- make_long(n_sub = 10, n_per = 2)
+  dat$w <- seq_len(nrow(dat))
+  dat$wp <- as.integer(factor(dat$id))
+  expect_snapshot(error = TRUE, {
+    precompile_fastlmm(
+      y ~ age + (1 | id),
+      list(dat),
+      weights = "wp",
+      verbose = FALSE
+    )
+    precompile_fastlmm(
+      y ~ age + (1 | id),
+      list(dat),
+      REML = FALSE,
+      weights = "w",
+      verbose = FALSE
+    )
+  })
+})
+
 test_that("precompile_fastlmm rejects a rank-deficient design", {
   dat <- make_long()
   dat$dup <- dat$age

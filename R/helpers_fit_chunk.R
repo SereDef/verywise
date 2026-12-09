@@ -926,8 +926,9 @@ fit_chunk_fastlmm <- function(
 
   resid_sum <- NULL
 
-  # Y'Y per vertex, shared by every lambda and every imputation
-  YtY <- colSums(Y * Y)
+  # Y'WY per vertex, shared by every lambda and every imputation
+  w_obs <- template$w_obs
+  YtY <- if (is.null(w_obs)) colSums(Y * Y) else colSums(w_obs * Y * Y)
 
   # Group sums of the outcome: S[k, v] = sum of Y[i, v] over i in group k
   S <- sum_rows_by_group(Y, group, K) # K x n_vert
@@ -937,7 +938,7 @@ fit_chunk_fastlmm <- function(
     X <- fit$X
     G <- fit$G
 
-    XtY <- crossprod(X, Y) # p x n_vert
+    XtY <- crossprod(fit$Xw %||% X, Y) # X'WY, p x n_vert
 
     # Find the best variance ratio per vertex (grid, then refinement)
     best <- search_lambda(
@@ -953,7 +954,8 @@ fit_chunk_fastlmm <- function(
       n_refine = template$n_refine,
       n_refine_rounds = template$n_refine_rounds,
       ridge = template$ridge,
-      chol_tol = template$chol_tol
+      chol_tol = template$chol_tol,
+      group_w = template$group_w
     )
 
     fin <- finish_fastlmm(
@@ -966,7 +968,10 @@ fit_chunk_fastlmm <- function(
       ridge = template$ridge,
       chol_tol = template$chol_tol,
       Y = Y,
-      X = X
+      X = X,
+      group_w = template$group_w,
+      w_obs = w_obs,
+      group = group
     )
 
     qhat[[i]] <- fin$coef
@@ -1000,6 +1005,21 @@ fit_chunk_fastlmm <- function(
 #' @param df,REML Residual degrees of freedom, and whether they are REML ones.
 #' @param Y,X Optional brain data and design matrix: when given, the residuals
 #'   are computed too.
+#' @param group_w,w_obs,group Participant weights (one per group and one per
+#'   observation) and the group index of every observation, for the weighted
+#'   pseudo-likelihood. Its standard errors are then cluster-robust, which
+#'   needs `Y` and `X`.
+#'
+#' @details
+#' Without weights, \eqn{Var(\hat\beta) = \hat\sigma^2 A^{-1}}. With
+#' participant weights \eqn{w_k} the model-based variance does not apply, and
+#' the sandwich \eqn{A^{-1} (\sum_k U_k U_k') A^{-1} K/(K-1)} is used instead,
+#' with the score of participant \eqn{k}
+#' \eqn{U_k = w_k (X_k' e_k - c_k X_k' 1 \, 1' e_k)},
+#' \eqn{c_k = \lambda / (1 + n_k \lambda)} and the marginal residuals
+#' \eqn{e_k = y_k - X_k \hat\beta}. This is the estimator of `WeMix::mix()`
+#' with level-2 weights. The AIC is not defined for a pseudo-likelihood and is
+#' left `NA`.
 #'
 #' @returns A `list` with `n_terms` x `n_vertices` matrices `coef` and `se`,
 #'   the `mfit` matrix (rows as `FASTLMM_FIT_STATS`) and the residuals `resid`
@@ -1016,9 +1036,14 @@ finish_fastlmm <- function(
   ridge = 0,
   chol_tol = 1e-12,
   Y = NULL,
-  X = NULL
+  X = NULL,
+  group_w = NULL,
+  w_obs = NULL,
+  group = NULL
 ) {
   p <- nrow(best$beta)
+  weighted <- !is.null(group_w)
+  K <- length(n_per_group)
   n_vert <- ncol(best$beta)
 
   coef <- matrix(NA_real_, p, n_vert)
@@ -1035,7 +1060,8 @@ finish_fastlmm <- function(
       G = G,
       n_per_group = n_per_group,
       ridge = ridge,
-      chol_tol = chol_tol
+      chol_tol = chol_tol,
+      group_w = group_w
     )
     if (is.null(lp)) {
       next
@@ -1046,8 +1072,6 @@ finish_fastlmm <- function(
     tau2 <- lam * sigma2
 
     coef[, sel] <- beta
-    # Var(beta_hat) = sigma^2 A^-1
-    se[, sel] <- sqrt(outer(lp$Ainv_diag, sigma2))
 
     if (!is.null(Y)) {
       # Marginal residuals (random intercept *not* removed): for between-subject
@@ -1055,7 +1079,30 @@ finish_fastlmm <- function(
       # subject-level deviations, so this is what the smoothness estimate
       # should see. For within-subject terms it overestimates the smoothness,
       # which is conservative.
-      resid[, sel] <- Y[, sel, drop = FALSE] - X %*% beta
+      e <- Y[, sel, drop = FALSE] - X %*% beta
+      resid[, sel] <- e
+    }
+
+    if (!weighted) {
+      # Var(beta_hat) = sigma^2 A^-1
+      se[, sel] <- sqrt(outer(lp$Ainv_diag, sigma2))
+    } else {
+      # Sandwich over participants. For term a, h_a' U_k is
+      # w_k sum_{i in k} (X h_a)_i e_i - (w_k c_k) (G' h_a)_k (1'e_k), and
+      # lp$w already holds w_k c_k
+      Ainv <- chol2inv(lp$R)
+      E <- sum_rows_by_group(e, group, K)
+      XH <- X %*% Ainv # n x p
+      GH <- crossprod(G, Ainv) * lp$w # K x p
+      se[, sel] <- t(vapply(
+        seq_len(p),
+        function(a) {
+          sc <- sum_rows_by_group((XH[, a] * w_obs) * e, group, K) -
+            GH[, a] * E
+          sqrt(colSums(sc * sc) * K / (K - 1))
+        },
+        numeric(length(sel))
+      ))
     }
 
     # Log-likelihood with the constants restored, for a reportable AIC
@@ -1072,7 +1119,7 @@ finish_fastlmm <- function(
       lam / (1 + lam), # ICC
       sigma2,
       tau2,
-      -2 * log_lik + 2 * (p + 2), # AIC
+      if (weighted) NA_real_ else -2 * log_lik + 2 * (p + 2), # AIC
       deparse.level = 0
     )
   }

@@ -110,6 +110,47 @@ test_that("run_vw_fastlmm runs end-to-end", {
   expect_true(smry$REML)
 })
 
+test_that("run_vw_fastlmm fits participant weights by pseudo-likelihood", {
+  fs3_dir <- test_path("fixtures", "fs3")
+  fs3_pheno <- read.csv(file.path(fs3_dir, "phenotype.csv"))
+  ids <- unique(fs3_pheno$id)
+  fs3_pheno$ipw <- withr::with_seed(1, runif(length(ids), 0.5, 3))[
+    match(fs3_pheno$id, ids)
+  ]
+
+  run <- function(mtc = "fdr", REML = FALSE) {
+    run_vw_fastlmm(
+      vw_area ~ sex + age + (1 | id),
+      fs3_pheno,
+      subj_dir = fs3_dir,
+      outp_dir = outp_dir,
+      hemi = "lh",
+      fs_template = "fsaverage3",
+      REML = REML,
+      weights = "ipw",
+      mtc = mtc,
+      tfce_control = if ("tfce" %in% mtc) tfce_control(terms = "age"),
+      FS_HOME = "",
+      verbose = FALSE
+    )
+  }
+  outp_dir <- withr::local_tempdir()
+  result <- run()
+
+  smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
+  expect_match(smry$weights, "column 'ipw'")
+  expect_equal(smry$standard_errors, "cluster-robust (CR1, by id)")
+  expect_equal(smry$residual_df, length(ids) - 1L)
+  expect_false(smry$REML)
+  expect_all_true(is.na(result$mfit[5, ])) # no AIC
+
+  outp_dir <- withr::local_tempdir()
+  expect_snapshot(error = TRUE, transform = scrub_snapshot, {
+    run(mtc = "tfce")
+    run(REML = TRUE)
+  })
+})
+
 test_that("run_vw_fastlmm agrees with run_vw_lmm", {
   skip_if_not_installed("lme4")
 

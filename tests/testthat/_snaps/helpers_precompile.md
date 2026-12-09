@@ -24,6 +24,22 @@
       x The grouping variable "id" differs across imputed datasets.
       i Random-effect groupings should not be imputed.
 
+# precompile_fastlmm rejects unsuitable participant weights
+
+    Code
+      precompile_fastlmm(y ~ age + (1 | id), list(dat), weights = "wp", verbose = FALSE)
+    Condition
+      Error in `precompile_fastlmm()`:
+      x Participant weights need `REML = FALSE`.
+      i The weighted pseudo-likelihood has no restricted (REML) version.
+    Code
+      precompile_fastlmm(y ~ age + (1 | id), list(dat), REML = FALSE, weights = "w",
+      verbose = FALSE)
+    Condition
+      Error in `precompile_fastlmm()`:
+      x `weights` are not constant within "id".
+      i `run_vw_fastlmm()` takes participant-level weights (e.g. the inverse probability of taking part). For weights that differ between visits use `run_vw_lm()` with `se_type = "robust"` and `se_cluster`.
+
 # precompile_fastlmm rejects a rank-deficient design
 
     Code

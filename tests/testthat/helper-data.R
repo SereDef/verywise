@@ -207,3 +207,53 @@ ref_sandwich <- function(X, y, w = rep(1, length(y)), cluster = NULL) {
   }
   adj * bread %*% crossprod(u) %*% bread
 }
+
+# Weighted (level-2) pseudo-likelihood fit of a random-intercept model, done
+# densely, group by group, with a direct optimisation over log(lambda): the
+# reference for `fit_chunk_fastlmm()` with weights. `w` is one weight per
+# observation, constant within `id`. Returns the coefficients, the
+# cluster-robust standard errors (with the K / (K - 1) factor) and sigma^2.
+ref_weighted_ri <- function(X, y, id, w) {
+  ids <- unique(id)
+  K <- length(ids)
+  blocks <- lapply(ids, function(g) which(id == g))
+  fit_at <- function(lam) {
+    A <- 0
+    b <- 0
+    for (r in blocks) {
+      Vi <- diag(length(r)) - lam / (1 + lam * length(r))
+      A <- A +
+        w[r[1]] * crossprod(X[r, , drop = FALSE], Vi %*% X[r, , drop = FALSE])
+      b <- b + w[r[1]] * crossprod(X[r, , drop = FALSE], Vi %*% y[r])
+    }
+    beta <- solve(A, b)
+    Q <- 0
+    ld <- 0
+    U <- NULL
+    for (r in blocks) {
+      Vi <- diag(length(r)) - lam / (1 + lam * length(r))
+      e <- y[r] - X[r, , drop = FALSE] %*% beta
+      Q <- Q + w[r[1]] * sum(e * (Vi %*% e))
+      ld <- ld + w[r[1]] * log1p(lam * length(r))
+      U <- rbind(U, w[r[1]] * t(crossprod(X[r, , drop = FALSE], Vi %*% e)))
+    }
+    Nw <- sum(w)
+    list(
+      beta = drop(beta),
+      A = A,
+      U = U,
+      sigma2 = Q / Nw,
+      ll = -0.5 * (Nw * log(Q / Nw) + ld)
+    )
+  }
+  opt <- stats::optimize(
+    \(l) fit_at(exp(l))$ll,
+    c(-12, 6),
+    maximum = TRUE,
+    tol = 1e-10
+  )
+  f <- fit_at(exp(opt$maximum))
+  Ai <- solve(f$A)
+  V <- Ai %*% crossprod(f$U) %*% Ai * K / (K - 1)
+  list(coef = f$beta, se = sqrt(diag(V)), sigma2 = f$sigma2)
+}

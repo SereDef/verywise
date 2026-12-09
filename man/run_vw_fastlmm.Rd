@@ -15,6 +15,7 @@ run_vw_fastlmm(
   folder_id = "folder_id",
   tolerate_surf_not_found = 20,
   REML = TRUE,
+  weights = NULL,
   lambda_search = NULL,
   pvalue_method = c("t", "t-as-z"),
   seed = 3108,
@@ -60,7 +61,15 @@ subject directory names. Default: \code{"folder_id"}.}
 tolerate. Default: \code{20L}.}
 
 \item{REML}{Logical. Optimize the restricted likelihood (\code{TRUE}, default) or
-the likelihood. Use \code{REML = FALSE} if you intend to compare models by AIC.}
+the likelihood. Use \code{REML = FALSE} if you intend to compare models by AIC.
+Must be \code{FALSE} with \code{weights}.}
+
+\item{weights}{Optional \strong{participant-level} weights, e.g. inverse
+probability of participation weights: the name of a column in the
+phenotype data or a numeric vector with one value per row. They must be
+the same for all rows (visits) of a participant. The model is then fitted
+by weighted pseudo-likelihood and standard errors are cluster-robust; see
+"Weights" in Details. Default: \code{NULL} (no weights).}
 
 \item{lambda_search}{Settings for the variance-ratio
 (\eqn{\lambda = \tau^2/\sigma^2}) search: a \code{\link[=lambda_search_control]{lambda_search_control()}} object, a
@@ -166,11 +175,30 @@ own sampling uncertainty. The residual difference is the discretization of
 \eqn{\lambda}; raise \code{n_refine_rounds} in \code{lambda_search} if you need more,
 though see \code{\link[=lambda_search_control]{lambda_search_control()}} for why that is unlikely to matter.
 
-\strong{Not supported.} Observation weights: there is deliberately no
-\code{weights} argument, because the closed form assumes
-\eqn{V = \sigma^2(I + \lambda ZZ')} and per-observation weights break that
-block structure. Any random-effect structure other than a single intercept is
-rejected with a pointer to \code{\link[=run_vw_lmm]{run_vw_lmm()}}, which supports both.
+\strong{Weights.} \code{weights} are participant-level sampling weights, such as
+the inverse probability of taking part, used to generalise the estimates
+to a target population. Each participant's log-likelihood contribution is
+multiplied by their weight (pseudo-likelihood with level-2 weights;
+Pfeffermann et al., 1998; Rabe-Hesketh & Skrondal, 2006), with maximum
+likelihood (\code{REML = FALSE}), and the standard errors are cluster-robust
+(sandwich over participants, with a \eqn{K/(K-1)} factor and
+\eqn{K - 1} degrees of freedom for \eqn{K} participants). The estimates
+match \code{WeMix::mix()} with level-2 weights. The weights are scale invariant
+(multiplying all of them by a constant changes nothing), and the AIC is not
+reported, since it is not defined for a pseudo-likelihood. TFCE is not
+available with weights: its permutation null is built from model-based
+standard errors.
+
+Weights that differ between visits of the same participant (e.g. inverse
+probability of attrition at each wave) are not supported here, because in
+a mixed model they would have to be split into a participant and a
+conditional visit part. Use \code{\link[=run_vw_lm]{run_vw_lm()}} with \code{se_type = "robust"} and
+\code{se_cluster} for those, or, if dropout is explained by observed variables,
+include them in the model and fit it without weights. \code{lme4} weights
+(\code{\link[=run_vw_lmm]{run_vw_lmm()}}) are precision weights and not a substitute.
+
+\strong{Not supported.} Any random-effect structure other than a single
+intercept is rejected with a pointer to \code{\link[=run_vw_lmm]{run_vw_lmm()}}.
 }
 \section{Multiple testing correction}{
 
@@ -252,8 +280,17 @@ anatomical analysis. \emph{NeuroImage}, 171, 6-14.
 }
 
 \references{
+Pfeffermann, D., Skinner, C.J., Holmes, D.J., Goldstein, H. & Rasbash, J.
+(1998). Weighting for unequal selection probabilities in multilevel models.
+\emph{Journal of the Royal Statistical Society: Series B}, 60(1), 23-40.
+\doi{10.1111/1467-9868.00106}
+
 Pinheiro, J.C. & Bates, D.M. (2000). \emph{Mixed-Effects Models in S and
 S-PLUS}. Springer. \doi{10.1007/b98882}
+
+Rabe-Hesketh, S. & Skrondal, A. (2006). Multilevel modelling of complex
+survey data. \emph{Journal of the Royal Statistical Society: Series A}, 169(4),
+805-827. \doi{10.1111/j.1467-985X.2006.00426.x}
 }
 \seealso{
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for the general (\code{lme4}) mixed model,

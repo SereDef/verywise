@@ -736,9 +736,20 @@ precompile_lmm <- function(
 #' @param ridge Numeric ridge penalty added to the diagonal of
 #'   \eqn{A(\lambda)}, for numerical stability. Default: 0.
 #' @param chol_tol Numeric. Smallest acceptable Cholesky pivot, see `compute_chol()`.
+#' @param weights Optional participant weights: `NULL`, a numeric vector with
+#'   one value per row, or the name of a column. They must be constant within
+#'   each group, and need `REML = FALSE`.
 #' @param verbose Logical.
 #'
 #' @details
+#' With `weights` the model is fitted by weighted pseudo-likelihood, with the
+#' weights at the participant level (Pfeffermann et al., 1998; Rabe-Hesketh &
+#' Skrondal, 2006): each participant's log-likelihood contribution is
+#' multiplied by its weight. `df` is then the weighted number of observations
+#' \eqn{\sum_k w_k n_k} (the divisor of \eqn{\hat\sigma^2}), standard errors
+#' are cluster-robust (see `finish_fastlmm()`) and `df_test` is
+#' `n_groups - 1`.
+#'
 #' `ridge` and `chol_tol` are deliberately *not* part of `lambda_search`: they
 #' govern the Cholesky factorization of \eqn{A(\lambda)} at a *given*
 #' \eqn{\lambda}, which also happens on paths where nothing is being searched
@@ -752,7 +763,8 @@ precompile_lmm <- function(
 #'   the divisor of the residual variance (`n_obs - n_terms` under REML,
 #'   `n_obs` under ML) and enters the likelihood; `df_test` (`n_obs - n_terms`)
 #'   is the residual degrees of freedom of the t-tests, whatever the estimator
-#'   of the variance.
+#'   of the variance. With `weights`, also `w_obs` (the weight of every
+#'   observation) and `group_w` (one per group); both are `NULL` otherwise.
 #'
 #' @seealso `fit_chunk_fastlmm()`, which consumes this, and [run_vw_fastlmm()].
 #'
@@ -767,8 +779,11 @@ precompile_fastlmm <- function(
   lambda_search = NULL,
   ridge = 0,
   chol_tol = 1e-12,
+  weights = NULL,
   verbose = TRUE
 ) {
+  check_fastlmm_weights(weights, REML)
+
   if (verbose) {
     cli::cli_progress_step(
       'Pre-compute design and variance profile',
@@ -790,6 +805,7 @@ precompile_fastlmm <- function(
   frames <- build_model_frames(
     rhs_terms,
     data_list = data_list,
+    weights = weights,
     group_var = group_var
   )
 
@@ -841,6 +857,26 @@ precompile_fastlmm <- function(
 
   n_per_group <- tabulate(group, nbins = n_groups)
 
+  # Participant weights: one per group, the same in every imputation
+  w_obs <- frames$w[[1]]
+  group_w <- NULL
+  if (!is.null(w_obs)) {
+    same_w <- vapply(frames$w, \(w) isTRUE(all.equal(w, w_obs)), logical(1))
+    if (!all(same_w)) {
+      vw_error("{.arg weights} differ across imputed datasets.")
+    }
+    group_w <- as.vector(tapply(w_obs, group, max))
+    if (any(abs(w_obs - group_w[group]) > 1e-8 * group_w[group])) {
+      vw_error(c(
+        "x" = "{.arg weights} are not constant within {.val {group_var}}.",
+        "i" = "{.fn run_vw_fastlmm} takes participant-level weights (e.g. the
+               inverse probability of taking part). For weights that differ
+               between visits use {.fn run_vw_lm} with
+               {.code se_type = \"robust\"} and {.arg se_cluster}."
+      ))
+    }
+  }
+
   # 2. Per-imputation design, group sums and lambda profile -------------------
   X_list <- lapply(frames$mf, \(mf) stats::model.matrix(rhs_terms, data = mf))
 
@@ -852,6 +888,10 @@ precompile_fastlmm <- function(
     n_obs = n_obs,
     n_terms = n_terms
   )
+  # The ML divisor of sigma^2 is the weighted number of observations
+  if (!is.null(w_obs)) {
+    df <- sum(w_obs)
+  }
 
   fits <- vector("list", m)
 
@@ -863,7 +903,10 @@ precompile_fastlmm <- function(
     # Group sums of the design rows: G[, k] = X_k' 1_{n_k}  (p x K)
     G <- t(sum_rows_by_group(X, group, n_groups))
 
-    XtX <- crossprod(X)
+    # X'WX with weights. G stays unweighted: the participant weights enter
+    # through the group shrinkage weights, see `compute_lambda_profile()`
+    Xw <- if (is.null(w_obs)) X else X * w_obs
+    XtX <- crossprod(Xw, X)
 
     # Profile over lambda: everything here is vertex-independent
     lambda_prof <- compute_lambda_profiles(
@@ -872,7 +915,8 @@ precompile_fastlmm <- function(
       G = G,
       n_per_group = n_per_group,
       ridge = ridge,
-      chol_tol = chol_tol
+      chol_tol = chol_tol,
+      group_w = group_w
     )
 
     if (!length(lambda_prof)) {
@@ -884,7 +928,13 @@ precompile_fastlmm <- function(
       ))
     }
 
-    fits[[i]] <- list(X = X, G = G, XtX = XtX, lambda_prof = lambda_prof)
+    fits[[i]] <- list(
+      X = X,
+      Xw = Xw,
+      G = G,
+      XtX = XtX,
+      lambda_prof = lambda_prof
+    )
   }
 
   if (verbose) {
@@ -903,8 +953,11 @@ precompile_fastlmm <- function(
       n_groups = n_groups,
       n_terms = n_terms,
       df = df,
-      df_test = n_obs - n_terms,
+      # Cluster-robust tests (weights) have n_groups - 1 degrees of freedom
+      df_test = if (is.null(w_obs)) n_obs - n_terms else n_groups - 1L,
       REML = REML,
+      w_obs = w_obs,
+      group_w = group_w,
       n_lambda = length(lambda_prof),
       lambda_search = lambda_search,
       n_refine = lambda_search$n_refine,

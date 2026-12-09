@@ -556,6 +556,59 @@ test_that("fit_chunk_fastlmm tests with n - p df under ML as well as REML", {
   expect_equal(got$p[, 1], 2 * stats::pt(-abs(tval), df = n - p))
 })
 
+test_that("fit_chunk_fastlmm with participant weights is the pseudo-likelihood fit", {
+  dat <- make_long(n_sub = 40, n_per = 3, seed = 8)
+  dat <- dat[-c(2, 9, 10, 50), ] # unbalanced
+  ids <- unique(dat$id)
+  dat$w <- withr::with_seed(2, runif(length(ids), 0.3, 4))[match(dat$id, ids)]
+  fml <- y ~ age + sex + (1 | id)
+  tmpl <- precompile_fastlmm(
+    fml,
+    list(dat),
+    REML = FALSE,
+    weights = "w",
+    lambda_search = lambda_search_control(n_refine_rounds = 6),
+    verbose = FALSE
+  )
+  expect_equal(tmpl$df, sum(dat$w))
+  expect_equal(tmpl$df_test, length(ids) - 1)
+
+  got <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
+  X <- stats::model.matrix(~ age + sex, dat)
+  ref <- ref_weighted_ri(X, dat$y, dat$id, dat$w)
+  expect_equal(got$coef[, 1], ref$coef, tolerance = 1e-6, ignore_attr = TRUE)
+  expect_equal(got$se[, 1], ref$se, tolerance = 1e-5, ignore_attr = TRUE)
+  expect_equal(got$mfit[3, 1], ref$sigma2, tolerance = 1e-5)
+  expect_equal(got$mfit[5, 1], NA_real_) # no AIC for a pseudo-likelihood
+  tval <- got$coef[, 1] / got$se[, 1]
+  expect_equal(got$p[, 1], 2 * stats::pt(-abs(tval), df = length(ids) - 1))
+
+  # Scale invariant; and weights of one are the unweighted ML fit
+  dat$w10 <- 10 * dat$w
+  dat$one <- 1
+  fit_w <- function(w) {
+    fit_chunk_fastlmm(
+      cbind(dat$y),
+      precompile_fastlmm(
+        fml,
+        list(dat),
+        REML = FALSE,
+        weights = w,
+        verbose = FALSE
+      )
+    )
+  }
+  expect_equal(fit_w("w10")$coef, fit_w("w")$coef)
+  expect_equal(fit_w("w10")$se, fit_w("w")$se)
+  expect_equal(
+    fit_w("one")$coef,
+    fit_chunk_fastlmm(
+      cbind(dat$y),
+      precompile_fastlmm(fml, list(dat), REML = FALSE, verbose = FALSE)
+    )$coef
+  )
+})
+
 # ==============================================================================
 # Robust standard errors (se_type = "robust")
 # ==============================================================================

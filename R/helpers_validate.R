@@ -14,6 +14,7 @@
 #   check_rownames_present()
 #   check_weights()
 #   check_se_type()
+#   check_fastlmm_weights()
 #   check_cores()
 #   check_numeric_param()
 #   check_mtc()
@@ -397,6 +398,52 @@ check_se_type <- function(se_type, se_cluster, data1, mtc) {
              and permuting observations freely ignores the clusters.",
       ">" = "Use {.val fdr}, {.val mcz} or {.val rft}."
     ))
+  }
+  invisible(NULL)
+}
+
+
+#' Check the participant weights settings of `run_vw_fastlmm()`
+#'
+#' Weights need maximum likelihood, and cannot be combined with TFCE.
+#'
+#' @param weights The `weights` argument.
+#' @param REML Logical.
+#' @param mtc Character vector of corrections, or `NULL` to skip that check.
+#' @param call Caller to name in error messages.
+#'
+#' @returns `NULL`, invisibly; errors otherwise.
+#'
+#' @noRd
+check_fastlmm_weights <- function(
+  weights,
+  REML,
+  mtc = NULL,
+  call = rlang::caller_env()
+) {
+  if (is.null(weights)) {
+    return(invisible(NULL))
+  }
+  if (REML) {
+    vw_error(
+      c(
+        "x" = "Participant weights need {.code REML = FALSE}.",
+        "i" = "The weighted pseudo-likelihood has no restricted (REML)
+               version."
+      ),
+      call = call
+    )
+  }
+  if ("tfce" %in% mtc) {
+    vw_error(
+      c(
+        "x" = "{.val tfce} cannot be combined with {.arg weights}.",
+        "i" = "Its permutation null is built from model-based standard
+               errors, while weighted fits use cluster-robust ones.",
+        ">" = "Use {.val fdr}, {.val mcz} or {.val rft}."
+      ),
+      call = call
+    )
   }
   invisible(NULL)
 }
