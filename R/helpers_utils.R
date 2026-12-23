@@ -537,7 +537,8 @@ write_model_summary <- function(
   fields,
   seed,
   start_time = NULL,
-  packages = "verywise"
+  packages = "verywise",
+  pipeline = NULL
 ) {
   common <- list(
     random_seed = as.integer(seed),
@@ -553,8 +554,15 @@ write_model_summary <- function(
   versions <- lapply(packages, \(p) as.character(utils::packageVersion(p)))
   names(versions) <- paste0(packages, "_version")
 
+  # First, so that a reader (and `summarize_results()`) knows how to read the
+  # rest
   yaml::write_yaml(
-    c(fields, common, versions),
+    c(
+      if (!is.null(pipeline)) list(pipeline = pipeline),
+      fields,
+      common,
+      versions
+    ),
     file = file,
     column.major = FALSE
   )

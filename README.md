@@ -27,9 +27,9 @@ due to privacy or other concerns).
 |----|----|----|
 | **Linear mixed models (LMM)** | [`run_vw_lmm()`](https://seredef.github.io/verywise/articles/03-run-vw-lmm.html) | any `lme4` random-effect structure: random slopes, nested or crossed terms |
 | ***Fast* LMM** | [`run_vw_fastlmm()`](https://seredef.github.io/verywise/articles/03-run-vw-lmm.html) | the classic `(1 | id)` longitudinal design, solved in closed form |
-| **Federated analysis** | [`run_vw_fed_local()` + `run_vw_fed_aggr()`](https://seredef.github.io/verywise/articles/06-run-vw-meta-and-fed.html) | multi-site data that **cannot leave each site**: sites exchange only sufficient statistics, and the result is *identical* to a pooled analysis |
-| **Meta-analysis** | [`run_vw_meta()`](https://seredef.github.io/verywise/articles/06-run-vw-meta-and-fed.html) | traditional random-intercept meta-analysis, pooling vertex-wise results across studies |
-| **Linear models** | [`run_vw_lm()`](https://seredef.github.io/verywise/articles/08-run-vw-lm.html) | for single-level (cross-sectional) data |
+| **Federated analysis** | [`run_vw_fed_local()` + `run_vw_fed_aggr()`](https://seredef.github.io/verywise/articles/07-run-vw-meta-and-fed.html) | multi-site data that **cannot leave each site**: sites exchange only sufficient statistics, and the result is *identical* to a pooled analysis |
+| **Meta-analysis** | [`run_vw_meta()`](https://seredef.github.io/verywise/articles/07-run-vw-meta-and-fed.html) | traditional random-intercept meta-analysis, pooling vertex-wise results across studies |
+| **Linear models** | [`run_vw_lm()`](https://seredef.github.io/verywise/articles/05-run-vw-lm.html) | for single-level (cross-sectional) data |
 
 All of these models can be easily and flexibly defined using familiar
 **R formulas**.
@@ -48,7 +48,7 @@ handle *voxel*-wise mixed models (`run_voxw_lmm()`).
   theory (`"rft"`), vertex-wise FDR (`"fdr"`), and permutation-based
   threshold-free cluster enhancement(`"tfce"`). See [Choosing a multiple
   testing
-  correction](https://seredef.github.io/verywise/articles/09-multiple-testing-correction.html).
+  correction](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.html).
 - **Scale**: *memory-safe* and *efficient* computation, that can be
   easily run in parallel both locally or on HPC. See [Running multiple
   analyses using SLURM
@@ -127,7 +127,7 @@ sites/hospitals/countries) you have two options:
   participant-level data ever moving.
 
 See [Federated analyses and
-meta-analyses](https://seredef.github.io/verywise/articles/06-run-vw-meta-and-fed.html).
+meta-analyses](https://seredef.github.io/verywise/articles/07-run-vw-meta-and-fed.html).
 
 ### Visualization
 
@@ -154,7 +154,7 @@ manuscript — or an interactive 3D brain you can rotate and hover over,
 vertex by vertex.
 
 See [Extracting and visualizing
-results](https://seredef.github.io/verywise/articles/05-visualize-results.html).
+results](https://seredef.github.io/verywise/articles/09-visualize-results.html).
 
 ### Tutorials and documentation
 
@@ -172,15 +172,15 @@ website](https://seredef.github.io/verywise/index.html):
 - [Running *many* analyses in parallel (on
   SLURM)](https://seredef.github.io/verywise/articles/04-run-slurm-array.html)
 - [Extracting and visualizing
-  results](https://seredef.github.io/verywise/articles/05-visualize-results.html)
+  results](https://seredef.github.io/verywise/articles/09-visualize-results.html)
 - [Running federated analyses and
-  meta-analyses](https://seredef.github.io/verywise/articles/06-run-vw-meta-and-fed.html)
+  meta-analyses](https://seredef.github.io/verywise/articles/07-run-vw-meta-and-fed.html)
 - [Model fit and model
-  comparisons](https://seredef.github.io/verywise/articles/07-model-fit-comparison.html)
+  comparisons](https://seredef.github.io/verywise/articles/10-model-fit-comparison.html)
 - [Running vertex-wise linear
-  models](https://seredef.github.io/verywise/articles/08-run-vw-lm.html)
+  models](https://seredef.github.io/verywise/articles/05-run-vw-lm.html)
 - [Choosing a multiple testing
-  correction](https://seredef.github.io/verywise/articles/09-multiple-testing-correction.html)
+  correction](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.html)
 
 ## License and credits
 

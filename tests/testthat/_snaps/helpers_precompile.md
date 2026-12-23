@@ -38,7 +38,7 @@
     Condition
       Error in `precompile_fastlmm()`:
       x `weights` are not constant within "id".
-      i `run_vw_fastlmm()` takes participant-level weights (e.g. the inverse probability of taking part). For weights that differ between visits use `run_vw_lm()` with `se_type = "robust"` and `se_cluster`.
+      i `run_vw_fastlmm()` takes participant-level weights (e.g. the inverse probability of taking part). Weights that differ between visits (e.g. for dropout) are not supported: include the variables that predict dropout in the model instead, and fit it without weights. See the article "Weights, selection and dropout" on the package website.
 
 # precompile_fastlmm rejects a rank-deficient design
 

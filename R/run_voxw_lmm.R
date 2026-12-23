@@ -57,8 +57,8 @@
 #'   sampling or inverse-probability weights (IPW): with IPW, `lmer()` does not
 #'   solve the weighted estimating equations, and estimates of between-subject
 #'   effects stay biased. For IPW use [run_vw_fastlmm()] with participant-level
-#'   weights, or [run_vw_lm()] with `se_type = "robust"` and `se_cluster` for
-#'   visit-level weights (see the article on weights and missing data).
+#'   weights; visit-level (dropout) weights are not supported (see the article
+#'   on weights and missing data).
 #'   Default: `NULL` (no weights).
 #' @param lmm_control Optional list (of correct class, resulting from
 #'   [lme4::lmerControl()] containing control parameters to be passed to
@@ -468,12 +468,14 @@ run_voxw_lmm <- function(
       n_observations = n_obs,
       n_observations_effective = n_obs_effective,
       n_groups = as.list(n_random_groups),
+      REML = REML,
       weights = weights_desc,
       n_voxels = brain_template,
       n_voxels_effective = length(good_voxels),
       model_fit = model_fit_summary,
       results = model_res_summary
     ),
+    pipeline = "run_voxw_lmm",
     seed = seed,
     start_time = start.time
   )

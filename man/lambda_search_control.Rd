@@ -47,25 +47,40 @@ refinement narrows that bracket.
 saying the same thing:}
 \itemize{
 \item \code{n_refine} is the \emph{width} of a round. Putting \code{n_refine} interior points
-in a bracket splits it into \code{n_refine + 1} pieces, so one round shrinks
-the bracket by that factor.
+in a bracket splits it into \code{n_refine + 1} pieces. The next bracket runs
+from the candidate below the round's winner to the candidate above it,
+i.e. two of those pieces, unless the previous winner is still the best
+(with an even \code{n_refine} it sits between two of the new points, giving a
+one-piece bracket). So one round shrinks the bracket by a factor between
+\code{(n_refine + 1) / 2} and \code{n_refine + 1}.
 \item \code{n_refine_rounds} is the \emph{depth}: how many times that narrowing repeats.
 }
 
-Precision is therefore multiplicative in the rounds —
-\eqn{(\texttt{n\_refine}+1)^{\texttt{n\_refine\_rounds}}} - while the cost
-grows only additively. That is the whole reason both are exposed: buying
-resolution in several narrow rounds is much cheaper than buying it all in
-one wide one. Measured on a 40-group, 200-vertex problem, counting the
-\eqn{A(\lambda)} factorizations that dominate the work:\tabular{llll}{
-   \code{n_refine} \tab \code{n_refine_rounds} \tab bracket shrinkage \tab factorizations \cr
-   8 \tab 1 \tab 9x \tab 85 \cr
-   8 \tab 2 \tab 81x \tab 294 \cr
-   80 \tab 1 \tab 81x \tab 361 \cr
-   2 \tab 6 \tab 729x \tab 487 \cr
-   728 \tab 1 \tab 729x \tab 2399 \cr
+Precision is therefore multiplicative in the rounds, while the cost grows
+only additively. That is why both are exposed: several rounds buy
+resolution more cheaply than one very wide round. But each round gives up
+up to a factor 2 (the two-piece bracket), so very narrow rounds
+(\code{n_refine = 2}) are not the cheapest either.
+
+In the table, \emph{bracket shrinkage} is the final bracket width relative to
+the starting one (two steps of the default grid), as the median and range
+over optima placed at random; \emph{error} is the median and largest relative
+error of \eqn{\hat\lambda} against the exact optimum (simulated with the
+same bracketing rules). \emph{Factorizations} counts the \eqn{A(\lambda)}
+factorizations that dominate the work, measured on a 40-group, 200-vertex
+problem (the count grows with every round because each bracket splits, so
+it depends on the data):\tabular{lllll}{
+   \code{n_refine} \tab \code{n_refine_rounds} \tab bracket shrinkage \tab error of \eqn{\hat\lambda} \tab factorizations \cr
+   8 \tab 1 \tab 4.5x (4.5-9x) \tab 2.3\% (max 5.4\%) \tab 85 \cr
+   8 \tab 2 \tab 27x (20-81x) \tab 0.45\% (max 1.2\%) \tab 294 \cr
+   80 \tab 1 \tab 40x (40-81x) \tab 0.29\% (max 0.58\%) \tab 361 \cr
+   2 \tab 6 \tab 81x (27-729x) \tab 0.12\% (max 0.88\%) \tab 487 \cr
+   728 \tab 1 \tab 364x (364-729x) \tab 0.03\% (max 0.06\%) \tab 2399 \cr
 }
 
+
+The default (\code{n_refine = 8}, \code{n_refine_rounds = 2}) is the second row. One more round (\code{n_refine_rounds = 3}) brings the
+median error to about 0.08\% (max 0.26\%).
 
 \strong{When to change the defaults.}
 \itemize{
@@ -75,10 +90,14 @@ version 1.3.10, but it leaves a discretisation error of several percent on
 the variance components. Use it to reproduce an older run, or when you
 genuinely only need \eqn{\hat\beta} (the fixed effects are far less
 sensitive to \eqn{\lambda} than \eqn{\hat\tau^2} is).
-\item There is little point raising them. \eqn{\hat\lambda} has a sampling
-standard error of order \eqn{\sqrt{2/K}} with \eqn{K} groups - tens of
-percent for a typical study - and the default 81-fold narrowing is already
-orders of magnitude inside that. Refining further resolves noise.
+\item Raising them rarely matters. \eqn{\hat\lambda} has a sampling standard
+error of roughly \eqn{\sqrt{2/K}} with \eqn{K} groups: about
+4.5\% with 1000 participants. The default search error (median 0.45\%, at
+most 1.2\%) is well inside that, and the fixed effects are much less
+sensitive to \eqn{\lambda} still. In very large samples, if you
+interpret the variance components (\eqn{\hat\tau^2}, ICC) vertex by
+vertex, \code{n_refine_rounds = 3} keeps the search error an order of
+magnitude below the sampling error.
 \item \code{grid} is worth widening if \verb{run_vw_*} reports \eqn{\hat\lambda} piling up
 at its first or last value, which means the optimum lies outside the grid
 and no amount of refinement will find it. The default spans

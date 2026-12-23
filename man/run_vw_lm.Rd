@@ -17,7 +17,6 @@ run_vw_lm(
   weights = NULL,
   pvalue_method = c("t", "t-as-z"),
   se_type = c("model", "robust"),
-  se_cluster = NULL,
   seed = 3108,
   n_cores = 1,
   chunk_size = 1000,
@@ -105,18 +104,12 @@ imputed datasets are pooled).
 }}
 
 \item{se_type}{\code{"model"} (default) for the usual model-based standard
-errors, or \code{"robust"} for sandwich standard errors that do not assume a
-correct error variance: HC1 (as \code{sandwich::vcovHC(type = "HC1")}) or, with
-\code{se_cluster}, cluster-robust CR1 (as \code{sandwich::vcovCL()}). Use robust
-standard errors with sampling or inverse probability weights, whose
-model-based standard errors are wrong, and for repeated measures. Not
-available with \code{mtc = "tfce"}. See "Weights" in Details.}
-
-\item{se_cluster}{\code{NULL} (default), or the name of the phenotype column whose
-values define the clusters of the cluster-robust standard errors (e.g.
-\code{"participant_id"} with repeated measures). The t-tests then use the
-number of clusters minus one as degrees of freedom. Requires
-\code{se_type = "robust"}.}
+errors, or \code{"robust"} for heteroskedasticity-robust (sandwich) standard
+errors, HC1 (as \code{sandwich::vcovHC(type = "HC1")}), which do not assume a
+correct error variance. Use them with sampling or inverse probability
+weights, whose model-based standard errors are wrong. They still assume
+independent observations. Not available with \code{mtc = "tfce"}. See
+"Weights" in Details.}
 
 \item{seed}{Integer specifying the random seed for reproducibility
 Default: 3108.}
@@ -158,7 +151,7 @@ controls FWE -- but it costs a permutation run per term, so it also needs
 Details.
 }
 This is the only pipeline that offers \code{"tfce"}, see the section below.
-\code{vignette("09-multiple-testing-correction")} covers how to choose.}
+\code{vignette("11-multiple-testing-correction")} covers how to choose.}
 
 \item{tfce_control}{Settings for \code{mtc = "tfce"}, built with
 \code{\link[=tfce_control]{tfce_control()}}. Required when \code{"tfce" \%in\% mtc}, ignored otherwise.
@@ -194,8 +187,9 @@ valid too. Setting it to \code{0} reports every cluster, unpruned.
 Default: \code{0.025}.}
 
 \item{save_optional_cluster_info}{Logical indicating whether to save additional
-output form \code{mri_surfcluster} call. See \code{\link[=compute_clusters]{compute_clusters()}}
-for details. Default: \code{FALSE}.}
+output from the \code{mri_surfcluster} call (see \code{\link[=compute_clusters]{compute_clusters()}}) and, with
+\code{mtc = "tfce"}, the permutation null of each corrected term
+(\code{.tfce.perm.rds}). Default: \code{FALSE}.}
 
 \item{save_ss}{Logical indicating whether to save the super-subject matrix
 ("ss") as an .rds file that can be then re-used in future analyses. This can
@@ -208,7 +202,9 @@ file. Default: \code{FALSE}.}
 
 \item{save_cov}{Character vector of two fixed effect term names or \code{NULL}.
 When specified, the covariance between the two terms is extracted and saved
-for later analysis (e.g. simple slopes).}
+(\verb{<hemi>.<measure>.cov.mgh}, with the two terms recorded in the model
+summary), for later analysis: \code{\link[=vw_contrast]{vw_contrast()}} uses it to test the
+difference between the two terms, and it is what simple slopes need.}
 
 \item{verbose}{Logical indicating whether to display progress messages.
 Default: \code{TRUE}.}
@@ -238,8 +234,9 @@ theory. Several can be combined in a single run, see the \code{mtc} argument.
 
 \code{run_vw_lm} is the \code{verywise} counterpart of \code{QDECR::qdecr_fastlm} and it
 uses the same (very fast) closed-form strategy: see Details.
-If your model contains random effects (e.g. repeated measures of the same
-participant), use \code{\link[=run_vw_lmm]{run_vw_lmm()}} instead.
+It assumes independent observations, i.e. one observation per participant.
+For repeated measures (or any other clustered data), use a mixed model:
+\code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} or \code{\link[=run_vw_lmm]{run_vw_lmm()}}.
 }
 \details{
 \strong{Supported Brain Surface Metrics:}
@@ -322,14 +319,11 @@ probability or sampling weights are the survey-weighted (pseudo-likelihood)
 estimates. The default model-based standard errors, however, assume that the
 weights are precision weights (\eqn{Var(\varepsilon_i) = \sigma^2 / w_i});
 for sampling weights they are wrong, and \code{se_type = "robust"} should be used
-(Solon, Haider & Wooldridge, 2015). With repeated measures and
-observation-level inverse probability of attrition weights, \verb{se_type = "robust", se_cluster = "<participant id>"} gives the weighted estimating
-equations of Robins, Rotnitzky & Zhao (1995) with an independence working
-correlation: for a linear model these estimate the same fixed effects as a
-linear mixed model. The sandwich ignores that the weights were estimated,
-which usually makes it slightly conservative. See the article "Weights,
-selection and dropout" on the package website for when weighting is needed
-at all, and which estimator fits which kind of weight.
+(Solon, Haider & Wooldridge, 2015). The sandwich ignores that the weights
+were themselves estimated, which usually makes it slightly conservative.
+For participant-level weights in longitudinal data, use \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}}.
+See the article "Weights, selection and dropout" on the package website for
+when weighting is needed at all.
 
 \strong{Weights and permutation:}
 With \code{weights} and \code{mtc = "tfce"}, the residuals are permuted while the
@@ -457,7 +451,25 @@ cluster-wise threshold (\code{cwp_thr = 0.025}) and the default TFCE threshold
 hemispheres. The FDR correction counts the vertices of the template's
 cortex mask, so the number of tests is the same for every model.
 
-See \code{vignette("09-multiple-testing-correction")} for how to choose between
+\strong{What is recorded.} Each correction writes its own maps (see
+\code{vignette("11-multiple-testing-correction")} for the file names). TFCE writes
+\code{.tfce.p.mgh}, \code{.maxt.p.mgh} and \code{.tfce.sig.ocn.mgh} for the terms in
+\code{tfce_control(terms = )}, plus the permutation null (\code{.tfce.perm.rds}) with
+\code{save_optional_cluster_info = TRUE}. The \code{.model.summary.yml} file reports:
+\itemize{
+\item \code{multiple_testing_correction}: the corrections actually applied;
+\item \code{cluster_correction}: the settings of each cluster-forming method
+that ran (\code{mcz}, \code{rft}, \code{tfce});
+\item \code{results}: one entry per term, with \code{coef_summary} and, for each
+cluster-forming method that ran on that term, \verb{n_<method>_clusters} and
+(when there are clusters) \verb{<method>_cluster_summary}, one row per
+cluster. The TFCE rows give the vertex with the largest |t| as
+\code{peak_id}, and the number of the cluster's vertices that are
+significant on their own (\code{maxt.p <= p}) as \code{n_maxt_sig}. \code{peak_id} is
+numbered from 0, as in FreeSurfer, for every method.
+}
+
+See \code{vignette("11-multiple-testing-correction")} for how to choose between
 them.
 
 Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based
@@ -479,17 +491,12 @@ results <- run_vw_lm(
 
 }
 \references{
-Robins, J.M., Rotnitzky, A. & Zhao, L.P. (1995). Analysis of semiparametric
-regression models for repeated outcomes in the presence of missing data.
-\emph{Journal of the American Statistical Association}, 90(429), 106-121.
-\doi{10.1080/01621459.1995.10476493}
-
 Solon, G., Haider, S.J. & Wooldridge, J.M. (2015). What are we weighting
 for? \emph{Journal of Human Resources}, 50(2), 301-316.
 \doi{10.3368/jhr.50.2.301}
 }
 \seealso{
-\code{vignette("08-run-vw-lm", package = "verywise")},
+\code{vignette("05-run-vw-lm", package = "verywise")},
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for (multi-level) linear mixed models.
 }
 \author{

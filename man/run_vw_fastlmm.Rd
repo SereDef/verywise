@@ -17,7 +17,6 @@ run_vw_fastlmm(
   REML = TRUE,
   weights = NULL,
   lambda_search = NULL,
-  pvalue_method = c("t", "t-as-z"),
   seed = 3108,
   n_cores = 1,
   chunk_size = 1000,
@@ -76,14 +75,6 @@ by weighted pseudo-likelihood and standard errors are cluster-robust; see
 named \code{list} of its arguments (\code{grid}, \code{n_refine}, \code{n_refine_rounds}), or
 \code{NULL} (default) for the defaults. See Details.}
 
-\item{pvalue_method}{Either \code{"t"} (default), using \eqn{n - p} residual
-degrees of freedom (with \code{REML = TRUE} or \code{FALSE} alike), or \code{"t-as-z"}
-(the normal approximation). \eqn{n - p} counts observations, not
-participants, so for between-subject terms it is liberal when there are
-few participants (the "between-within" rule would give roughly the number
-of participants minus the number of between-subject terms; Pinheiro &
-Bates, 2000, section 2.4.2). This is negligible at typical cohort sizes.}
-
 \item{seed}{Integer random seed. Default: 3108.}
 
 \item{n_cores}{Integer number of CPU cores. Default: 1.}
@@ -108,7 +99,10 @@ surfaces. Default: 10.}
 \item{cwp_thr}{Numeric cluster-wise p-value threshold, in [0, 0.05].
 Default: 0.025.}
 
-\item{save_optional_cluster_info}{Logical, see \code{\link[=compute_clusters]{compute_clusters()}}.}
+\item{save_optional_cluster_info}{Logical. Save additional output from the
+\code{mri_surfcluster} call (see \code{\link[=compute_clusters]{compute_clusters()}}) and, with
+\code{mtc = "tfce"}, the permutation null of each corrected term
+(\code{.tfce.perm.rds}). Default: \code{FALSE}.}
 
 \item{save_ss}{Logical or character: whether (and where) to keep the
 super-subject matrix. Default: \code{FALSE}.}
@@ -120,9 +114,10 @@ Default: \code{FALSE}.}
 }
 \value{
 A named \code{list} of \link[bigstatsr:FBM-class]{bigstatsr::FBM} objects: pooled \code{coef}, \code{se},
-\code{p}, the fit statistics \code{mfit} (variance ratio, ICC, \eqn{\sigma^2},
-\eqn{\tau^2} and AIC) and \code{resid}, plus one container per requested
-correction. Results are also written to disk in \code{.mgh} format.
+\code{p}, the fit statistics \code{mfit} (variance ratio, ICC, conditional and
+marginal \eqn{R^2}, as in \code{\link[=run_vw_lmm]{run_vw_lmm()}}, and AIC) and \code{resid}, plus one
+container per requested correction. Results are also written to disk in
+\code{.mgh} format.
 }
 \description{
 Fits a vertex-wise linear mixed model with \strong{one random intercept}, solving
@@ -175,6 +170,14 @@ own sampling uncertainty. The residual difference is the discretization of
 \eqn{\lambda}; raise \code{n_refine_rounds} in \code{lambda_search} if you need more,
 though see \code{\link[=lambda_search_control]{lambda_search_control()}} for why that is unlikely to matter.
 
+\strong{p-values.} Wald \emph{t}-tests with \eqn{n - p} residual degrees of
+freedom (with \code{REML = TRUE} or \code{FALSE} alike), as in \code{\link[=run_vw_lmm]{run_vw_lmm()}}.
+\eqn{n - p} counts observations, not participants, so for between-subject
+terms it is liberal when there are few participants (the "between-within"
+rule would give roughly the number of participants minus the number of
+between-subject terms; Pinheiro & Bates, 2000, section 2.4.2). This is
+negligible at typical cohort sizes.
+
 \strong{Weights.} \code{weights} are participant-level sampling weights, such as
 the inverse probability of taking part, used to generalise the estimates
 to a target population. Each participant's log-likelihood contribution is
@@ -190,12 +193,13 @@ available with weights: its permutation null is built from model-based
 standard errors.
 
 Weights that differ between visits of the same participant (e.g. inverse
-probability of attrition at each wave) are not supported here, because in
-a mixed model they would have to be split into a participant and a
-conditional visit part. Use \code{\link[=run_vw_lm]{run_vw_lm()}} with \code{se_type = "robust"} and
-\code{se_cluster} for those, or, if dropout is explained by observed variables,
-include them in the model and fit it without weights. \code{lme4} weights
-(\code{\link[=run_vw_lmm]{run_vw_lmm()}}) are precision weights and not a substitute.
+probability of attrition at each wave) are not supported, because in a
+mixed model they would have to be split into a participant and a
+conditional visit part. If dropout is explained by observed variables
+(missing at random), include them in the model (with their interactions,
+if they modify the effects of interest) and fit it without weights: the
+mixed model is then unbiased. \code{lme4} weights (\code{\link[=run_vw_lmm]{run_vw_lmm()}}) are precision
+weights and not a substitute.
 
 \strong{Not supported.} Any random-effect structure other than a single
 intercept is rejected with a pointer to \code{\link[=run_vw_lmm]{run_vw_lmm()}}.
@@ -271,7 +275,25 @@ cluster-wise threshold (\code{cwp_thr = 0.025}) and the default TFCE threshold
 hemispheres. The FDR correction counts the vertices of the template's
 cortex mask, so the number of tests is the same for every model.
 
-See \code{vignette("09-multiple-testing-correction")} for how to choose between
+\strong{What is recorded.} Each correction writes its own maps (see
+\code{vignette("11-multiple-testing-correction")} for the file names). TFCE writes
+\code{.tfce.p.mgh}, \code{.maxt.p.mgh} and \code{.tfce.sig.ocn.mgh} for the terms in
+\code{tfce_control(terms = )}, plus the permutation null (\code{.tfce.perm.rds}) with
+\code{save_optional_cluster_info = TRUE}. The \code{.model.summary.yml} file reports:
+\itemize{
+\item \code{multiple_testing_correction}: the corrections actually applied;
+\item \code{cluster_correction}: the settings of each cluster-forming method
+that ran (\code{mcz}, \code{rft}, \code{tfce});
+\item \code{results}: one entry per term, with \code{coef_summary} and, for each
+cluster-forming method that ran on that term, \verb{n_<method>_clusters} and
+(when there are clusters) \verb{<method>_cluster_summary}, one row per
+cluster. The TFCE rows give the vertex with the largest |t| as
+\code{peak_id}, and the number of the cluster's vertices that are
+significant on their own (\code{maxt.p <= p}) as \code{n_maxt_sig}. \code{peak_id} is
+numbered from 0, as in FreeSurfer, for every method.
+}
+
+See \code{vignette("11-multiple-testing-correction")} for how to choose between
 them.
 
 Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based
@@ -295,7 +317,7 @@ survey data. \emph{Journal of the Royal Statistical Society: Series A}, 169(4),
 \seealso{
 \code{\link[=run_vw_lmm]{run_vw_lmm()}} for the general (\code{lme4}) mixed model,
 \code{\link[=run_vw_lm]{run_vw_lm()}} for single-level models, and
-\code{vignette("09-multiple-testing-correction")}.
+\code{vignette("11-multiple-testing-correction")}.
 }
 \author{
 Serena Defina, 2026.

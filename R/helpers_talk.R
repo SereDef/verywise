@@ -10,6 +10,7 @@
 #   vw_error()
 #   format_cli_message()
 #   print_cli_table()
+#   pad_filler()
 #   cli_round()
 # Constants:
 #   VW_THEME
@@ -19,6 +20,9 @@ VW_THEME <- list(
   ".val" = list(color = "blue", "font-weight" = "bold"),
   ".val2" = list(color = "blue"),
   ".val3" = list(color = "cyan"),
+  # Same look as `.val` for numbers already formatted into the text: `.val`
+  # quotes literal text, see `format_range()`
+  ".valnum" = list(color = "blue", "font-weight" = "bold"),
 
   ".warn" = list(color = "orange"),
   ".err" = list(color = "red"),
@@ -192,6 +196,25 @@ print_cli_table <- function(tab, title = NULL) {
   }
 
   invisible(tab)
+}
+
+
+#' @title Non-breaking padding that aligns a label to a fixed width
+#'
+#' @description
+#' The console summaries align their values in columns. cli collapses runs of
+#' regular spaces, so the padding is made of non-breaking spaces instead.
+#'
+#' @param x The label (or value) to pad.
+#' @param width The width to pad `x` to.
+#' @param min The least padding returned, even when `x` is wider than `width`.
+#'
+#' @returns A string of `max(width - width(x), min)` non-breaking spaces.
+#'
+#' @noRd
+pad_filler <- function(x, width, min = 1L) {
+  n_space <- width - cli::ansi_nchar(x, type = 'width')
+  strrep('\u00a0', max(n_space, min))
 }
 
 

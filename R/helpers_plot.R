@@ -232,10 +232,10 @@ load_threshold_file <- function(
     FDR = "\\.fdr\\.mgh$",
     P = "\\.p\\.mgh$",
     # Permutation-based family-wise error maps, written by `correct_tfce()`.
-    # NOTE: these have to be anchored at the `_`, or the `P` pattern above would
-    # also match them.
-    TFCE = "\\.tfce_p\\.mgh$",
-    MAXT = "\\.maxt_p\\.mgh$"
+    # The `P` pattern above does not match these: the regex is anchored right
+    # after `stack<i>`, so it only finds `stack<i>.p.mgh`.
+    TFCE = "\\.tfce\\.p\\.mgh$",
+    MAXT = "\\.maxt\\.p\\.mgh$"
   )
 
   file <- list.files(

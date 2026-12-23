@@ -61,8 +61,8 @@ observation with weight 2 has half the residual variance. They are not
 sampling or inverse-probability weights (IPW): with IPW, \code{lmer()} does not
 solve the weighted estimating equations, and estimates of between-subject
 effects stay biased. For IPW use \code{\link[=run_vw_fastlmm]{run_vw_fastlmm()}} with participant-level
-weights, or \code{\link[=run_vw_lm]{run_vw_lm()}} with \code{se_type = "robust"} and \code{se_cluster} for
-visit-level weights (see the article on weights and missing data).
+weights; visit-level (dropout) weights are not supported (see the article
+on weights and missing data).
 Default: \code{NULL} (no weights).}
 
 \item{lmm_control}{Optional list (of correct class, resulting from
@@ -263,7 +263,25 @@ cluster-wise threshold (\code{cwp_thr = 0.025}) and the default TFCE threshold
 hemispheres. The FDR correction counts the vertices of the template's
 cortex mask, so the number of tests is the same for every model.
 
-See \code{vignette("09-multiple-testing-correction")} for how to choose between
+\strong{What is recorded.} Each correction writes its own maps (see
+\code{vignette("11-multiple-testing-correction")} for the file names). TFCE writes
+\code{.tfce.p.mgh}, \code{.maxt.p.mgh} and \code{.tfce.sig.ocn.mgh} for the terms in
+\code{tfce_control(terms = )}, plus the permutation null (\code{.tfce.perm.rds}) with
+\code{save_optional_cluster_info = TRUE}. The \code{.model.summary.yml} file reports:
+\itemize{
+\item \code{multiple_testing_correction}: the corrections actually applied;
+\item \code{cluster_correction}: the settings of each cluster-forming method
+that ran (\code{mcz}, \code{rft}, \code{tfce});
+\item \code{results}: one entry per term, with \code{coef_summary} and, for each
+cluster-forming method that ran on that term, \verb{n_<method>_clusters} and
+(when there are clusters) \verb{<method>_cluster_summary}, one row per
+cluster. The TFCE rows give the vertex with the largest |t| as
+\code{peak_id}, and the number of the cluster's vertices that are
+significant on their own (\code{maxt.p <= p}) as \code{n_maxt_sig}. \code{peak_id} is
+numbered from 0, as in FreeSurfer, for every method.
+}
+
+See \code{vignette("11-multiple-testing-correction")} for how to choose between
 them.
 
 Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based

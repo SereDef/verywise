@@ -6,6 +6,8 @@
 #   write_mgh()
 #   as_mgh()
 # Internal:
+#   resolve_map()
+#   resolve_hemi_maps()
 #   open_mgh()
 #   write_mask_mgh()
 #   fbm2mgh()
@@ -53,6 +55,103 @@ load_mgh <- function(file_path, as_vector = TRUE) {
 
 # Size of the .mgh header, in bytes: 7 integers, a 2-byte flag and unused space
 MGH_HEADER_BYTES <- 284L
+
+
+#' @title Resolve a map given as a path or a vector
+#'
+#' @description
+#' The functions that take maps ([vw_diff()], [vw_corr()], [vw_overlap()],
+#' [plot_vw_diff()]) accept either the values or the path of an `.mgh` file.
+#'
+#' `resolve_map()` resolves one hemisphere. `resolve_hemi_maps()` resolves a
+#' whole map: a `list(lh = , rh = )` whose elements are paths or vectors (or
+#' `NULL`), such as one element of [get_maps()], or a single path or vector.
+#' A single path is assigned to the hemisphere its file name starts with
+#' (`lh.` or `rh.`); a single vector to `default_hemi`, when there is one.
+#'
+#' @param x The map.
+#' @param default_hemi Hemisphere of a single vector (or of a path that does
+#'   not name one), or `NULL` to require it to be named.
+#' @param arg Name of the argument, for error messages.
+#'
+#' @returns `resolve_map()`: a numeric vector, or `NULL`.
+#'   `resolve_hemi_maps()`: a list with elements `lh` and `rh`, each a numeric
+#'   vector or `NULL`.
+#'
+#' @noRd
+resolve_map <- function(x, arg = rlang::caller_arg(x)) {
+  if (is.character(x) && length(x) == 1L) {
+    if (!file.exists(x)) {
+      vw_error("{.arg {arg}}: cannot find {.path {x}}.")
+    }
+    return(load_mgh(x))
+  }
+  if (is.null(x) || is.numeric(x)) {
+    return(x)
+  }
+  if (is.logical(x)) {
+    return(as.numeric(x))
+  }
+  vw_error(
+    "{.arg {arg}} must be a numeric vector or a file path, not {.cls {class(x)}}."
+  )
+}
+
+
+#' @rdname resolve_map
+#' @noRd
+resolve_hemi_maps <- function(
+  x,
+  default_hemi = NULL,
+  arg = rlang::caller_arg(x),
+  call = rlang::caller_env()
+) {
+  if (is.list(x) && !is.data.frame(x)) {
+    if (is.null(names(x)) || !all(names(x) %in% c("lh", "rh"))) {
+      vw_error(
+        c(
+          "{.arg {arg}} must be a list named {.val lh} and/or {.val rh}.",
+          "i" = "e.g. one element of {.fn get_maps}, or
+                 {.code list(lh = ..., rh = ...)}."
+        ),
+        call = call
+      )
+    }
+    return(list(
+      lh = resolve_map(x[["lh"]], arg = paste0(arg, "$lh")),
+      rh = resolve_map(x[["rh"]], arg = paste0(arg, "$rh"))
+    ))
+  }
+
+  if (is.null(x)) {
+    return(list(lh = NULL, rh = NULL))
+  }
+
+  hemi <- default_hemi
+  if (is.character(x) && length(x) == 1L) {
+    from_name <- regmatches(
+      basename(x),
+      regexpr("^[lr]h(?=\\.)", basename(x), perl = TRUE)
+    )
+    if (length(from_name)) hemi <- from_name
+  }
+
+  if (is.null(hemi)) {
+    vw_error(
+      c(
+        "Which hemisphere is {.arg {arg}}?",
+        "i" = "Pass {.code list(lh = ...)} or {.code list(rh = ...)}, or the
+               path of a file whose name starts with {.val lh.} or
+               {.val rh.}."
+      ),
+      call = call
+    )
+  }
+
+  out <- list(lh = NULL, rh = NULL)
+  out[[hemi]] <- resolve_map(x, arg = arg)
+  out
+}
 
 
 #' Open a .mgh file for writing and write its header

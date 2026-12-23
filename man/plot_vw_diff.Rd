@@ -5,6 +5,8 @@
 \title{Plot the vertex-wise difference between two scalar maps}
 \usage{
 plot_vw_diff(
+  a = NULL,
+  b = NULL,
   lh_a = NULL,
   lh_b = NULL,
   rh_a = NULL,
@@ -16,9 +18,13 @@ plot_vw_diff(
 )
 }
 \arguments{
-\item{lh_a, lh_b}{Left-hemisphere map: numeric vector or path to an MGH/GII
-file. Both must have the same length / vertex count. Pass \code{NULL} to
-omit the left hemisphere entirely.}
+\item{a, b}{The two maps, each a \code{list(lh = , rh = )} of numeric vectors or
+\code{.mgh} file paths (e.g. one element of \code{\link[=get_maps]{get_maps()}}), or a single vector
+or path. See \code{\link[=vw_diff]{vw_diff()}}.}
+
+\item{lh_a, lh_b}{Alternatively, the left-hemisphere maps: numeric vectors
+or paths to \code{.mgh} files. Both must have the same length / vertex count.
+Pass \code{NULL} to omit the left hemisphere entirely.}
 
 \item{rh_a, rh_b}{Right-hemisphere map: same as above for the right
 hemisphere. Pass \code{NULL} to omit the right hemisphere.}
@@ -57,6 +63,11 @@ plot_vw_diff(
   label_a = "Term 1", label_b = "Term 2",
   cmap = "RdBu_r"
 )
+
+# Two models found with get_maps()
+aic <- get_maps("path/to", "aic", model = c("model1", "model2"),
+                measure = "area")
+plot_vw_diff(aic$model1, aic$model2, label_a = "model1", label_b = "model2")
 
 # Two MGH files, left hemisphere only
 plot_vw_diff(

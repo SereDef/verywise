@@ -535,10 +535,7 @@ test_that("check_random_effects requires a random-effect term", {
 })
 
 test_that("check_se_type() validates the robust standard error settings", {
-  d <- data.frame(id = 1:3, x = 1:3)
-  expect_no_error(check_se_type("model", NULL, d, mtc = "mcz"))
-  expect_no_error(check_se_type("robust", "id", d, mtc = c("mcz", "fdr")))
-  expect_snapshot(error = TRUE, check_se_type("model", "id", d, mtc = "mcz"))
-  expect_snapshot(error = TRUE, check_se_type("robust", "nope", d, mtc = "mcz"))
-  expect_snapshot(error = TRUE, check_se_type("robust", NULL, d, mtc = "tfce"))
+  expect_no_error(check_se_type("model", mtc = "tfce"))
+  expect_no_error(check_se_type("robust", mtc = c("mcz", "fdr")))
+  expect_snapshot(error = TRUE, check_se_type("robust", mtc = "tfce"))
 })

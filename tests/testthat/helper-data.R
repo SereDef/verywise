@@ -68,8 +68,8 @@ local_fake_result_dir <- function(n = 642, env = parent.frame()) {
   write_map("coef", rnorm(n))
   write_map("p", sig(3, 0.001))
   write_map("fdr", sig(5, 0.01))
-  write_map("tfce_p", sig(7, 0.001))
-  write_map("maxt_p", sig(11, 0.01))
+  write_map("tfce.p", sig(7, 0.001))
+  write_map("maxt.p", sig(11, 0.01))
 
   # Cluster labels, as `mri_surfcluster --ocn` writes them: 0 outside, a
   # positive integer label inside
@@ -191,21 +191,14 @@ local_fs3_supersubject <- function(
   supsubj_dir
 }
 
-# Sandwich variance of a weighted least squares fit, written out in base R
-ref_sandwich <- function(X, y, w = rep(1, length(y)), cluster = NULL) {
+# HC1 sandwich variance of a weighted least squares fit, written out in base R
+ref_sandwich <- function(X, y, w = rep(1, length(y))) {
   n <- nrow(X)
   p <- ncol(X)
   bread <- solve(crossprod(X, w * X))
   e <- drop(y - X %*% (bread %*% crossprod(X, w * y)))
   u <- X * (w * e)
-  if (!is.null(cluster)) {
-    u <- rowsum(u, cluster)
-    G <- nrow(u)
-    adj <- G / (G - 1) * (n - 1) / (n - p)
-  } else {
-    adj <- n / (n - p)
-  }
-  adj * bread %*% crossprod(u) %*% bread
+  n / (n - p) * bread %*% crossprod(u) %*% bread
 }
 
 # Weighted (level-2) pseudo-likelihood fit of a random-intercept model, done
@@ -255,5 +248,197 @@ ref_weighted_ri <- function(X, y, id, w) {
   f <- fit_at(exp(opt$maximum))
   Ai <- solve(f$A)
   V <- Ai %*% crossprod(f$U) %*% Ai * K / (K - 1)
-  list(coef = f$beta, se = sqrt(diag(V)), sigma2 = f$sigma2)
+  list(
+    coef = f$beta,
+    se = sqrt(diag(V)),
+    sigma2 = f$sigma2,
+    lambda = exp(opt$maximum)
+  )
+}
+
+# A fake project of three models, as `summarize_results()` and `get_maps()`
+# find it: nested folders, both hemispheres, a dotted measure, the same term at
+# different stack numbers, and summary files in the three yml layouts.
+#   main/m1: run_vw_lmm, 1.4.0 per-term layout (mcz + tfce), REML, cov saved
+#   main/m2: run_vw_lm,  1.3.8 layout (results > term > n_clusters)
+#   fast:    run_vw_fastlmm, 1.3.10 layout (results > mcz > term) + tfce_results
+local_fake_project <- function(n = 642, env = parent.frame()) {
+  root <- withr::local_tempdir(.local_envir = env)
+  withr::local_seed(42, .rng_kind = "Mersenne-Twister")
+
+  mk <- function(model, terms) {
+    d <- file.path(root, model)
+    dir.create(d, recursive = TRUE)
+    write.table(
+      data.frame(stack_number = seq_along(terms), stack_name = terms),
+      file.path(d, "stack_names.txt"),
+      sep = "\t",
+      row.names = FALSE,
+      quote = FALSE
+    )
+    d
+  }
+  map <- function(d, name, values) {
+    write_mgh(as_mgh(values), file.path(d, paste0(name, ".mgh")))
+  }
+  q <- function(x) list(min = min(x), median = stats::median(x), max = max(x))
+  cl <- function(size, extra = list()) {
+    c(
+      list(
+        cluster_id = 1L,
+        cluster_size = size,
+        cluster_area = size * 0.5,
+        cluster_p = 0.001,
+        peak_id = 4L,
+        peak_ROI = "precuneus",
+        min_coef = 0.1,
+        median_coef = 0.2,
+        max_coef = 0.3
+      ),
+      extra
+    )
+  }
+  age <- list(lh = rnorm(n), rh = rnorm(n))
+
+  # main/m1 ------------------------------------------------------------------
+  d1 <- mk("main/m1", c("(Intercept)", "age", "sex"))
+  for (h in c("lh", "rh")) {
+    map(d1, paste(h, "area.stack1.coef", sep = "."), rnorm(n))
+    map(d1, paste(h, "area.stack2.coef", sep = "."), age[[h]])
+    map(d1, paste(h, "area.stack3.coef", sep = "."), rnorm(n))
+    for (k in 1:3) {
+      map(d1, paste0(h, ".area.stack", k, ".se"), rep(0.1, n))
+    }
+    map(d1, paste(h, "area.cov", sep = "."), rep(0.001, n))
+    map(d1, paste(h, "area.aic", sep = "."), rep(100, n))
+    map(d1, paste(h, "area.r2c", sep = "."), rep(0.5, n))
+    map(
+      d1,
+      paste(h, "area.stack2.cache.th30.abs.sig.ocn", sep = "."),
+      c(rep(1, 50), rep(0, n - 50))
+    )
+    map(
+      d1,
+      paste(h, "area.stack2.tfce.sig.ocn", sep = "."),
+      c(rep(1, 40), rep(0, n - 40))
+    )
+    yaml::write_yaml(
+      list(
+        pipeline = "run_vw_lmm",
+        model = "~ age + sex + (1 | id)",
+        n_observations = 200L,
+        n_observations_effective = 200L,
+        residual_df = 196L,
+        REML = TRUE,
+        n_vertices = n,
+        n_vertices_effective = n - 50L,
+        model_fit = list(
+          `Singular fits` = list(count = 3L, percent = 1),
+          AIC = q(100),
+          "Conditional R\u00b2" = q(0.5),
+          "Marginal R\u00b2" = q(0.1),
+          ICC = list(id = q(0.4))
+        ),
+        multiple_testing_correction = c("mcz", "tfce"),
+        results = list(
+          `(Intercept)` = list(coef_summary = q(1), n_mcz_clusters = 0L),
+          age = list(
+            coef_summary = q(age[[h]]),
+            n_mcz_clusters = 1L,
+            mcz_cluster_summary = list(cl(50L)),
+            n_tfce_clusters = 1L,
+            tfce_cluster_summary = list(cl(40L, list(n_maxt_sig = 12L)))
+          ),
+          sex = list(coef_summary = q(2), n_mcz_clusters = 0L)
+        ),
+        covariance_between_terms = c("age", "sex")
+      ),
+      file.path(d1, paste(h, "area.model.summary.yml", sep = ".")),
+      column.major = FALSE
+    )
+  }
+  # A dotted measure, left hemisphere only, with no summary file
+  map(d1, "lh.w_g.pct.stack2.coef", rnorm(n))
+
+  # main/m2: age is stack 3 here ---------------------------------------------
+  d2 <- mk("main/m2", c("(Intercept)", "sex", "age"))
+  for (h in c("lh", "rh")) {
+    map(
+      d2,
+      paste(h, "area.stack3.coef", sep = "."),
+      age[[h]] + rnorm(n, 0, 0.1)
+    )
+    map(d2, paste(h, "area.stack2.coef", sep = "."), rnorm(n))
+    map(d2, paste(h, "area.aic", sep = "."), rep(103, n))
+    map(d2, paste(h, "area.r2", sep = "."), rep(0.3, n))
+    map(
+      d2,
+      paste(h, "area.stack3.cache.th30.abs.sig.ocn", sep = "."),
+      c(rep(0, 10), rep(1, 50), rep(0, n - 60))
+    )
+    yaml::write_yaml(
+      list(
+        model = "~ sex + age",
+        model_type = "linear model",
+        n_observations = 200L,
+        n_vertices = n,
+        n_vertices_effective = n - 50L,
+        model_fit = list(
+          "R\u00b2" = q(0.3),
+          "Adjusted R\u00b2" = q(0.28),
+          `Residual SD` = q(1),
+          AIC = q(103)
+        ),
+        results = list(
+          sex = list(coef_summary = q(0), n_clusters = 0L),
+          age = list(
+            coef_summary = q(1),
+            n_clusters = 1L,
+            cluster_summary = list(cl(50L))
+          )
+        )
+      ),
+      file.path(d2, paste(h, "area.model.summary.yml", sep = ".")),
+      column.major = FALSE
+    )
+  }
+
+  # fast ---------------------------------------------------------------------
+  d3 <- mk("fast", c("(Intercept)", "age"))
+  map(d3, "lh.area.stack2.coef", rnorm(n))
+  map(d3, "lh.area.lambda", rep(1, n))
+  map(d3, "lh.area.aic", rep(99, n))
+  yaml::write_yaml(
+    list(
+      model = "~ age + (1 | id)",
+      model_type = "linear mixed model (closed form)",
+      REML = TRUE,
+      n_observations = 200L,
+      n_vertices = n,
+      n_vertices_effective = n,
+      model_fit = list(
+        lambda = q(1),
+        sigma2 = q(2),
+        aic = q(99),
+        n_zero_random_variance = 6L
+      ),
+      multiple_testing_correction = "mcz",
+      results = list(
+        mcz = list(
+          age = list(
+            n_clusters = 1L,
+            coef_summary = q(1),
+            cluster_summary = list(cl(64L))
+          )
+        )
+      ),
+      tfce_results = list(
+        age = list(n_clusters = 0L)
+      )
+    ),
+    file.path(d3, "lh.area.model.summary.yml"),
+    column.major = FALSE
+  )
+
+  root
 }

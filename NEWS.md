@@ -1,45 +1,51 @@
 # verywise 1.4.0
 
-This release renames several functions and arguments to follow one naming
-convention (verb_object, `vw_` only for exported vertex-wise tools), so some
-code written for 1.3.x needs updating: see "Breaking changes".
+This release renames several functions and arguments to follow one naming convention (verb_object, `vw_` only for exported vertex-wise tools), so some code written for 1.3.x needs updating: see "Breaking changes".
 
-**Brain as exposure in `run_vw_lm()`:**
+**Brain as predictor / exposure in `run_vw_lm()`:**
 
-* The brain measure can now be a **predictor** rather than the outcome, e.g. `run_vw_lm(bmi ~ vw_thickness + age + sex, ...)`, including interactions (`bmi ~ vw_thickness * sex + age`). It is detected from the formula: a `vw_` variable on the right-hand side.
-* It is still solved in closed form and vectorised over vertices (Frisch-Waugh-Lovell: the covariates are projected out once, then each vertex needs only the brain columns residualised on them), so it runs at the same speed as the brain-as-outcome models and gives exactly the `stats::lm()` results at each vertex. Multiple imputation (of the outcome and covariates), weights and `save_cov` are supported.
-* The brain must enter the formula linearly: `log()`, `poly()`, `I(x^2)`, `scale()` and other transformations are rejected with an informative error. Vertices where the brain is constant or collinear with the covariates are skipped and logged.
-* For the cluster-wise corrections, the smoothness is estimated from the brain data residualised on the covariates (which is what drives the smoothness of the statistic maps), and that is what `resid` / `save_residuals` hold in this mode. `mtc = "tfce"` is supported for the brain term in models without brain interactions.
-* The other pipelines still require the brain to be the outcome, and say so.
+* The brain measure can now be a **predictor** rather than the outcome, e.g. `run_vw_lm(bmi ~ vw_thickness + age + sex, ...)`, including interactions (`bmi ~ vw_thickness * sex + age`).
 
-**Weights and robust standard errors:**
+**Inspecting and comparing results:**
 
-* `run_vw_lm()` gains `se_type = "robust"` (HC1 sandwich standard errors) and `se_cluster` (cluster-robust CR1, with `G - 1` test degrees of freedom), for both brain roles and pooled with Rubin's rules. Use them with sampling or inverse probability weights, whose model-based standard errors are wrong, and, with visit-level weights in repeated measures, to get the weighted estimating equations of Robins, Rotnitzky & Zhao (1995). Not available with `mtc = "tfce"`.
-* `run_vw_fastlmm()` gains `weights`: participant-level weights (e.g. inverse probability of participation), fitted by weighted pseudo-likelihood (`REML = FALSE`) with cluster-robust standard errors; it matches `WeMix::mix()` with level-2 weights. Weights must be constant within participants; TFCE and the AIC are not available with weights.
+* `summarize_results()` is now a project overview, read from the model summaries: for every model in a results folder (at any depth), its formula and pipeline, the observations and vertices, the corrections applied, the clusters of each term per correction with the share of the surface they cover, and the model fit, printed as the pipeline printed them. It returns the models, clusters and fit statistics as tables, and reads the summaries of earlier versions too.
+* New `get_maps()` finds the paths of one kind of map (e.g. `"aic"`, `"coef"`, `"mcz.clusters"`) across models, by model and term name: terms are matched by name, whatever their stack number, and measures with dots (`w_g.pct`) are handled.
+* New `vw_corr()` (spatial correlation of two maps, over the cortex) and `vw_overlap()` (Dice and Jaccard overlap of two cluster maps).
+* New `compare_fit()` compares a fit map (by default the AIC) of two models, with cut-offs, and warns when the comparison is not valid (different observations; REML fits with different fixed effects).
+* New `vw_contrast()` tests the difference between two terms of one model at every vertex, using the covariance saved with `save_cov`, with FDR q-values.
+* New `generate_gitignore()` prints the lines of a `.gitignore` that let a git repository hold the group-level results of a project (the summaries, coefficient and cluster maps, and the fit and p-value maps you choose) and nothing else: no super-subject matrices, observation IDs, residuals or phenotype files. It replaces `move_result_files()`.
+
+**Other statistical and usage recommendation changes**
+
+* `run_vw_lm()` gains `se_type = "robust"` (HC1 sandwich standard errors), for both brain roles and pooled with Rubin's rules. Use it with sampling or inverse probability weights, whose model-based standard errors (the ones `lm()` and `QDECR` report) are wrong. Not available with `mtc = "tfce"`.
+* `run_vw_fastlmm()` gains `weights`: participant-level weights (e.g. inverse probability of participation), fitted by weighted pseudo-likelihood (`REML = FALSE`) with cluster-robust standard errors; it matches `WeMix::mix()` with level-2 weights. Weights must be constant within participants (visit-level weights are not supported); TFCE and the AIC are not available with weights.
 * `run_vw_lmm()`, `run_vw_slowlmm()`, `run_voxw_lmm()`: the documentation now states that `lme4` weights are precision weights, not inverse probability weights, and points to the two estimators above.
-* New article, "Weights, selection and dropout", on when weights are needed and which estimator suits which kind of weight.
-
-**Statistical changes (from a review of the methods; results can change):**
-
 * `run_vw_lmm()`, `run_vw_slowlmm()`, `run_voxw_lmm()`: p-values now use the Wald *t*-test with the model's residual degrees of freedom (`df.residual()`), with the Barnard-Rubin adjustment under multiple imputation, exactly as `mice::pool()`. They used the normal approximation (*t*-as-*z*), which is anti-conservative in small samples and ignored the Rubin degrees of freedom.
-* `run_vw_lmm()` and `run_voxw_lmm()` now honour all of `lmm_control` (e.g. `optCtrl`, `checkConv`): the per-vertex refit used the `lme4` defaults instead. The refit is also faster: the model is set up once per worker and only the outcome is swapped at each vertex.
-* `run_vw_fastlmm()` with `REML = FALSE` and `run_vw_fed_aggr()` with ML test with `n - p` degrees of freedom (they used `n`).
 * Mixed-model pipelines estimate the smoothness for cluster-wise correction from marginal residuals (`y - X beta`), as the statistic of between-subject terms is driven by the subject-level deviations too. Conditional residuals underestimated the smoothness, which made `"mcz"` and `"rft"` anti-conservative for between-subject terms. `save_residuals` saves the marginal residuals.
 * `mtc = "fdr"`: Benjamini-Hochberg is applied over the vertices of the template's cortex mask (per hemisphere), so the number of tests is the same across models and samples. Vertices outside the cortex are written as q = 1.
 * `tfce_control()` and `vw_tfce_threshold()`: the default `p` is now 0.025 (Bonferroni over the two hemispheres, as `cwp_thr`).
 * TFCE: the integration step is now set per map (its maximum divided by `n_steps`, as in PALM), for the observed and every permuted map, which makes the permutation test exact. `vw_tfce()` gains `dh = NULL` to do the same.
-* `run_vw_lmm()`, `run_vw_slowlmm()`: R² and ICC with random slopes now follow Johnson (2014), averaging the random-effect variance over the observations (they were only correct for random intercepts).
-* The documentation of every pipeline was checked against the code and the literature, e.g. on random field theory, Greve & Fischl's (2018) safe cluster-forming thresholds per measure, the brain-as-exposure smoothness, and the documented order of the model fit statistics.
+* `run_vw_lmm()`, `run_vw_slowlmm()`: R² and ICC with random slopes now follow Johnson (2014), averaging the random-effect variance over the observations.
 
 **Breaking changes:**
 
 * Exported functions renamed (the old names are removed):
   `load.mgh()` -> `load_mgh()`,
-  `significant_cluster_stats()` -> `extract_cluster_stats()`,
+  `significant_cluster_stats()` -> `extract_cluster_values()`,
   `vw_lambda_search()` -> `lambda_search_control()`,
   `vw_mesh_edges()` -> `get_mesh_edges()`,
   `vw_summarize_outp_dir()` -> `summarize_results()`,
   `vw_tfce_control()` -> `tfce_control()`.
+* `extract_cluster_values()` (was `significant_cluster_stats()`) takes the
+  summary as `fun = c("mean", "median")`, last, instead of `stat`, first.
+* `summarize_results()` (was `vw_summarize_outp_dir()`) takes `res_dir`
+  instead of `outp_dir`, prints a project overview and returns tables (see
+  above) rather than the list of measures and hemispheres per folder.
+* `move_result_files()` is removed: share results with git through
+  `generate_gitignore()` instead, which keeps the files in place.
+* `vw_diff()` and `plot_vw_diff()` gain `a` and `b` as their first arguments
+  (whole maps, e.g. from `get_maps()`), so calls that gave `lh_a`, `lh_b`, ...
+  by position must name them.
 * No longer exported, as they are internal building blocks of the pipelines:
   `chunk_lm()`, `convert_to_mgh()`, `fbm2mgh()`, `load_and_mask_coef()`,
   `load_pheno_file()`, `outcome_name()`, `precompile_lm()`, `refit_lmm()`,
@@ -48,56 +54,45 @@ code written for 1.3.x needs updating: see "Breaking changes".
 * `as_mgh()` and `write_mgh()` are now exported, to go with `load_mgh()`.
 * `build_supersubject()` and `subset_supersubject()`: `error_cutoff` is
   renamed `tolerate_surf_not_found`, as in the `run_*` functions.
-* `run_voxw_lmm()`: `lmm_control` now defaults to
-  `lme4::lmerControl(calc.derivs = FALSE)` and comes before `REML`, as in
-  `run_vw_lmm()` and `run_vw_slowlmm()`.
-* `run_vw_slowlmm()`: `save_residuals = TRUE` now keeps the residual matrix
-  (file-backed, with its `.rds` file) instead of the `residuals.mgh` map, as in
-  `run_vw_lmm()`.
+* `run_vw_fastlmm()` loses `pvalue_method`: like the other mixed-model
+  pipelines, it always uses the Wald *t*-test with `n - p` degrees of freedom.
+  The `"t-as-z"` normal approximation remains available in `run_vw_lm()` only.
+* `run_vw_fastlmm()` and `run_vw_fed_aggr()` write the conditional and
+  marginal R² (`.r2c.mgh`, `.r2m.mgh`, computed as in `run_vw_lmm()`).
+* `.model.summary.yml`: `results` now has one entry per model term, holding
+  `coef_summary` and, for each cluster-forming correction that ran on the
+  term, `n_<method>_clusters` and `<method>_cluster_summary` (previously
+  nested by method, with TFCE in separate `tfce_results` and
+  `tfce_correction` fields). `cluster_correction` holds the settings of every
+  cluster-forming method, TFCE included.
+* TFCE cluster summaries: `peak_id` is now the vertex with the largest |t|
+  (as in `mri_surfcluster`), numbered from 0 as in FreeSurfer, rather than an
+  arbitrary vertex among those tied at the smallest p-value. A new column,
+  `n_maxt_sig`, counts the cluster's vertices with `maxt.p <= p`.
 
 **Bug fixes:**
 
-* TFCE cluster maps (`*.tfce.sig.ocn.mgh`, new in 1.3.10) stored their
-  integer cluster labels as raw bits in a float file, so they read back as tiny
-  values (about 1e-45) instead of 1, 2, ... Which vertices belong to a cluster
-  was unaffected (so were plots, which mask on non-zero values, and the cluster
-  tables), but the labels could not be used.
 * TFCE permutations depended on the random number state left by earlier
   parallel steps, so results changed with `n_cores`. They are now drawn from a
   fixed seed per term.
 * `run_vw_fastlmm(mtc = "tfce", n_cores > 1)` failed, because the backing files
   of the result matrices were removed too early.
 * Numbers in messages now respect the requested number of digits, and the
-  25/50/75% progress milestones are logged again.
-* `build_supersubject()`: the entries written to `issues.log` during one build
-  no longer overwrite each other. Error messages now name the actual log file.
-* `extract_cluster_stats()` finds the cluster map of any `mtc` strategy and the
-  super-subject at any template resolution (it assumed `"mcz"` and
-  `fsaverage`).
+  25/50/75% progress milestones are logged.
+* `extract_cluster_values()` finds the cluster map of any `mtc` strategy and the
+  super-subject at any template resolution (it assumed `"mcz"` and `fsaverage`).
 * `imp2list()`: lists of matrices failed the column-name check.
 * `compress_local()` only archives the files of the requested site.
-* `run_voxw_lmm()` ignored `apply_mask` and `save_residuals`, and did not
-  restore the session options on exit.
 * `run_vw_fed_aggr()`: `outp_dir = NULL` now resolves to `inpt_dir` as
   documented; vertices that could not be fitted are `NA` rather than 0; and
   p-values are computed as in `run_vw_fastlmm()`, so they are never exactly 0
   in the output maps.
-* `run_vw_fed_local()` ignored `apply_cortical_mask`.
 * `run_vw_meta()` wrote its progress file outside `outp_dir`.
 * FreeSurfer calls work when `/bin/sh` is `dash` (Debian/Ubuntu and many HPC
   nodes) and with paths that contain spaces; a missing `FREESURFER_HOME` gives
   an informative error.
 * The `bigstatsr` fork setting is applied in non-interactive sessions too (e.g.
   SLURM batch jobs).
-
-**Other updates:**
-
-* Error and warning messages are clearer and say how to fix the problem (e.g.
-  listing the valid brain surface measures).
-* The documentation of `lmm_control` and the performance-tips article now
-  state the actual default (`calc.derivs = FALSE`).
-* The articles are now Quarto documents with a shared bibliography and
-  citations that show the reference on hover.
 
 # verywise 1.3.10
 

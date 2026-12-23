@@ -83,7 +83,7 @@ Now something fairly dope: the phenotype data object can also be an **imputed da
 
 Note that each dataset in the set must have identical dimensions, and contain all the required columns (including the `folder_id`).
 
-When using imputed data, `verywise` will automatically run the vertex-wise analysis on each imputed dataset separately, and then pool the results together using Rubin's rules [@rubin1987], with the Barnard-Rubin small-sample degrees of freedom [@barnard1999]. The brain data themselves are never imputed: the *missing-data pattern* (which rows are complete on the model variables) must be the same in every imputed dataset.
+When using imputed data, `verywise` will automatically run the vertex-wise analysis on each imputed dataset separately, and then pool the results together using Rubin's rules [@rubin1987], with the Barnard-Rubin small-sample degrees of freedom [@barnard1999]. You can read more about weights, selection and dropout in this [article](12-weights-missing-data.html).
 
 ---
 

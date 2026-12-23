@@ -68,7 +68,25 @@
 #' hemispheres. The FDR correction counts the vertices of the template's
 #' cortex mask, so the number of tests is the same for every model.
 #'
-#' See `vignette("09-multiple-testing-correction")` for how to choose between
+#' \strong{What is recorded.} Each correction writes its own maps (see
+#' `vignette("11-multiple-testing-correction")` for the file names). TFCE writes
+#' `.tfce.p.mgh`, `.maxt.p.mgh` and `.tfce.sig.ocn.mgh` for the terms in
+#' `tfce_control(terms = )`, plus the permutation null (`.tfce.perm.rds`) with
+#' `save_optional_cluster_info = TRUE`. The `.model.summary.yml` file reports:
+#' \itemize{
+#'   \item `multiple_testing_correction`: the corrections actually applied;
+#'   \item `cluster_correction`: the settings of each cluster-forming method
+#'     that ran (`mcz`, `rft`, `tfce`);
+#'   \item `results`: one entry per term, with `coef_summary` and, for each
+#'     cluster-forming method that ran on that term, `n_<method>_clusters` and
+#'     (when there are clusters) `<method>_cluster_summary`, one row per
+#'     cluster. The TFCE rows give the vertex with the largest |t| as
+#'     `peak_id`, and the number of the cluster's vertices that are
+#'     significant on their own (`maxt.p <= p`) as `n_maxt_sig`. `peak_id` is
+#'     numbered from 0, as in FreeSurfer, for every method.
+#' }
+#'
+#' See `vignette("11-multiple-testing-correction")` for how to choose between
 #' them.
 #'
 #' Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based

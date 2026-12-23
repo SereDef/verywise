@@ -144,10 +144,10 @@ test_that("each threshold reads its own map", {
   expect_equal(mask_size("cws_rft"), 17)
 })
 
-test_that("the uncorrected p threshold does not pick up tfce_p or maxt_p", {
-  # Both end in `p.mgh`, so the `P` pattern has to be anchored at the dot.
-  # Without that, "p < 0.01" would match three files and silently use whichever
-  # `list.files()` returned first.
+test_that("the uncorrected p threshold does not pick up tfce.p or maxt.p", {
+  # All three end in `.p.mgh`, so the `P` pattern has to be anchored right
+  # after `stack<i>`. Without that, "p < 0.01" would match three files and
+  # silently use whichever `list.files()` returned first.
   dir <- local_fake_result_dir()
 
   expect_silent(

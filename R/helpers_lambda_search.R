@@ -80,24 +80,39 @@
 #' saying the same thing:}
 #'
 #' * `n_refine` is the *width* of a round. Putting `n_refine` interior points
-#'   in a bracket splits it into `n_refine + 1` pieces, so one round shrinks
-#'   the bracket by that factor.
+#'   in a bracket splits it into `n_refine + 1` pieces. The next bracket runs
+#'   from the candidate below the round's winner to the candidate above it,
+#'   i.e. two of those pieces, unless the previous winner is still the best
+#'   (with an even `n_refine` it sits between two of the new points, giving a
+#'   one-piece bracket). So one round shrinks the bracket by a factor between
+#'   `(n_refine + 1) / 2` and `n_refine + 1`.
 #' * `n_refine_rounds` is the *depth*: how many times that narrowing repeats.
 #'
-#' Precision is therefore multiplicative in the rounds —
-#' \eqn{(\texttt{n\_refine}+1)^{\texttt{n\_refine\_rounds}}} - while the cost
-#' grows only additively. That is the whole reason both are exposed: buying
-#' resolution in several narrow rounds is much cheaper than buying it all in
-#' one wide one. Measured on a 40-group, 200-vertex problem, counting the
-#' \eqn{A(\lambda)} factorizations that dominate the work:
+#' Precision is therefore multiplicative in the rounds, while the cost grows
+#' only additively. That is why both are exposed: several rounds buy
+#' resolution more cheaply than one very wide round. But each round gives up
+#' up to a factor 2 (the two-piece bracket), so very narrow rounds
+#' (`n_refine = 2`) are not the cheapest either.
 #'
-#' | `n_refine` | `n_refine_rounds` | bracket shrinkage | factorizations |
-#' |---|---|---|---|
-#' | 8 | 1 | 9x | 85 |
-#' | 8 | 2 | 81x | 294 |
-#' | 80 | 1 | 81x | 361 |
-#' | 2 | 6 | 729x | 487 |
-#' | 728 | 1 | 729x | 2399 |
+#' In the table, *bracket shrinkage* is the final bracket width relative to
+#' the starting one (two steps of the default grid), as the median and range
+#' over optima placed at random; *error* is the median and largest relative
+#' error of \eqn{\hat\lambda} against the exact optimum (simulated with the
+#' same bracketing rules). *Factorizations* counts the \eqn{A(\lambda)}
+#' factorizations that dominate the work, measured on a 40-group, 200-vertex
+#' problem (the count grows with every round because each bracket splits, so
+#' it depends on the data):
+#'
+#' | `n_refine` | `n_refine_rounds` | bracket shrinkage | error of \eqn{\hat\lambda} | factorizations |
+#' |---|---|---|---|---|
+#' | 8 | 1 | 4.5x (4.5-9x) | 2.3% (max 5.4%) | 85 |
+#' | 8 | 2 | 27x (20-81x) | 0.45% (max 1.2%) | 294 |
+#' | 80 | 1 | 40x (40-81x) | 0.29% (max 0.58%) | 361 |
+#' | 2 | 6 | 81x (27-729x) | 0.12% (max 0.88%) | 487 |
+#' | 728 | 1 | 364x (364-729x) | 0.03% (max 0.06%) | 2399 |
+#'
+#' The default (`n_refine = 8`, `n_refine_rounds = 2`) is the second row. One more round (`n_refine_rounds = 3`) brings the
+#' median error to about 0.08% (max 0.26%).
 #'
 #' \strong{When to change the defaults.}
 #'
@@ -107,10 +122,14 @@
 #'   the variance components. Use it to reproduce an older run, or when you
 #'   genuinely only need \eqn{\hat\beta} (the fixed effects are far less
 #'   sensitive to \eqn{\lambda} than \eqn{\hat\tau^2} is).
-#' * There is little point raising them. \eqn{\hat\lambda} has a sampling
-#'   standard error of order \eqn{\sqrt{2/K}} with \eqn{K} groups - tens of
-#'   percent for a typical study - and the default 81-fold narrowing is already
-#'   orders of magnitude inside that. Refining further resolves noise.
+#' * Raising them rarely matters. \eqn{\hat\lambda} has a sampling standard
+#'   error of roughly \eqn{\sqrt{2/K}} with \eqn{K} groups: about
+#'   4.5% with 1000 participants. The default search error (median 0.45%, at
+#'   most 1.2%) is well inside that, and the fixed effects are much less
+#'   sensitive to \eqn{\lambda} still. In very large samples, if you
+#'   interpret the variance components (\eqn{\hat\tau^2}, ICC) vertex by
+#'   vertex, `n_refine_rounds = 3` keeps the search error an order of
+#'   magnitude below the sampling error.
 #' * `grid` is worth widening if `run_vw_*` reports \eqn{\hat\lambda} piling up
 #'   at its first or last value, which means the optimum lies outside the grid
 #'   and no amount of refinement will find it. The default spans

@@ -169,3 +169,20 @@ expect_matches_naive <- function(n, p, k, m, weighted, V = 40L, nperm = 15L) {
   expect_equal(dim(got), c(nperm, V))
   expect_equal(got, ref, tolerance = 1e-8)
 }
+
+# The fit statistics of `run_vw_fastlmm()` (rows 1-4 of `FASTLMM_FIT_STATS`)
+# computed from an lme4 random-intercept fit, with the R-squared formulas of
+# `extract_lmm_stats()` (Nakagawa & Schielzeth, 2013)
+ref_lmer_fit_stats <- function(fit) {
+  vc <- as.data.frame(lme4::VarCorr(fit))
+  tau2 <- vc$vcov[vc$grp != "Residual"]
+  sigma2 <- vc$vcov[vc$grp == "Residual"]
+  var_fix <- stats::var(stats::predict(fit, re.form = NA))
+  tot <- var_fix + tau2 + sigma2
+  c(
+    lambda = tau2 / sigma2,
+    icc = tau2 / (tau2 + sigma2),
+    r2c = (var_fix + tau2) / tot,
+    r2m = var_fix / tot
+  )
+}

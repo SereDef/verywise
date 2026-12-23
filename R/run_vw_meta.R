@@ -54,7 +54,7 @@
 #'   }
 #'   Note that `"tfce"` is **not** available here: it needs a permutation null,
 #'   which is only affordable in [run_vw_lm()]. See the section below, and
-#'   `vignette("09-multiple-testing-correction")` for how to choose.
+#'   `vignette("11-multiple-testing-correction")` for how to choose.
 #' @param fs_template Character string specifying the FreeSurfer template for
 #'   vertex registration. Options:
 #'   \itemize{
@@ -476,6 +476,7 @@ run_vw_meta <- function(
       meta_method = meta_method,
       meta_pvalue = meta_pvalue
     ),
+    pipeline = "run_vw_meta",
     seed = seed,
     packages = c("metafor", "verywise")
   )

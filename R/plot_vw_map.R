@@ -38,7 +38,7 @@
 #'       If no file is found, the unmasked coefficients are plotted with a warning.}
 #'     \item{`"tfce < 0.05"` or `"maxt < 0.05"`}{The permutation-based
 #'       family-wise error p-values written by `mtc = "tfce"`, from
-#'       `*.tfce_p.mgh` and `*.maxt_p.mgh` respectively. Note that these are
+#'       `*.tfce.p.mgh` and `*.maxt.p.mgh` respectively. Note that these are
 #'       vertex-level, unlike `"cws"`.}
 #'     \item{Numeric}{Absolute-value threshold (vertices with `|value| < threshold` are hidden).}
 #'     \item{`NULL`}{No masking; all vertices are rendered.}

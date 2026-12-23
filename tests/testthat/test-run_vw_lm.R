@@ -34,7 +34,7 @@ test_that("run_vw_lm runs with the brain as exposure", {
   )
 
   expect_file_exists(file.path(outp_dir, "lh.area.stack2.coef.mgh"))
-  expect_file_exists(file.path(outp_dir, "lh.area.stack2.tfce_p.mgh"))
+  expect_file_exists(file.path(outp_dir, "lh.area.stack2.tfce.p.mgh"))
 
   smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
   expect_equal(smry$brain_role, "exposure")
@@ -111,9 +111,9 @@ test_that("RFT cluster correction works with the brain as exposure", {
   expect_all_true(is.finite(fwhm))
   expect_gt(fwhm, 1)
 
-  brain <- smry$results$rft$vw_area
-  expect_gt(brain$n_clusters, 0L)
-  expect_equal(brain$cluster_summary[[1]]$peak_ROI, "precentral")
+  brain <- smry$results$vw_area
+  expect_gt(brain$n_rft_clusters, 0L)
+  expect_equal(brain$rft_cluster_summary[[1]]$peak_ROI, "precentral")
 })
 
 test_that("run_vw_lm refuses TFCE on covariates with the brain as exposure", {
@@ -321,7 +321,7 @@ test_that("run_vw_lm estimates match a vertex-by-vertex stats::lm", {
 })
 
 # ==============================================================================
-test_that("run_vw_lm cluster-robust standard errors end-to-end", {
+test_that("run_vw_lm robust standard errors end-to-end", {
   subj_dir <- test_path("fixtures", "fs7")
   pheno <- read.csv(file.path(subj_dir, "phenotype.csv"))
   fs_home <- skip_if_no_freesurfer()
@@ -334,7 +334,6 @@ test_that("run_vw_lm cluster-robust standard errors end-to-end", {
     outp_dir = outp_dir,
     hemi = "lh",
     se_type = "robust",
-    se_cluster = "id",
     mtc = "fdr",
     verbose = FALSE
   )
@@ -352,7 +351,7 @@ test_that("run_vw_lm cluster-robust standard errors end-to-end", {
   )
   v <- which(!is.na(result$coef[1, ]))[1]
   X <- stats::model.matrix(~ sex + age + wisdom, pheno)
-  V <- ref_sandwich(X, ss[, v], cluster = pheno$id)
+  V <- ref_sandwich(X, ss[, v])
   expect_equal(
     result$se[, v],
     sqrt(diag(V)),
@@ -361,11 +360,7 @@ test_that("run_vw_lm cluster-robust standard errors end-to-end", {
   )
 
   smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
-  expect_match(
-    smry$standard_errors,
-    "cluster-robust (CR1), clusters: id",
-    fixed = TRUE
-  )
+  expect_equal(smry$standard_errors, "robust (HC1)")
 })
 
 test_that("run_vw_lm gives the same results in parallel", {
@@ -732,6 +727,7 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
       n_steps = 25,
       p = 0.5
     ),
+    save_optional_cluster_info = TRUE,
     FS_HOME = "",
     n_cores = 1,
     verbose = FALSE
@@ -757,12 +753,10 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
   k <- stacks$stack_number[stacks$stack_name == "age"]
   stack <- paste0("stack", k)
 
-  # Output maps
+  # Output maps (the permutation null because of save_optional_cluster_info)
   for (suffix in c(
-    "tfce.mgh",
-    "tfce_p.mgh",
-    "tfce_-log10p.mgh",
-    "maxt_p.mgh",
+    "tfce.p.mgh",
+    "maxt.p.mgh",
     "tfce.sig.ocn.mgh",
     "tfce.perm.rds"
   )) {
@@ -770,6 +764,14 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
       file.path(outp_dir, paste("lh.area", stack, suffix, sep = "."))
     )
   }
+
+  # The TFCE statistic itself is never written
+  expect_false(file.exists(
+    file.path(outp_dir, paste("lh.area", stack, "tfce.mgh", sep = "."))
+  ))
+
+  # The -log10p map is not written: tfce_p holds the same information
+  expect_length(list.files(outp_dir, pattern = "log10p"), 0L)
 
   # p-values are bounded by what 30 permutations can resolve
   p <- result$tfce_p[k, ]
@@ -797,8 +799,26 @@ test_that("run_vw_lm runs TFCE end-to-end without FreeSurfer", {
   # The run records what it did
   smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
   expect_equal(smry$multiple_testing_correction, "tfce")
-  expect_equal(smry$tfce_correction$nperm, 30)
-  expect_equal(smry$tfce_correction$terms, "age")
+  expect_equal(smry$cluster_correction$tfce$nperm, 30)
+  expect_equal(smry$cluster_correction$tfce$terms, "age")
+
+  # Results are per term; only the corrected term carries TFCE keys
+  expect_named(smry$results, stacks$stack_name)
+  expect_named(smry$results$sexMale, "coef_summary")
+  age <- smry$results$age
+  expect_equal(age$n_tfce_clusters, max(clust))
+
+  # The peak of each cluster is its largest |t|, and n_maxt_sig counts the
+  # vertices that are significant on their own
+  tmap <- result$coef[k, ] / result$se[k, ]
+  maxt_p <- result$maxt_p[k, ]
+  for (row in age$tfce_cluster_summary) {
+    idx <- which(clust == row$cluster_id)
+    expect_equal(row$cluster_size, length(idx))
+    # Numbered from 0, as FreeSurfer (and the mcz / rft peaks) do
+    expect_equal(row$peak_id, idx[which.max(abs(tmap[idx]))] - 1L)
+    expect_equal(row$n_maxt_sig, sum(maxt_p[idx] <= 0.5))
+  }
 })
 
 test_that("TFCE detects a planted association", {
@@ -893,6 +913,9 @@ test_that("vw_tfce_threshold re-thresholds without re-permuting", {
     verbose = FALSE
   )
 
+  # Without save_optional_cluster_info the null is not saved, and is not needed
+  expect_length(list.files(outp_dir, pattern = "perm\\.rds$"), 0L)
+
   strict <- vw_tfce_threshold(
     outp_dir,
     hemi = "lh",
@@ -919,6 +942,20 @@ test_that("vw_tfce_threshold re-thresholds without re-permuting", {
 
   # A looser threshold can only ever keep more vertices
   expect_gte(sum(loose$label > 0), sum(strict$label > 0))
+
+  # Same clusters as the run itself at the run's threshold
+  same <- vw_tfce_threshold(
+    outp_dir,
+    hemi = "lh",
+    measure = "area",
+    term = "age",
+    p = 0.5,
+    fs_template = "fsaverage3",
+    FS_HOME = "",
+    write = FALSE,
+    verbose = FALSE
+  )
+  expect_equal(same$label, as.integer(result$tfce_clust[3, ]))
 
   # Writing updates the cluster map on disk
   ocn_file <- file.path(outp_dir, "lh.area.stack3.tfce.sig.ocn.mgh")

@@ -36,8 +36,8 @@ Defaults: \code{E = 1}, \code{H = 2} (the convention for surface data).}
 (\code{.tfce.sig.ocn.mgh}). Default: 0.025, i.e. 0.05 Bonferroni-corrected for
 the two hemispheres, which are analysed in separate runs (the same
 convention as \code{cwp_thr} and FreeSurfer's \verb{--2spaces}). Use 0.05 when only
-one hemisphere is analysed. The corrected p-value maps (\code{.tfce_p.mgh},
-\code{.maxt_p.mgh}) do not depend on \code{p}: they are family-wise error p-values
+one hemisphere is analysed. The corrected p-value maps (\code{.tfce.p.mgh},
+\code{.maxt.p.mgh}) do not depend on \code{p}: they are family-wise error p-values
 \emph{within} the hemisphere. Without this correction, the family-wise error
 rate over both hemispheres would be up to \eqn{1 - 0.95^2 \approx 0.0975}.}
 

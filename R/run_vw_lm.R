@@ -23,8 +23,9 @@
 #'
 #' `run_vw_lm` is the `verywise` counterpart of `QDECR::qdecr_fastlm` and it
 #' uses the same (very fast) closed-form strategy: see Details.
-#' If your model contains random effects (e.g. repeated measures of the same
-#' participant), use [run_vw_lmm()] instead.
+#' It assumes independent observations, i.e. one observation per participant.
+#' For repeated measures (or any other clustered data), use a mixed model:
+#' [run_vw_fastlmm()] or [run_vw_lmm()].
 #'
 #' @param formula A model formula object specifying a (single-level) linear
 #'   model, i.e. `stats::lm` syntax. It must include exactly one of the
@@ -78,17 +79,12 @@
 #'   sampling) weights, use `se_type = "robust"`: see "Weights" in Details.
 #'   Default: `NULL` (no weights, i.e. ordinary least squares).
 #' @param se_type `"model"` (default) for the usual model-based standard
-#'   errors, or `"robust"` for sandwich standard errors that do not assume a
-#'   correct error variance: HC1 (as `sandwich::vcovHC(type = "HC1")`) or, with
-#'   `se_cluster`, cluster-robust CR1 (as `sandwich::vcovCL()`). Use robust
-#'   standard errors with sampling or inverse probability weights, whose
-#'   model-based standard errors are wrong, and for repeated measures. Not
-#'   available with `mtc = "tfce"`. See "Weights" in Details.
-#' @param se_cluster `NULL` (default), or the name of the phenotype column whose
-#'   values define the clusters of the cluster-robust standard errors (e.g.
-#'   `"participant_id"` with repeated measures). The t-tests then use the
-#'   number of clusters minus one as degrees of freedom. Requires
-#'   `se_type = "robust"`.
+#'   errors, or `"robust"` for heteroskedasticity-robust (sandwich) standard
+#'   errors, HC1 (as `sandwich::vcovHC(type = "HC1")`), which do not assume a
+#'   correct error variance. Use them with sampling or inverse probability
+#'   weights, whose model-based standard errors are wrong. They still assume
+#'   independent observations. Not available with `mtc = "tfce"`. See
+#'   "Weights" in Details.
 #' @param pvalue_method Character string specifying how p-values are computed:
 #'   \itemize{
 #'   \item `"t"` (default) = t-distribution, using the exact residual degrees of
@@ -133,7 +129,7 @@
 #'     Details.
 #'   }
 #'   This is the only pipeline that offers `"tfce"`, see the section below.
-#'   `vignette("09-multiple-testing-correction")` covers how to choose.
+#'   `vignette("11-multiple-testing-correction")` covers how to choose.
 #' @param tfce_control Settings for `mtc = "tfce"`, built with
 #'   [tfce_control()]. Required when `"tfce" %in% mtc`, ignored otherwise.
 #'   At minimum name the term(s) to correct, e.g.
@@ -163,8 +159,9 @@
 #'  valid too. Setting it to `0` reports every cluster, unpruned.
 #'  Default: `0.025`.
 #' @param save_optional_cluster_info Logical indicating whether to save additional
-#'  output form `mri_surfcluster` call. See [compute_clusters()]
-#'  for details. Default: `FALSE`.
+#'  output from the `mri_surfcluster` call (see [compute_clusters()]) and, with
+#'  `mtc = "tfce"`, the permutation null of each corrected term
+#'  (`.tfce.perm.rds`). Default: `FALSE`.
 #' @param save_ss Logical indicating whether to save the super-subject matrix
 #'  ("ss") as an .rds file that can be then re-used in future analyses. This can
 #'  also be a character string specifying the directory where ss should be saved.
@@ -174,7 +171,9 @@
 #'   file. Default: `FALSE`.
 #' @param save_cov Character vector of two fixed effect term names or `NULL`.
 #'   When specified, the covariance between the two terms is extracted and saved
-#'   for later analysis (e.g. simple slopes).
+#'   (`<hemi>.<measure>.cov.mgh`, with the two terms recorded in the model
+#'   summary), for later analysis: [vw_contrast()] uses it to test the
+#'   difference between the two terms, and it is what simple slopes need.
 #' @param verbose Logical indicating whether to display progress messages.
 #'   Default: `TRUE`.
 #'
@@ -259,15 +258,11 @@
 #' estimates. The default model-based standard errors, however, assume that the
 #' weights are precision weights (\eqn{Var(\varepsilon_i) = \sigma^2 / w_i});
 #' for sampling weights they are wrong, and `se_type = "robust"` should be used
-#' (Solon, Haider & Wooldridge, 2015). With repeated measures and
-#' observation-level inverse probability of attrition weights, `se_type =
-#' "robust", se_cluster = "<participant id>"` gives the weighted estimating
-#' equations of Robins, Rotnitzky & Zhao (1995) with an independence working
-#' correlation: for a linear model these estimate the same fixed effects as a
-#' linear mixed model. The sandwich ignores that the weights were estimated,
-#' which usually makes it slightly conservative. See the article "Weights,
-#' selection and dropout" on the package website for when weighting is needed
-#' at all, and which estimator fits which kind of weight.
+#' (Solon, Haider & Wooldridge, 2015). The sandwich ignores that the weights
+#' were themselves estimated, which usually makes it slightly conservative.
+#' For participant-level weights in longitudinal data, use [run_vw_fastlmm()].
+#' See the article "Weights, selection and dropout" on the package website for
+#' when weighting is needed at all.
 #'
 #' \strong{Weights and permutation:}
 #' With `weights` and `mtc = "tfce"`, the residuals are permuted while the
@@ -333,7 +328,7 @@
 #'     `chunk_size` and `n_cores` based on your system specifications.
 #' }
 #'
-#' @seealso `vignette("08-run-vw-lm", package = "verywise")`,
+#' @seealso `vignette("05-run-vw-lm", package = "verywise")`,
 #' [run_vw_lmm()] for (multi-level) linear mixed models.
 #'
 #' @examples
@@ -351,11 +346,6 @@
 #' @template mtc-section
 #'
 #' @references
-#' Robins, J.M., Rotnitzky, A. & Zhao, L.P. (1995). Analysis of semiparametric
-#' regression models for repeated outcomes in the presence of missing data.
-#' *Journal of the American Statistical Association*, 90(429), 106-121.
-#' \doi{10.1080/01621459.1995.10476493}
-#'
 #' Solon, G., Haider, S.J. & Wooldridge, J.M. (2015). What are we weighting
 #' for? *Journal of Human Resources*, 50(2), 301-316.
 #' \doi{10.3368/jhr.50.2.301}
@@ -382,7 +372,6 @@ run_vw_lm <- function(
   weights = NULL,
   pvalue_method = c("t", "t-as-z"),
   se_type = c("model", "robust"),
-  se_cluster = NULL,
   # Reproducibility and parallel processing
   seed = 3108,
   n_cores = 1,
@@ -476,7 +465,7 @@ run_vw_lm <- function(
 
   # Unpack model ===============================================================
   check_weights(weights, data1)
-  check_se_type(se_type, se_cluster, data1, mtc = mtc)
+  check_se_type(se_type, mtc = mtc)
 
   fixed_terms <- unpack_formula(formula, data1)
 
@@ -527,7 +516,6 @@ run_vw_lm <- function(
     weights = weights,
     brain_role = role,
     se_type = se_type,
-    se_cluster = se_cluster,
     verbose = verbose
   )
 
@@ -565,15 +553,7 @@ run_vw_lm <- function(
 
   if (se_type == "robust") {
     vw_message(
-      c(
-        "i" = if (is.null(se_cluster)) {
-          "robust (HC1) standard errors"
-        } else {
-          "cluster-robust (CR1) standard errors, {.val2 {model_template$robust$n_clusters}}
-           clusters ({.val2 {se_cluster}}), {.val2 {model_template$df_test}} degrees of
-           freedom"
-        }
-      ),
+      c("i" = "robust (HC1) standard errors"),
       verbose = verbose
     )
   }
@@ -703,11 +683,13 @@ run_vw_lm <- function(
     FS_HOME = FS_HOME,
     result_path = result_path,
     n_verts = vw_n,
+    save_optional_cluster_info = save_optional_cluster_info,
     n_cores = n_cores,
     seed = seed,
     verbose = verbose
   )
   out <- tfce$out
+  summary_fields <- merge_tfce_summary(corrected, tfce)
 
   finish_residuals(out, result_path, save_residuals, verbose = verbose)
 
@@ -725,17 +707,8 @@ run_vw_lm <- function(
       weights = weights_desc,
       standard_errors = if (se_type == "model") {
         "model-based"
-      } else if (is.null(se_cluster)) {
-        "robust (HC1)"
       } else {
-        paste0(
-          "cluster-robust (CR1), clusters: ",
-          se_cluster,
-          " (",
-          model_template$robust$n_clusters,
-          "), test df: ",
-          model_template$df_test
-        )
+        "robust (HC1)"
       },
       n_vertices = as.integer(count_vertices(fs_template)),
       n_vertices_effective = length(good_verts),
@@ -744,12 +717,11 @@ run_vw_lm <- function(
       # for when a cluster method had no simulation table available
       multiple_testing_correction = corrected$mtc,
       model_fit = model_fit_summary,
-      results = corrected$results,
-      cluster_correction = corrected$cluster_correction,
-      tfce_correction = tfce$info,
-      tfce_results = tfce$results,
-      covariance_between_terms = paste(cov_terms, collapse = 'and')
+      results = summary_fields$results,
+      cluster_correction = summary_fields$cluster_correction,
+      covariance_between_terms = fixed_terms[cov_terms]
     ),
+    pipeline = "run_vw_lm",
     seed = seed,
     start_time = run$start_time
   )

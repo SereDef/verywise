@@ -50,13 +50,6 @@
 #'   (\eqn{\lambda = \tau^2/\sigma^2}) search: a [lambda_search_control()] object, a
 #'   named `list` of its arguments (`grid`, `n_refine`, `n_refine_rounds`), or
 #'   `NULL` (default) for the defaults. See Details.
-#' @param pvalue_method Either `"t"` (default), using \eqn{n - p} residual
-#'   degrees of freedom (with `REML = TRUE` or `FALSE` alike), or `"t-as-z"`
-#'   (the normal approximation). \eqn{n - p} counts observations, not
-#'   participants, so for between-subject terms it is liberal when there are
-#'   few participants (the "between-within" rule would give roughly the number
-#'   of participants minus the number of between-subject terms; Pinheiro &
-#'   Bates, 2000, section 2.4.2). This is negligible at typical cohort sizes.
 #' @param seed Integer random seed. Default: 3108.
 #' @param n_cores Integer number of CPU cores. Default: 1.
 #' @param chunk_size Integer number of vertices per chunk. Default: 1000.
@@ -72,7 +65,10 @@
 #'   \eqn{-10 \times \log_{10}(p)}. Default: 30 (i.e. p < 0.001).
 #' @param cwp_thr Numeric cluster-wise p-value threshold, in \[0, 0.05\].
 #'   Default: 0.025.
-#' @param save_optional_cluster_info Logical, see [compute_clusters()].
+#' @param save_optional_cluster_info Logical. Save additional output from the
+#'   `mri_surfcluster` call (see [compute_clusters()]) and, with
+#'   `mtc = "tfce"`, the permutation null of each corrected term
+#'   (`.tfce.perm.rds`). Default: `FALSE`.
 #' @param save_ss Logical or character: whether (and where) to keep the
 #'   super-subject matrix. Default: `FALSE`.
 #' @param save_residuals Logical, whether to save the residual matrix.
@@ -119,6 +115,14 @@
 #' \eqn{\lambda}; raise `n_refine_rounds` in `lambda_search` if you need more,
 #' though see [lambda_search_control()] for why that is unlikely to matter.
 #'
+#' \strong{p-values.} Wald *t*-tests with \eqn{n - p} residual degrees of
+#' freedom (with `REML = TRUE` or `FALSE` alike), as in [run_vw_lmm()].
+#' \eqn{n - p} counts observations, not participants, so for between-subject
+#' terms it is liberal when there are few participants (the "between-within"
+#' rule would give roughly the number of participants minus the number of
+#' between-subject terms; Pinheiro & Bates, 2000, section 2.4.2). This is
+#' negligible at typical cohort sizes.
+#'
 #' \strong{Weights.} `weights` are participant-level sampling weights, such as
 #' the inverse probability of taking part, used to generalise the estimates
 #' to a target population. Each participant's log-likelihood contribution is
@@ -134,20 +138,22 @@
 #' standard errors.
 #'
 #' Weights that differ between visits of the same participant (e.g. inverse
-#' probability of attrition at each wave) are not supported here, because in
-#' a mixed model they would have to be split into a participant and a
-#' conditional visit part. Use [run_vw_lm()] with `se_type = "robust"` and
-#' `se_cluster` for those, or, if dropout is explained by observed variables,
-#' include them in the model and fit it without weights. `lme4` weights
-#' ([run_vw_lmm()]) are precision weights and not a substitute.
+#' probability of attrition at each wave) are not supported, because in a
+#' mixed model they would have to be split into a participant and a
+#' conditional visit part. If dropout is explained by observed variables
+#' (missing at random), include them in the model (with their interactions,
+#' if they modify the effects of interest) and fit it without weights: the
+#' mixed model is then unbiased. `lme4` weights ([run_vw_lmm()]) are precision
+#' weights and not a substitute.
 #'
 #' \strong{Not supported.} Any random-effect structure other than a single
 #' intercept is rejected with a pointer to [run_vw_lmm()].
 #'
 #' @returns A named `list` of [bigstatsr::FBM] objects: pooled `coef`, `se`,
-#'   `p`, the fit statistics `mfit` (variance ratio, ICC, \eqn{\sigma^2},
-#'   \eqn{\tau^2} and AIC) and `resid`, plus one container per requested
-#'   correction. Results are also written to disk in `.mgh` format.
+#'   `p`, the fit statistics `mfit` (variance ratio, ICC, conditional and
+#'   marginal \eqn{R^2}, as in [run_vw_lmm()], and AIC) and `resid`, plus one
+#'   container per requested correction. Results are also written to disk in
+#'   `.mgh` format.
 #'
 #' @template mtc-section
 #'
@@ -166,7 +172,7 @@
 #'
 #' @seealso [run_vw_lmm()] for the general (`lme4`) mixed model,
 #'   [run_vw_lm()] for single-level models, and
-#'   `vignette("09-multiple-testing-correction")`.
+#'   `vignette("11-multiple-testing-correction")`.
 #'
 #' @author Serena Defina, 2026.
 #'
@@ -190,7 +196,6 @@ run_vw_fastlmm <- function(
   REML = TRUE,
   weights = NULL,
   lambda_search = NULL,
-  pvalue_method = c("t", "t-as-z"),
   # Reproducibility and parallel processing
   seed = 3108,
   n_cores = 1,
@@ -211,7 +216,6 @@ run_vw_fastlmm <- function(
   vw_init_message('Fast linear mixed model', verbose = verbose)
 
   hemi <- match.arg(hemi)
-  pvalue_method <- match.arg(pvalue_method)
 
   measure <- check_formula(formula)
   model_desc <- paste(as.character(formula)[c(1, 3)], collapse = ' ')
@@ -383,8 +387,7 @@ run_vw_fastlmm <- function(
         fit_fun = function(Y) {
           fit_chunk_fastlmm(
             Y = Y,
-            template = model_template,
-            pvalue_method = pvalue_method
+            template = model_template
           )
         }
       )
@@ -451,11 +454,13 @@ run_vw_fastlmm <- function(
     FS_HOME = FS_HOME,
     result_path = result_path,
     n_verts = vw_n,
+    save_optional_cluster_info = save_optional_cluster_info,
     n_cores = n_cores,
     seed = seed,
     verbose = verbose
   )
   out <- tfce$out
+  summary_fields <- merge_tfce_summary(corrected, tfce)
 
   finish_residuals(out, result_path, save_residuals, verbose = verbose)
 
@@ -480,16 +485,14 @@ run_vw_fastlmm <- function(
       lambda_search = summarize_lambda_search(model_template$lambda_search),
       n_vertices = as.integer(count_vertices(fs_template)),
       n_vertices_effective = length(good_verts),
-      pvalue_method = pvalue_method,
       # What was actually applied, which can differ from what was asked
       # for when a cluster method had no simulation table available
       multiple_testing_correction = corrected$mtc,
       model_fit = model_fit_summary,
-      results = corrected$results,
-      cluster_correction = corrected$cluster_correction,
-      tfce_correction = tfce$info,
-      tfce_results = tfce$results
+      results = summary_fields$results,
+      cluster_correction = summary_fields$cluster_correction
     ),
+    pipeline = "run_vw_fastlmm",
     seed = seed,
     start_time = run$start_time
   )

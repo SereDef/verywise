@@ -41,7 +41,7 @@ run produced several.}
 If no file is found, the unmasked coefficients are plotted with a warning.}
 \item{\code{"tfce < 0.05"} or \code{"maxt < 0.05"}}{The permutation-based
 family-wise error p-values written by \code{mtc = "tfce"}, from
-\verb{*.tfce_p.mgh} and \verb{*.maxt_p.mgh} respectively. Note that these are
+\verb{*.tfce.p.mgh} and \verb{*.maxt.p.mgh} respectively. Note that these are
 vertex-level, unlike \code{"cws"}.}
 \item{Numeric}{Absolute-value threshold (vertices with \verb{|value| < threshold} are hidden).}
 \item{\code{NULL}}{No masking; all vertices are rendered.}

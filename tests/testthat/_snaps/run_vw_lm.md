@@ -105,8 +105,7 @@
         FS_HOME = "", verbose = FALSE)
     Condition
       Error in `vw_tfce_threshold()`:
-      x No saved TFCE permutation null for "age".
-      i Looked for '<tmp>/<dir>/lh.area.stack3.tfce.perm.rds'.
+      x Cannot find the TFCE p-value map '<tmp>/<dir>/lh.area.stack3.tfce.p.mgh'.
       > Re-run with `mtc = "tfce"` and `tfce_control(terms = "age")`.
 
 ---

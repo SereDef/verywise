@@ -77,8 +77,8 @@
 #'   sampling or inverse-probability weights (IPW): with IPW, `lmer()` does not
 #'   solve the weighted estimating equations, and estimates of between-subject
 #'   effects stay biased. For IPW use [run_vw_fastlmm()] with participant-level
-#'   weights, or [run_vw_lm()] with `se_type = "robust"` and `se_cluster` for
-#'   visit-level weights (see the article on weights and missing data).
+#'   weights; visit-level (dropout) weights are not supported (see the article
+#'   on weights and missing data).
 #'   Default: `NULL` (no weights).
 #' @param lmm_control Optional list (of correct class, resulting from
 #'   [lme4::lmerControl()] containing control parameters to be passed to
@@ -125,7 +125,7 @@
 #'   }
 #'   Note that `"tfce"` is **not** available here: it needs a permutation null,
 #'   which is only affordable in [run_vw_lm()]. See the section below, and
-#'   `vignette("09-multiple-testing-correction")` for how to choose.
+#'   `vignette("11-multiple-testing-correction")` for how to choose.
 #' @param FS_HOME Character string specifying the FreeSurfer home directory.
 #'   Defaults to `FREESURFER_HOME` environment variable.
 #' @param fwhm Numeric value specifying the full-width half-maximum for
@@ -459,6 +459,8 @@ run_vw_slowlmm <- function(
       n_observations = n_obs,
       n_observations_effective = n_obs_effective,
       n_groups = as.list(random_groups),
+      residual_df = as.integer(probe[[1]]$df_resid),
+      REML = REML,
       weights = weights_desc,
       n_vertices = as.integer(count_vertices(fs_template)),
       n_vertices_effective = length(good_verts),
@@ -469,6 +471,7 @@ run_vw_slowlmm <- function(
       results = corrected$results,
       cluster_correction = corrected$cluster_correction
     ),
+    pipeline = "run_vw_slowlmm",
     seed = seed,
     start_time = run$start_time
   )

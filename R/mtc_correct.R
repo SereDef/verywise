@@ -112,7 +112,8 @@ MTC_FILE_INFIX <- c(mcz = "cache", rft = "grf")
 #' \describe{
 #'   \item{`out`}{the input `out`, with one cluster container added per method
 #'     that succeeded.}
-#'   \item{`results`}{the model results summary, for the yaml output.}
+#'   \item{`results`}{the model results summary, for the yaml output: one
+#'     entry per term, see `add_cluster_results()`.}
 #'   \item{`cluster_correction`}{per-method correction settings, for the yaml
 #'     output, or `""` when no cluster-wise correction was applied.}
 #'   \item{`fwhm`}{the smoothness actually used (estimated or supplied).}
@@ -231,7 +232,7 @@ correct_and_summarize <- function(
     }
   }
 
-  results <- list()
+  method_results <- list()
   info <- list()
   done <- character(0)
 
@@ -261,7 +262,7 @@ correct_and_summarize <- function(
 
     out[[clust_names[[method]]]] <- ct_vw
 
-    results[[method]] <- summarize_model_clusters(
+    method_results[[method]] <- summarize_model_clusters(
       coef = out$coef,
       clust = ct_vw,
       term_names = term_names,
@@ -314,6 +315,15 @@ correct_and_summarize <- function(
       methods = character(0),
       files_to_remove = files_to_remove
     ))
+  }
+
+  # One entry per term, see `add_cluster_results()`
+  results <- lapply(
+    method_results[[done[1]]],
+    \(r) list(coef_summary = r[["coef_summary"]])
+  )
+  for (method in done) {
+    results <- add_cluster_results(results, method_results[[method]], method)
   }
 
   list(

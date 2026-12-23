@@ -12,10 +12,12 @@ knitr:
 
 All done with the analyses? That was a handful, you must be hungry for some brain maps.
 
-There are two main ways to inspect and visualize `verywise` results:
+There are two main ways to visualize `verywise` results:
 
-- directly in R, using `verywise` plotting and extraction functions
+- directly in R, using the `verywise` plotting functions
 - in your browser, using the `verywiseWIZard` web application
+
+To get an overview of your results, find maps across models, or compare them (differences, correlations, cluster overlap, model fit), see [Inspect and compare results](08-inspect-results.html).
 
 ## Visualizing results
 
@@ -23,7 +25,7 @@ There are two main ways to inspect and visualize `verywise` results:
 
 To inspect and plot your results, you can use our interactive web application, [verywiseWIZard](https://github.com/SereDef/verywise-wizard). You can run this locally or try it out [here](https://seredef-verywise-wizard.share.connect.posit.cloud/).
 
-Note: if you are using the online version of the WIZard, with results hosted on GitHub, you may want to look into the `move_result_files()` helper function, to organize your results in a way that is efficient to upload and safe (i.e., does not expose individual level data) and quick.
+Note: if you are using the online version of the WIZard, with results hosted on GitHub, use `generate_gitignore()` so that the repository holds only the group-level results, and no individual-level data (see [sharing results](08-inspect-results.html#sharing)).
 
 ### Plotting directly in `verywise`
 
@@ -34,7 +36,7 @@ Note however that these plotting functions rely on Python-based surface visualiz
 The main plotting helpers are:
 
 - `plot_vw_map()` for plotting (thresholded) beta/coefficient maps (more info below)
-- `plot_vw_diff()` for plotting a difference between two brain surface maps. You can use this to check whether two terms have similar spatial mapping for example, or to compare the fit of two models (see the [model comparison article](07-model-fit-comparison.html)). 
+- `plot_vw_diff()` for plotting the vertex-wise difference between two maps, e.g. the AIC of two models, or the coefficients of the same term in two models (see [Plotting the difference between two maps](#plot-diff) below).
 - `plot_vw_surf()` a more flexible / customizable lower-level function, if you want more direct control over what gets plotted and how. 
 
 You can use these functions in R, but they are Python wrappers, so they will require the `reticulate` package installed.
@@ -91,6 +93,78 @@ plot of the coefficient distribution alongside the colorbar:
 
 ![](img/att.agesqr.area.pial.png){fig-alt="Static output of plot_vw_map(): eight views of the cortical surface showing the association between cortical surface area and ADHD symptoms. The effect is negative throughout, so the colour scale runs from 0 to -0.0045 in blues and purples, with non-significant vertices left grey. A density plot beside the colorbar shows how the coefficients are distributed." width="100%"}
 
+## Plotting the difference between two maps {#plot-diff}
+
+`plot_vw_diff(a, b)` subtracts map `b` from map `a` at every vertex, prints a short summary of the difference (like [`vw_diff()`](08-inspect-results.html#compare)) and plots it. The two maps can be anything with one value per vertex. The easiest way to get them is `get_maps()`, which finds a map by name across the models in a results folder (see [Finding maps across models](08-inspect-results.html#get-maps)). Each element it returns is a `list(lh = , rh = )` of file paths, which is exactly what `plot_vw_diff()` takes as `a` and `b`.
+
+The examples below use a results folder with two models of surface area, `agesqr` and `sexint`, e.g. two `outp_dir`s inside `path/to/results`.
+
+### Where does one model fit better? (AIC)
+
+```{r}
+#| label: plot-diff-aic
+#| eval: false
+res_dir <- "path/to/results"
+
+aic <- get_maps(res_dir, "aic", model = c("agesqr", "sexint"), measure = "area")
+names(aic)
+#> [1] "agesqr" "sexint"
+
+plot_vw_diff(
+  aic$agesqr, aic$sexint,
+  label_a = "agesqr", label_b = "sexint",
+  cmap = "RdBu_r", vmin = -10, vmax = 10,  # symmetric, so 0 is the midpoint
+  colorbar_label = "AIC difference"
+)
+```
+
+The map shows AIC(`agesqr`) − AIC(`sexint`). **Negative** values (blue with `"RdBu_r"`) are vertices where `agesqr` fits better, and **positive** values (red) are where `sexint` does. Set `vmin` and `vmax` symmetrically, so that 0 sits in the middle of a diverging colour map. Otherwise the colours tell you little about which model wins where.
+
+Small AIC differences mean little. A common rule of thumb is to only take $|\Delta AIC| > 2$ seriously. To show only those vertices, compute the difference with `vw_diff()` and pass a mask to `plot_vw_surf()`:
+
+```{r}
+#| label: plot-diff-aic-masked
+#| eval: false
+d <- vw_diff(aic$agesqr, aic$sexint, label_a = "agesqr", label_b = "sexint",
+             cutoffs = c(0, 2))
+
+plot_vw_surf(
+  lh = d$lh, rh = d$rh,
+  lh_mask = !is.na(d$lh) & abs(d$lh) > 2,   # TRUE = shown
+  rh_mask = !is.na(d$rh) & abs(d$rh) > 2,
+  cmap = "RdBu_r", vmin = -10, vmax = 10,
+  title = "AIC: agesqr \u2212 sexint (|difference| > 2)"
+)
+```
+
+AIC maps are only comparable when both models were fitted to the same observations (and, for mixed models fitted with REML, have the same fixed effects). `compare_fit()` checks this for you, and gives the same summary as a table. See [Model fit and model comparisons](10-model-fit-comparison.html#compare-fit).
+
+### How does a term change between two models? (coefficients)
+
+The same works for any per-term map. For example, here is how much the coefficient of `age` changes when you go from `agesqr` to `sexint`:
+
+```{r}
+#| label: plot-diff-coef
+#| eval: false
+b <- get_maps(res_dir, "coef", term = "age", model = c("agesqr", "sexint"),
+              measure = "area")
+names(b)
+#> [1] "agesqr/age" "sexint/age"
+
+plot_vw_diff(
+  b[["agesqr/age"]], b[["sexint/age"]],
+  label_a = "age (agesqr)", label_b = "age (sexint)",
+  cmap = "RdBu_r", vmin = -0.002, vmax = 0.002,
+  colorbar_label = "difference in coefficient"
+)
+```
+
+Per-term maps are named `"<model>/<term>"`. Terms are matched by name, so it doesn't matter that `age` may sit at a different stack number in each model. You can also pair different terms, e.g. `term = c("age", "age2"), model = c("agesqr", "sexint")`, or two terms of the same model, e.g. `term = c("age", "sex"), model = "agesqr"` (see the [pairing rules](08-inspect-results.html#get-maps)).
+
+Keep in mind that this map is **descriptive**. It shows *where* and *by how much* the estimate moves, for example after adding a covariate or an interaction. It is not a test of whether the two coefficients differ. For that, see [Are two coefficient maps "significantly" different?](08-inspect-results.html#significant-difference). For two terms of the *same* model, `vw_contrast()` gives you the vertex-wise test.
+
+Also note that a coefficient can change meaning between models. In a model with a `sex * age` interaction, for example, the `age` coefficient is the age effect in the reference sex, not the average one. A difference map then mixes "the estimate changed" with "the estimate means something else". Make sure the two coefficients answer the same question before you compare them.
+
 ## Plotting on an HPC cluster 
 If you want to render plots directly on an HPC cluster (e.g. Snellius), this is possible but you will need a working browser backend such as Chrome or Chromium (kaleido default works well) and a virtual display such as `Xvfb`. 
 
@@ -108,25 +182,10 @@ sleep 1  # give Xvfb time to start
 For troubleshooting, you can use the helper `plot_sitrep()`.
 
 
-## Extracting mean/median cluster values 
-Sometimes, you may want to extract the mean or the median value of a specific cluster from your results, for example to use this in further analysis. You can do this in `verywise` using the `extract_cluster_stats()` function. 
+## Extracting cluster values
 
- <ins>Note</ins>: ideally, you should run your analyses with `save_ss = TRUE` or `save_ss = "path/to/ss"`, or you have called `build_supersubject()` in your pipeline, for this to run smoothly.
-
-```{r}
-#| label: extract-cluster
-#| eval: false
-# Extract mean from significant clusters
-df <- extract_cluster_stats(stat = "mean", # or "median"
-                                ss_dir = "path/to/ss_directory", 
-                                res_dir = "path/to/results", 
-                                term = "age", # term of interest 
-                                measure = "thickness", 
-                                hemi = "lh",
-                                mtc = "mcz") # which clusters: "mcz", "rft" or "tfce"
-```
-
+To take the values of the significant clusters into further analyses, see `extract_cluster_values()` in [Inspect and compare results](08-inspect-results.html#cluster-values).
 
 ---
 
-Next article: [Run vertex-wise federated / meta- analyses](06-run-vw-meta-and-fed.html)
+Next article: [Model fit and model comparisons](10-model-fit-comparison.html)

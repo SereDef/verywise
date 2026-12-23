@@ -42,15 +42,19 @@ Invisibly, a \code{list} with the new cluster \code{label} vector and a
 per-cluster summary.
 }
 \description{
-Rebuilds the TFCE cluster map at a new family-wise error threshold, using the
-permutation null saved by the original run. No models are refitted and no
-permutations are redrawn, so this is immediate.
+Rebuilds the TFCE cluster map at a new family-wise error threshold from the
+corrected p-value map of the original run (\code{.tfce.p.mgh}). No models are
+refitted and no permutations are redrawn, so this is immediate.
 }
 \details{
 Only the cluster map depends on \code{p}: the TFCE statistic and its corrected
 p-value per vertex are properties of the permutation null, not of the
 threshold. So re-thresholding is just "which vertices have
-\code{tfce_p <= p}, and how do they group into clusters".
+\code{tfce.p <= p}, and how do they group into clusters". The cluster summary is
+built as in the model summary (peak at the largest |t|, and the number of
+vertices with \code{maxt.p <= p}), from the \code{.coef.mgh}, \code{.se.mgh} and
+\code{.maxt.p.mgh} maps. The saved permutation null (\code{.tfce.perm.rds}, written
+with \code{save_optional_cluster_info = TRUE}) is not needed.
 }
 \examples{
 \dontshow{if (FALSE) withAutoprint(\{ # examplesIf}

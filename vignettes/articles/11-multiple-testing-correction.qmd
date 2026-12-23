@@ -58,12 +58,12 @@ Note, however that not every analysis function offers all strategies:
 
 | function | model | `mtc` options | default |
 |----------|-------|---------------|---------|
-| [`run_vw_lm`](08-run-vw-lm.html)     | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"`¹ | `"mcz"` |
+| [`run_vw_lm`](05-run-vw-lm.html)     | single-level linear model | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"`¹ | `"mcz"` |
 | [`run_vw_lmm`](03-run-vw-lmm.html)   | linear mixed model, any `lme4` structure | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-| [`run_vw_fastlmm`](03-run-vw-lmm.html#run_vw_fastlmm) | linear mixed model with 1 random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"`¹ | `"mcz"` |
+| [`run_vw_fastlmm`](03-run-vw-lmm.html#run-a-vertex-wise-linear-mixed-model) | linear mixed model with 1 random intercept, closed form | `"mcz"`, `"rft"`, `"fdr"`, `"tfce"`¹ | `"mcz"` |
 | `run_vw_slowlmm`                     | linear mixed model, `lmer()` from scratch at every vertex | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-| [`run_vw_meta`](06-run-vw-meta-and-fed.html) | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
-| [`run_vw_fed_aggr`](06-run-vw-meta-and-fed.html) | federated / distributed linear mixed model | `"fdr"`; `"mcz"`, `"rft"` only if you supply `fwhm` | `"fdr"` |
+| [`run_vw_meta`](07-run-vw-meta-and-fed.html) | random-effects meta-analysis | `"mcz"`, `"rft"`, `"fdr"` | `"mcz"` |
+| [`run_vw_fed_aggr`](07-run-vw-meta-and-fed.html) | federated / distributed linear mixed model | `"fdr"`; `"mcz"`, `"rft"` only if you supply `fwhm` | `"fdr"` |
 | `run_voxw_lmm`                       | voxel-wise linear mixed model | `"fdr"` only — no `mtc` argument | `"fdr"` |
 
 ¹ Not with robust standard errors (`run_vw_lm(se_type = "robust")`) or participant weights (`run_vw_fastlmm(weights = )`).
@@ -82,7 +82,7 @@ cluster-wise machinery here is surface-based (`mris_fwhm` and `mri_surfcluster`)
 takes no `mtc` argument at all. `run_vw_fed_aggr` never sees individual-level data: each site sends only
 sufficient statistics ($X'X$, $X'Y$, $Y'Y$ and group sums), which leaves no residuals to estimate a
 smoothness from and nothing to permute. If you know the smoothness (e.g. from a site's own analysis), pass
-it as `fwhm` to enable `"mcz"` and `"rft"`; see the [federated analysis article](06-run-vw-meta-and-fed.html).
+it as `fwhm` to enable `"mcz"` and `"rft"`; see the [federated analysis article](07-run-vw-meta-and-fed.html).
 
 ## `"mcz"` — FreeSurfer Monte Carlo simulations
 
@@ -304,14 +304,14 @@ permutations the smallest possible p-value is $1/(nperm+1)$ [@phipson2010]. So `
 FWE is controlled per hemisphere. The default 0.025 is the Bonferroni correction for the two
 hemispheres, which keeps the whole-brain FWE at or below 0.05 (just like `cwp_thr = 0.025` for
 the cluster-wise methods). Use `p = 0.05` if you only analyse one hemisphere. Only the cluster
-map uses `p`: the `tfce_p` and `maxt_p` maps are per-hemisphere FWE p-values, whatever `p` is.
+map uses `p`: the `tfce.p` and `maxt.p` maps are per-hemisphere FWE p-values, whatever `p` is.
 
 The defaults `E = 1, H = 2` are the convention for surface (2-dimensional)
 data, as opposed to `E = 0.5, H = 2` for 3-dimensional volumes.
 
 ### Re-thresholding without re-permuting
 
-The permutation null is saved, so changing the threshold is instant:
+Changing the threshold only needs the corrected p-value map (`.tfce.p.mgh`), so it is instant:
 
 ```{r}
 #| label: rethreshold
@@ -325,6 +325,9 @@ vw_tfce_threshold(
 
 Only the cluster map depends on `p`. The TFCE statistic and its corrected
 p-value per vertex are properties of the permutation null, not of the threshold.
+`vw_tfce_threshold()` rebuilds the clusters of `tfce.p <= p` and their summary
+(as in the model summary, see [below](#run-record)), and with `write = TRUE`
+overwrites `.tfce.sig.ocn.mgh`.
 
 ### Runtime
 
@@ -438,7 +441,11 @@ exception is `run_vw_meta`, which estimates a single term and names it directly:
 | coefficient | `...stack<i>.coef.mgh` | the effect size — the map you plot |
 | standard error | `...stack<i>.se.mgh` | |
 | uncorrected p | `...stack<i>.p.mgh` | *before* correction; not for reporting |
-| uncorrected p, $-\log_{10}$ | `...stack<i>.-log10p.mgh` | the same map, FreeView-style. This is also what the cluster-wise corrections take as *input* |
+
+The cluster-wise corrections also write a $-\log_{10} p$ map (`...stack<i>.-log10p.mgh`)
+as their input, and FreeSurfer's cluster tables (`.cluster.summary`). Both are deleted at the
+end of the run: the cluster tables are copied into the model summary
+([below](#run-record)).
 
 ### `"fdr"`
 
@@ -456,9 +463,14 @@ its cached simulations), `grf` for `"rft"`:
 | what | file | how to read it |
 |------|------|----------------|
 | cluster labels | `...stack<i>.cache.th30.abs.sig.ocn.mgh` | integer labels: `0` = not in a surviving cluster, `1, 2, 3, …` = cluster number, ordered by size |
-| cluster table | `...stack<i>.cache.th30.abs.sig.cluster.summary` | one row per surviving cluster: size in mm², peak vertex and its $-\log_{10} p$, Talairach coordinates, cluster-wise p-value, and the Desikan-Killiany label of the peak |
 |  | `...stack<i>.grf.th30.abs.sig.ocn.mgh` | as above, from random field theory |
-|  | `...stack<i>.grf.th30.abs.sig.cluster.summary` | same table; the p-value column is named `GRFCWP` rather than `CWP`, and there are no confidence bounds on it |
+
+The table of surviving clusters (size, peak vertex and its region, cluster-wise
+p-value) is in the model summary, see [below](#run-record). With
+`save_optional_cluster_info = TRUE`, the other outputs of `mri_surfcluster` are
+kept too: per term `.sig.cluster.mgh`, `.sig.masked.mgh`, `.sig.ocn.annot` (and
+`.sig.voxel.mgh` for `"mcz"`), and once per run `finalMask.mgh` and
+`inputMask.mgh`.
 
 `th30` and `abs` in the name record the settings used (`mcz_thr = 30`, two-sided),
 so a directory containing runs at two thresholds does not overwrite itself.
@@ -472,37 +484,41 @@ so the claim you are licensed to make is about the blob, not its parts.
 
 ### `"tfce"`
 
+Only for the terms named in `tfce_control(terms = )`:
+
 | what | file | how to read it |
 |------|------|----------------|
-| TFCE statistic | `...stack<i>.tfce.mgh` | the enhanced map. A **statistic, not evidence** — see below |
-| FWE p | `...stack<i>.tfce_p.mgh` | **this is the one to threshold** |
-| FWE p, $-\log_{10}$ | `...stack<i>.tfce_-log10p.mgh` | the same, for FreeView-style display |
-| max-statistic FWE p | `...stack<i>.maxt_p.mgh` | vertex-wise FWE with no cluster assumptions at all |
-| cluster labels | `...stack<i>.tfce.sig.ocn.mgh` | connected components of `tfce_p <= p`, numbered by descending size. Purely a convenience for reporting |
-| permutation null | `...stack<i>.tfce.perm.rds` | the saved null distribution; input to `vw_tfce_threshold()` |
+| FWE p | `...stack<i>.tfce.p.mgh` | **this is the one to threshold** |
+| max-statistic FWE p | `...stack<i>.maxt.p.mgh` | vertex-wise FWE with no cluster assumptions at all |
+| cluster labels | `...stack<i>.tfce.sig.ocn.mgh` | connected components of `tfce.p <= p`, numbered by descending size |
+| permutation null | `...stack<i>.tfce.perm.rds` | only with `save_optional_cluster_info = TRUE`: the maximum TFCE and $|t|$ of every permutation, e.g. to plot the null distribution |
 
-Four things worth stating, because each is a plausible misreading:
+The TFCE statistic itself is not written. Its scale depends on `E`, `H`, the
+step size (the map's maximum divided by `n_steps`) and the mesh, so it is not
+comparable between runs and is not an effect size, and `tfce.p` already holds
+everything it says about significance. Threshold `.tfce.p.mgh` and plot
+`.coef.mgh`.
 
-**`.tfce.mgh` is not a p-value, and not comparable between runs.** Its scale
-depends on `E`, `H`, the step size (the map's maximum divided by `n_steps`) and the mesh. Do not threshold it, and do not report it
-as an effect size. Threshold `.tfce_p.mgh` and plot `.coef.mgh`.
+Three things worth stating, because each is a plausible misreading:
 
-**`tfce_p` cannot go below $1/(nperm+1)$.** With `nperm = 1000` the floor is
+**`tfce.p` cannot go below $1/(nperm+1)$.** With `nperm = 1000` the floor is
 0.000999. A map whose significant vertices all sit at *exactly* that value is
 telling you `nperm` was the binding constraint, not that the effect is
 overwhelming. Raise `nperm` if you need to resolve further.
 
-**`maxt_p` vs `tfce_p`.** Both control FWE at the vertex level, from the same
-permutations, so reporting both is free. `maxt_p` assumes nothing whatsoever
-about spatial structure, which makes it the more conservative and the more
-defensible of the two — but also far less sensitive to effects that are weak and
-spatially extended, which is precisely the case TFCE was designed for. If they
-disagree, the disagreement is informative: `tfce_p` significant and `maxt_p` not
-means the evidence is in the extent, not in any single vertex.
+**`maxt.p` vs `tfce.p`.** Both control FWE at the vertex level, from the same
+permutations. `maxt.p` assumes nothing whatsoever about spatial structure, which
+makes it the more conservative of the two, but also far less sensitive to
+effects that are weak and spatially extended, which is precisely the case TFCE
+was designed for. Use it *inside* the TFCE clusters, to see which of their
+vertices are significant on their own (the model summary counts them, as
+`n_maxt_sig`). Using it to *add* findings outside the TFCE clusters is a second
+test on the same data, so the family-wise error over both is no longer `p`:
+decide on one before looking, or halve `p` for each.
 
 **Only the cluster map depends on the threshold.** The statistic and its
 corrected p-value are properties of the permutation null, so re-thresholding
-re-reads the saved `.tfce.perm.rds` and rewrites `.tfce.sig.ocn.mgh` alone:
+re-reads `.tfce.p.mgh` and rewrites `.tfce.sig.ocn.mgh` alone:
 
 ```{r}
 #| label: rethreshold-outputs
@@ -523,19 +539,68 @@ threshold = "cws"          # any *.sig.ocn.mgh present (cluster-wise)
 threshold = "cws_mcz"      # specifically *.cache.th30.abs.sig.ocn.mgh
 threshold = "cws_rft"      # specifically *.grf.th30.abs.sig.ocn.mgh
 threshold = "fdr < 0.05"   # *.fdr.mgh
-threshold = "tfce < 0.05"  # *.tfce_p.mgh
-threshold = "maxt < 0.05"  # *.maxt_p.mgh
+threshold = "tfce < 0.05"  # *.tfce.p.mgh
+threshold = "maxt < 0.05"  # *.maxt.p.mgh
 ```
 
-See [Visualizing results](05-visualize-results.html) for the full argument.
+See [Visualizing results](09-visualize-results.html) for the full argument.
 
-### And the run's own record
+### And the run's own record {#run-record}
 
-`<hemi>.<measure>.model.summary.yml` lists, under
-`multiple_testing_correction`, the corrections that were actually applied (not
-merely requested — see the [`"mcz"` fallback](#mcz-fallback)), alongside the
-smoothness estimate, the thresholds, and per-cluster or per-term summaries. It
-is the file to check when you come back to an output directory months later.
+`<hemi>.<measure>.model.summary.yml` is the file to check when you come back to
+an output directory months later. Three of its fields are about multiple testing:
+
+* `multiple_testing_correction`: the corrections that were actually applied (not
+  merely requested — see the [`"mcz"` fallback](#mcz-fallback)).
+* `cluster_correction`: the settings of each cluster-forming correction that
+  ran, one entry per method: `mcz` and `rft` (`fwhm`, `cluster_forming_threshold`,
+  `cwp_threshold`), `tfce` (`terms`, `nperm`, `tail`, `E`, `H`, `n_steps`,
+  `p_threshold`).
+* `results`: one entry per model term, with the range of its coefficients
+  (`coef_summary`) and, for each cluster-forming correction that ran on the term,
+  the number of clusters (`n_<method>_clusters`) and, if there are any, one row
+  per cluster (`<method>_cluster_summary`). TFCE only appears under the terms it
+  corrected.
+
+For example, with `mtc = c("rft", "fdr", "tfce")` and `tfce_control(terms = "age")`:
+
+```yaml
+multiple_testing_correction: [rft, fdr, tfce]
+results:
+  sexMale:
+    coef_summary: {min: -0.35, median: -0.002, max: 0.39}
+    n_rft_clusters: 0
+  age:
+    coef_summary: {min: -0.057, median: -0.030, max: 0.020}
+    n_rft_clusters: 0
+    n_tfce_clusters: 1
+    tfce_cluster_summary:
+    - cluster_id: 1
+      cluster_size: 41
+      cluster_p: 0.004
+      peak_id: 259
+      n_maxt_sig: 3
+      min_coef: -0.057
+      median_coef: -0.041
+      max_coef: -0.029
+cluster_correction:
+  rft: {fwhm: 6.3, cluster_forming_threshold: 30, cwp_threshold: 0.025}
+  tfce: {terms: age, nperm: 1000, tail: 2, E: 1, H: 2, n_steps: 100, p_threshold: 0.025}
+```
+
+The cluster rows of `"mcz"` and `"rft"` come from FreeSurfer's `mri_surfcluster`:
+`cluster_size` (vertices), `cluster_area` (mm²), `cluster_p` (cluster-wise p),
+`peak_id` and `peak_ROI` (the vertex with the largest statistic, and its
+Desikan-Killiany region), and the range of the coefficients in the cluster. The
+TFCE rows have `cluster_size`, `cluster_p` (the smallest `tfce.p` in the
+cluster), `peak_id` (the vertex with the largest $|t|$, the same definition),
+`n_maxt_sig` (how many vertices of the cluster have `maxt.p <= p`, i.e. are
+significant on their own) and the coefficient range. `"fdr"` forms no clusters,
+so it adds nothing here.
+
+`peak_id` is numbered from 0 for every method, as FreeSurfer and FreeView number
+vertices. To look the peak up in a map loaded into R, add 1:
+`load_mgh(".../lh.thickness.stack2.coef.mgh")[peak_id + 1]`.
 
 ## Smoothness for mixed models {#smoothness-mixed-models}
 

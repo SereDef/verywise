@@ -73,8 +73,8 @@
 #'   sampling or inverse-probability weights (IPW): with IPW, `lmer()` does not
 #'   solve the weighted estimating equations, and estimates of between-subject
 #'   effects stay biased. For IPW use [run_vw_fastlmm()] with participant-level
-#'   weights, or [run_vw_lm()] with `se_type = "robust"` and `se_cluster` for
-#'   visit-level weights (see the article on weights and missing data).
+#'   weights; visit-level (dropout) weights are not supported (see the article
+#'   on weights and missing data).
 #'   Default: `NULL` (no weights).
 #' @param lmm_control Optional list (of correct class, resulting from
 #'   [lme4::lmerControl()] containing control parameters to be passed to
@@ -121,7 +121,7 @@
 #'   }
 #'   Note that `"tfce"` is **not** available here: it needs a permutation null,
 #'   which is only affordable in [run_vw_lm()]. See the section below, and
-#'   `vignette("09-multiple-testing-correction")` for how to choose.
+#'   `vignette("11-multiple-testing-correction")` for how to choose.
 #' @param FS_HOME Character string specifying the FreeSurfer home directory.
 #'   Defaults to `FREESURFER_HOME` environment variable.
 #' @param fwhm Numeric value specifying the full-width half-maximum for
@@ -156,9 +156,11 @@
 #'  default. Default: `FALSE`.
 #' @param save_residuals Logical indicating whether to save the residuals.mgh
 #'   file. Default: `FALSE`.
-#' @param save_cov Character vector of two fixed effect term names of `NULL`.
+#' @param save_cov Character vector of two fixed effect term names or `NULL`.
 #'   When specified, the covariance between the two terms is extracted and saved
-#'   for later analysis (e.g. simple slopes).
+#'   (`<hemi>.<measure>.cov.mgh`, with the two terms recorded in the model
+#'   summary), for later analysis: [vw_contrast()] uses it to test the
+#'   difference between the two terms, and it is what simple slopes need.
 #' @param verbose Logical indicating whether to display progress messages.
 #'   Default: `TRUE`.
 #'
@@ -572,6 +574,9 @@ run_vw_lmm <- function(
       n_observations = n_obs,
       n_observations_effective = n_obs_effective,
       n_groups = as.list(n_random_groups),
+      # The same rows at every vertex, so the template's
+      residual_df = as.integer(stats::df.residual(model_template[[1]])),
+      REML = REML,
       weights = weights_desc,
       n_vertices = as.integer(count_vertices(fs_template)),
       n_vertices_effective = length(good_verts),
@@ -581,8 +586,9 @@ run_vw_lmm <- function(
       multiple_testing_correction = corrected$mtc,
       results = corrected$results,
       cluster_correction = corrected$cluster_correction,
-      covariance_between_terms = paste(cov_terms, collapse = 'and')
+      covariance_between_terms = fixed_terms[cov_terms]
     ),
+    pipeline = "run_vw_lmm",
     seed = seed,
     start_time = run$start_time
   )

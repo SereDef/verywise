@@ -37,13 +37,18 @@ reference:
   - load_mgh
   - write_mgh
   - as_mgh
-- title: Inspect results
+- title: Inspect and compare results
   contents:
   - summarize_results
-  - extract_cluster_stats
-  - vw_tfce_threshold
+  - get_maps
   - vw_diff
-  - move_result_files
+  - vw_corr
+  - vw_overlap
+  - compare_fit
+  - vw_contrast
+  - vw_tfce_threshold
+  - extract_cluster_values
+  - generate_gitignore
 - title: Visualize
   contents:
   - plot_vw_map
@@ -76,14 +81,28 @@ articles:
 - title: Running analyses
   navbar: Running analyses
   contents:
-  - articles/08-run-vw-lm
   - articles/03-run-vw-lmm
-  - articles/09-multiple-testing-correction
-  - articles/05-visualize-results
-  - articles/07-model-fit-comparison
-  - articles/10-weights-missing-data
-- title: Multi-site and large-scale analyses
-  navbar: Multi-site and large-scale analyses
-  contents:
-  - articles/06-run-vw-meta-and-fed
   - articles/04-run-slurm-array
+  - articles/05-run-vw-lm
+  - articles/06-run-vw-med
+  - articles/07-run-vw-meta-and-fed
+- title: Results
+  navbar: Results
+  contents:
+  - articles/08-inspect-results
+  - articles/09-visualize-results
+- title: More modelling tips
+  navbar:  More modelling tips
+  contents: 
+  - articles/10-model-fit-comparison
+  - articles/11-multiple-testing-correction
+  - articles/12-weights-missing-data
+
+# The articles were renumbered in 1.4.0: keep the old links working
+redirects:
+- ["articles/05-visualize-results.html", "articles/09-visualize-results.html"]
+- ["articles/06-run-vw-meta-and-fed.html", "articles/07-run-vw-meta-and-fed.html"]
+- ["articles/07-model-fit-comparison.html", "articles/10-model-fit-comparison.html"]
+- ["articles/08-run-vw-lm.html", "articles/05-run-vw-lm.html"]
+- ["articles/09-multiple-testing-correction.html", "articles/11-multiple-testing-correction.html"]
+- ["articles/10-weights-missing-data.html", "articles/12-weights-missing-data.html"]

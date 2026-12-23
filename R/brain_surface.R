@@ -9,6 +9,7 @@
 #   locate_roi()
 #   get_mesh_edges()
 # Internal:
+#   detect_template()
 #   get_outcome_name()
 #   mask_cortex()
 #   get_fdr_mask()
@@ -57,6 +58,29 @@ count_vertices <- function(fs_template) {
     fsaverage3 = 642
   )
   return(n_verts)
+}
+
+
+#' @title The surface template a map is on, from its number of vertices
+#'
+#' @param n_verts Number of vertices of the map.
+#'
+#' @returns The template name (e.g. `"fsaverage5"`), or `NULL` if no template
+#'   has that many vertices.
+#'
+#' @noRd
+detect_template <- function(n_verts) {
+  templates <- c(
+    "fsaverage",
+    "fsaverage6",
+    "fsaverage5",
+    "fsaverage4",
+    "fsaverage3",
+    "fsmicro"
+  )
+  n <- vapply(templates, count_vertices, numeric(1))
+  hit <- templates[n == n_verts]
+  if (length(hit)) hit[1] else NULL
 }
 
 

@@ -97,9 +97,12 @@ test_that("run_vw_fastlmm runs end-to-end", {
   ok <- is.finite(lambda) & is.finite(icc)
   expect_equal(icc[ok], lambda[ok] / (1 + lambda[ok]), tolerance = 1e-6)
 
-  # Variances are non-negative, ICC in [0, 1]
-  expect_all_true(result$mfit[3, ok] >= 0)
-  expect_all_true(result$mfit[4, ok] >= 0)
+  # R-squared and ICC in [0, 1]; the conditional R-squared adds the random
+  # intercept to the marginal one
+  r2c <- result$mfit[3, ok]
+  r2m <- result$mfit[4, ok]
+  expect_all_true(r2m >= 0 & r2c <= 1)
+  expect_all_true(r2c >= r2m - 1e-6)
   expect_all_true(icc[ok] >= 0 & icc[ok] <= 1)
 
   # The summary records the random-effect structure
@@ -225,11 +228,13 @@ test_that("run_vw_fastlmm agrees with run_vw_lmm", {
   expect_gt(cor(pa[ok], pb[ok]), 0.999)
   expect_gt(mean((pa[ok] < 0.05) == (pb[ok] < 0.05)), 0.98)
 
-  # The ICC: row 2 here, row 5 of run_vw_lmm's mfit
-  ia <- fast$mfit[2, ]
-  ib <- lmm$mfit[5, ]
-  ok <- is.finite(ia) & is.finite(ib)
-  expect_lt(median(abs(ia[ok] - ib[ok])), 0.02)
+  # ICC and R-squared: rows 2-4 here, rows 5, 3, 4 of run_vw_lmm's mfit
+  for (rows in list(c(2, 5), c(3, 3), c(4, 4))) {
+    ia <- fast$mfit[rows[1], ]
+    ib <- lmm$mfit[rows[2], ]
+    ok <- is.finite(ia) & is.finite(ib)
+    expect_lt(median(abs(ia[ok] - ib[ok])), 0.02)
+  }
 })
 
 test_that("run_vw_fastlmm supports TFCE with block permutation", {
@@ -258,6 +263,7 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
     ),
     FS_HOME = "",
     n_cores = 1,
+    save_optional_cluster_info = TRUE,
     verbose = FALSE
   )
 
@@ -282,7 +288,7 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
 
   expect_file_exists(file.path(
     outp_dir,
-    paste0("lh.area.stack", k, ".tfce.mgh")
+    paste0("lh.area.stack", k, ".tfce.p.mgh")
   ))
 
   # The saved null records the permutation scheme that produced it
@@ -293,8 +299,11 @@ test_that("run_vw_fastlmm supports TFCE with block permutation", {
   expect_length(saved$null_tfce, 30L)
   expect_equal(saved$control$perm_type, "within_between")
 
+  # The -log10p map is not written: tfce_p holds the same information
+  expect_length(list.files(outp_dir, pattern = "log10p"), 0L)
+
   smry <- yaml::read_yaml(file.path(outp_dir, "lh.area.model.summary.yml"))
-  expect_equal(smry$tfce_correction$nperm, 30)
+  expect_equal(smry$cluster_correction$tfce$nperm, 30)
 })
 
 test_that("every permutation scheme runs in the pipeline", {

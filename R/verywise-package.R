@@ -15,7 +15,7 @@
 #'   models), [run_vw_meta()] and [run_vw_fed_local()] / [run_vw_fed_aggr()]
 #'   (multi-site).
 #' * Inspecting and plotting results: [summarize_results()],
-#'   [extract_cluster_stats()], [plot_vw_map()].
+#'   [extract_cluster_values()], [plot_vw_map()].
 #' * Articles: `vignette("03-run-vw-lmm", package = "verywise")` and the
 #'   website, <https://seredef.github.io/verywise/>.
 #'

@@ -244,16 +244,16 @@ Once the model behaves as expected, rerun the final analysis on the high-resolut
 
 `run_vw_lmm()`, `run_vw_slowlmm()` and `run_voxw_lmm()` use `lmm_control = lmerControl(calc.derivs = FALSE)` by default. This skips the finite-difference gradient and Hessian computed after each fit to double-check convergence, which saves time without changing the estimates or their standard errors.
 
-During model development, diagnostics are often more valuable than a speed-up: consider turning the checks back on with `lmm_control = lmerControl()` until you are confident that the model behaves well. See [this article](07-model-fit-comparison.html) for more information on model convergence and fit. 
+During model development, diagnostics are often more valuable than a speed-up: consider turning the checks back on with `lmm_control = lmerControl()` until you are confident that the model behaves well. See [this article](10-model-fit-comparison.html) for more information on model convergence and fit. 
 
-### Center and scale continuous predictors
+### Scale (and center) continuous predictors
 
-Convergence is generally easier when all continuous predictors are on a comparable numerical scale. Centering also makes intercepts (and, with random slopes, the random-intercept variance and ICC) refer to a meaningful value of the predictor.
+Convergence is generally easier when all continuous predictors are on a comparable numerical scale. Centering variables can also sometimes be helpful for interpretation, as it makes intercepts (and, with random slopes, the random-intercept variance and ICC) refer to a meaningful value of the predictor.
 
 ### Consider `run_vw_fastlmm()`
 
-If a single random intercept (e.g. `(1 | id)`) describes your design, `run_vw_fastlmm()` solves all vertices in closed form and is several times faster than `run_vw_lmm()` (more so at high resolution and with large samples). See [this article](03-run-vw-lmm.html#run_vw_fastlmm).
+If a single random intercept (e.g. `(1 | id)`) describes your design, `run_vw_fastlmm()` solves all vertices in closed form and is several times faster than `run_vw_lmm()` (more so at high resolution and with large samples). See [this article](03-run-vw-lmm.html#which-engine-should-i-use).
 
 ---
 
-Next article: [Inspect and *visualize* verywise results](05-visualize-results.html)
+Next article: [Run vertex-wise linear models](05-run-vw-lm.html)

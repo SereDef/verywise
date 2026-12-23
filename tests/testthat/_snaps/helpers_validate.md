@@ -402,27 +402,10 @@
 # check_se_type() validates the robust standard error settings
 
     Code
-      check_se_type("model", "id", d, mtc = "mcz")
-    Condition
-      Error in `check_se_type()`:
-      x `se_cluster` is only used with robust standard errors.
-      > Set `se_type = "robust"`.
-
----
-
-    Code
-      check_se_type("robust", "nope", d, mtc = "mcz")
-    Condition
-      Error in `check_se_type()`:
-      ! The `se_cluster` column "nope" is not in the phenotype data.
-
----
-
-    Code
-      check_se_type("robust", NULL, d, mtc = "tfce")
+      check_se_type("robust", mtc = "tfce")
     Condition
       Error in `check_se_type()`:
       x "tfce" cannot be combined with robust standard errors.
-      i Its permutation null is built from model-based standard errors, and permuting observations freely ignores the clusters.
+      i Its permutation null is built from model-based standard errors.
       > Use "fdr", "mcz" or "rft".
 

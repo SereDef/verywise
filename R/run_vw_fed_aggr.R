@@ -161,7 +161,7 @@
 #'   \item{\code{p}}{\eqn{p \times V} matrix of two-sided p-values (t-distribution, \code{df} degrees of freedom).}
 #'   \item{\code{mfit}}{Fit statistics, one row per entry of
 #'     \code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the ICC,
-#'     \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC. The same
+#'     the conditional and marginal \eqn{R^2} and the AIC. The same
 #'     five statistics \code{\link{run_vw_fastlmm}} reports.}
 #' }
 #'   Plus one container per cluster-wise correction that ran, when \code{mtc}
@@ -533,6 +533,7 @@ run_vw_fed_aggr <- function(
       site_verywise_version = as.list(site_payloads$verywise_version),
       site_date_created = as.list(site_payloads$date_created)
     ),
+    pipeline = "run_vw_fed_aggr",
     seed = seed,
     start_time = start.time
   )

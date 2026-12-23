@@ -86,7 +86,6 @@ precompile_lm <- function(
   weights = NULL,
   brain_role = get_brain_role(formula),
   se_type = "model",
-  se_cluster = NULL,
   verbose = TRUE
 ) {
   if (verbose) {
@@ -113,14 +112,9 @@ precompile_lm <- function(
 
   template$robust <- make_robust_spec(
     se_type,
-    se_cluster = se_cluster,
-    data1 = data_list[[1]],
-    keep = template$keep,
+    n_obs = template$n_obs,
     n_terms = template$n_terms
   )
-  # Residual degrees of freedom of the t-tests: with cluster-robust standard
-  # errors, the number of clusters minus one
-  template$df_test <- template$robust$df %||% template$df
 
   if (verbose) {
     cli::cli_progress_done()
@@ -130,62 +124,27 @@ precompile_lm <- function(
 }
 
 
-#' @title Settings for heteroskedasticity- or cluster-robust standard errors
+#' @title Settings for heteroskedasticity-robust standard errors
 #'
 #' @description
 #' Robust (sandwich) standard errors of a (weighted) least squares fit, with
-#' the usual finite-sample corrections: HC1, \eqn{n / (n - p)}, or, with
-#' clusters, CR1, \eqn{G / (G - 1) \cdot (n - 1) / (n - p)} (as
-#' `sandwich::vcovHC(type = "HC1")` and `sandwich::vcovCL(type = "HC1")`).
+#' the HC1 finite-sample correction \eqn{n / (n - p)} (as
+#' `sandwich::vcovHC(type = "HC1")`). Observations are assumed independent:
+#' `run_vw_lm()` takes one observation per participant.
 #'
 #' @param se_type `"model"` (model-based standard errors) or `"robust"`.
-#' @param se_cluster `NULL`, or the name of the phenotype column that defines
-#'   the clusters (e.g. the participant identifier).
-#' @param data1 The first (imputed) dataset.
-#' @param keep Rows used in the model.
+#' @param n_obs Number of observations used in the model.
 #' @param n_terms Number of model terms.
 #'
 #' @returns `NULL` for model-based standard errors, otherwise a `list` with
-#'   `cluster` (a contiguous integer index of the kept rows, or `NULL`),
-#'   `n_clusters`, `adj` (the finite-sample factor) and `df` (the residual
-#'   degrees of freedom of the t-tests: \eqn{G - 1} with clusters, `NULL`
-#'   otherwise, i.e. the model's).
+#'   `adj`, the finite-sample factor.
 #'
 #' @noRd
-make_robust_spec <- function(se_type, se_cluster, data1, keep, n_terms) {
+make_robust_spec <- function(se_type, n_obs, n_terms) {
   if (identical(se_type, "model")) {
     return(NULL)
   }
-  n <- length(keep)
-
-  if (is.null(se_cluster)) {
-    return(list(
-      cluster = NULL,
-      n_clusters = n,
-      adj = n / (n - n_terms),
-      df = NULL
-    ))
-  }
-
-  ids <- data1[[se_cluster]][keep]
-  if (anyNA(ids)) {
-    vw_error(
-      "The {.arg se_cluster} column {.val {se_cluster}} has missing values."
-    )
-  }
-  cluster <- match(ids, unique(ids))
-  n_clusters <- max(cluster)
-
-  if (n_clusters < 2L) {
-    vw_error("{.arg se_cluster} must define at least two clusters.")
-  }
-
-  list(
-    cluster = cluster,
-    n_clusters = n_clusters,
-    adj = n_clusters / (n_clusters - 1) * (n - 1) / (n - n_terms),
-    df = n_clusters - 1L
-  )
+  list(adj = n_obs / (n_obs - n_terms))
 }
 
 
@@ -870,9 +829,11 @@ precompile_fastlmm <- function(
       vw_error(c(
         "x" = "{.arg weights} are not constant within {.val {group_var}}.",
         "i" = "{.fn run_vw_fastlmm} takes participant-level weights (e.g. the
-               inverse probability of taking part). For weights that differ
-               between visits use {.fn run_vw_lm} with
-               {.code se_type = \"robust\"} and {.arg se_cluster}."
+               inverse probability of taking part). Weights that differ
+               between visits (e.g. for dropout) are not supported: include
+               the variables that predict dropout in the model instead, and
+               fit it without weights. See the article \"Weights, selection
+               and dropout\" on the package website."
       ))
     }
   }

@@ -19,7 +19,7 @@ analysis, as is multiply imputed phenotype data.
 models), \code{\link[=run_vw_meta]{run_vw_meta()}} and \code{\link[=run_vw_fed_local]{run_vw_fed_local()}} / \code{\link[=run_vw_fed_aggr]{run_vw_fed_aggr()}}
 (multi-site).
 \item Inspecting and plotting results: \code{\link[=summarize_results]{summarize_results()}},
-\code{\link[=extract_cluster_stats]{extract_cluster_stats()}}, \code{\link[=plot_vw_map]{plot_vw_map()}}.
+\code{\link[=extract_cluster_values]{extract_cluster_values()}}, \code{\link[=plot_vw_map]{plot_vw_map()}}.
 \item Articles: \code{vignette("03-run-vw-lmm", package = "verywise")} and the
 website, \url{https://seredef.github.io/verywise/}.
 }

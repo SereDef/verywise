@@ -12,7 +12,7 @@
 # null built from the data rather than an assumed random field.
 #
 # See `helpers_permute.R` for how the permuted statistic maps are generated, and
-# `vignette("09-multiple-testing-correction")` for how this compares to the
+# `vignette("11-multiple-testing-correction")` for how this compares to the
 # other strategies.
 #
 # Exported:
@@ -24,6 +24,7 @@
 # Internal:
 #   correct_tfce()
 #   run_tfce()
+#   merge_tfce_summary()
 #   compute_perm_pvalue()
 #   report_perm_clusters()
 # =============================================================================
@@ -50,8 +51,8 @@
 #'   (`.tfce.sig.ocn.mgh`). Default: 0.025, i.e. 0.05 Bonferroni-corrected for
 #'   the two hemispheres, which are analysed in separate runs (the same
 #'   convention as `cwp_thr` and FreeSurfer's `--2spaces`). Use 0.05 when only
-#'   one hemisphere is analysed. The corrected p-value maps (`.tfce_p.mgh`,
-#'   `.maxt_p.mgh`) do not depend on `p`: they are family-wise error p-values
+#'   one hemisphere is analysed. The corrected p-value maps (`.tfce.p.mgh`,
+#'   `.maxt.p.mgh`) do not depend on `p`: they are family-wise error p-values
 #'   *within* the hemisphere. Without this correction, the family-wise error
 #'   rate over both hemispheres would be up to \eqn{1 - 0.95^2 \approx 0.0975}.
 #' @param perm_type Permutation scheme, used only by the mixed-model pipeline
@@ -169,6 +170,8 @@ print.tfce_control <- function(x, ...) {
 #' @param edges Mesh adjacency, see [get_mesh_edges()].
 #' @param result_path Base path of the output files.
 #' @param n_verts Number of vertices in the template.
+#' @param save_optional_cluster_info Logical. Also save the permutation null
+#'   (`.tfce.perm.rds`). Default: `FALSE`.
 #' @param n_cores,seed Parallel processing settings.
 #' @param verbose Logical.
 #'
@@ -218,6 +221,7 @@ correct_tfce <- function(
   edges,
   result_path,
   n_verts,
+  save_optional_cluster_info = FALSE,
   n_cores = 1,
   seed = 3108,
   verbose = TRUE
@@ -433,29 +437,34 @@ correct_tfce <- function(
 
     out$tfce_clust[k, ] <- label
 
-    # ---- 7. Write the maps, and the null for later re-thresholding --------
-    write_mgh(as_mgh(tfce_obs), paste0(stack_path, ".tfce.mgh"))
-    write_mgh(as_mgh(p_tfce), paste0(stack_path, ".tfce_p.mgh"))
-    write_mgh(as_mgh(-log10(p_tfce)), paste0(stack_path, ".tfce_-log10p.mgh"))
-    write_mgh(as_mgh(p_maxt), paste0(stack_path, ".maxt_p.mgh"))
+    # ---- 7. Write the maps (and, optionally, the null) --------------------
+    # The TFCE statistic itself is not written: its scale is arbitrary and
+    # `tfce.p` is a monotone transform of it
+    write_mgh(as_mgh(p_tfce), paste0(stack_path, ".tfce.p.mgh"))
+    write_mgh(as_mgh(p_maxt), paste0(stack_path, ".maxt.p.mgh"))
     write_mgh(as_mgh(label), paste0(stack_path, ".tfce.sig.ocn.mgh"))
 
-    saveRDS(
-      list(
-        term = term,
-        stack = k,
-        control = control,
-        null_tfce = null_tfce,
-        null_maxt = null_maxt,
-        in_mask = in_mask
-      ),
-      paste0(stack_path, ".tfce.perm.rds")
-    )
+    if (save_optional_cluster_info) {
+      saveRDS(
+        list(
+          term = term,
+          stack = k,
+          control = control,
+          null_tfce = null_tfce,
+          null_maxt = null_maxt,
+          in_mask = in_mask
+        ),
+        paste0(stack_path, ".tfce.perm.rds")
+      )
+    }
 
     results[[term]] <- report_perm_clusters(
       label = label,
       coef = out$coef[k, ],
+      t_map = t_obs,
       p_map = p_tfce,
+      maxt_p = p_maxt,
+      p = control$p,
       nperm = control$nperm,
       name = term,
       verbose = verbose
@@ -505,6 +514,7 @@ run_tfce <- function(
   FS_HOME,
   result_path,
   n_verts,
+  save_optional_cluster_info = FALSE,
   n_cores = 1,
   seed = 3108,
   verbose = TRUE
@@ -529,9 +539,45 @@ run_tfce <- function(
     ),
     result_path = result_path,
     n_verts = n_verts,
+    save_optional_cluster_info = save_optional_cluster_info,
     n_cores = n_cores,
     seed = seed,
     verbose = verbose
+  )
+}
+
+
+#' Fold the TFCE results into the model summary fields
+#'
+#' TFCE runs after `correct_and_summarize()`, and is reported alongside the
+#' cluster-wise methods: its clusters go under each corrected term in `results`
+#' (`n_tfce_clusters`, `tfce_cluster_summary`, see `add_cluster_results()`),
+#' its settings under `cluster_correction$tfce`.
+#'
+#' @param corrected The output of `correct_and_summarize()`.
+#' @param tfce The output of `run_tfce()`.
+#'
+#' @returns A `list` with the `results` and `cluster_correction` fields of the
+#'   model summary.
+#'
+#' @noRd
+merge_tfce_summary <- function(corrected, tfce) {
+  cluster_correction <- corrected$cluster_correction
+
+  if (identical(tfce$info, '')) {
+    return(list(
+      results = corrected$results,
+      cluster_correction = cluster_correction
+    ))
+  }
+
+  if (identical(cluster_correction, '')) {
+    cluster_correction <- list()
+  }
+
+  list(
+    results = add_cluster_results(corrected$results, tfce$results, "tfce"),
+    cluster_correction = c(cluster_correction, list(tfce = tfce$info))
   )
 }
 
@@ -839,20 +885,33 @@ compute_perm_pvalue <- function(observed, null_max) {
 #'
 #' @param label Integer cluster numbers, one per vertex (0 = none).
 #' @param coef Coefficient map, one value per vertex.
-#' @param p_map Corrected p-value map, one value per vertex.
-#' @param nperm Number of permutations (sets the smallest reportable p-value).
+#' @param t_map Test statistic map (coef / se), one value per vertex.
+#' @param p_map Corrected (TFCE) p-value map, one value per vertex.
+#' @param maxt_p Max-statistic corrected p-value map, one value per vertex.
+#' @param p The family-wise error threshold the clusters were formed at, also
+#'   used to count the vertices with `maxt_p <= p`.
+#' @param nperm Number of permutations (sets the smallest reportable p-value),
+#'   or `NA` when unknown.
 #' @param name Term name, for the printed line.
 #' @param verbose Logical.
 #'
-#' @returns A `list` with the cluster count and a per-cluster `data.frame`,
-#'   shaped like the `cluster_summary` that `compute_cluster_stats()` builds
-#'   from FreeSurfer's own output.
+#' @returns A `list` with the cluster count `n_clusters` and, when there are
+#'   clusters, a per-cluster `cluster_summary` `data.frame` with columns
+#'   `cluster_id`, `cluster_size` (vertices), `cluster_p` (smallest TFCE p in
+#'   the cluster), `peak_id` (the vertex with the largest |t|, as
+#'   `mri_surfcluster` defines the peak, numbered from 0 as in FreeSurfer),
+#'   `n_maxt_sig` (vertices with
+#'   `maxt_p <= p`, i.e. significant on their own) and `min_coef`,
+#'   `median_coef`, `max_coef`.
 #'
 #' @noRd
 report_perm_clusters <- function(
   label,
   coef,
+  t_map,
   p_map,
+  maxt_p,
+  p,
   nperm,
   name = '',
   verbose = TRUE
@@ -865,13 +924,18 @@ report_perm_clusters <- function(
     rows <- lapply(seq_len(n_clusters), function(cl) {
       idx <- which(label == cl)
       betas <- coef[idx]
-      # Most significant vertex in the cluster
-      peak <- idx[which.min(p_map[idx])]
+      # The peak is the vertex with the largest |t|, as in `mri_surfcluster`.
+      # Not the smallest TFCE p: that is often tied at 1 / (nperm + 1) across
+      # many vertices, which would make the choice arbitrary
+      peak <- idx[which.max(abs(t_map[idx]))]
       data.frame(
         cluster_id = cl,
         cluster_size = length(idx),
         cluster_p = signif(min(p_map[idx], na.rm = TRUE), 3),
-        peak_id = peak,
+        # 0-based, as FreeSurfer numbers vertices (and as the `peak_id` of
+        # the mcz / rft clusters, which comes from `mri_surfcluster`)
+        peak_id = peak - 1L,
+        n_maxt_sig = sum(maxt_p[idx] <= p, na.rm = TRUE),
         min_coef = min(betas, na.rm = TRUE),
         median_coef = stats::median(betas, na.rm = TRUE),
         max_coef = max(betas, na.rm = TRUE)
@@ -892,13 +956,21 @@ report_perm_clusters <- function(
     } else {
       # Report how close it came, and whether `nperm` was the binding limit
       smallest <- signif(min(p_map, na.rm = TRUE), 3)
-      limit <- signif(1 / (nperm + 1), 3)
-      vw_message(
-        "* {.strong {name}}: no significant clusters
-                 (smallest p = {.val {smallest}}, resolution limit
-                 {.val {limit}})",
-        verbose = TRUE
-      )
+      if (is.na(nperm)) {
+        vw_message(
+          "* {.strong {name}}: no significant clusters
+                   (smallest p = {.val {smallest}})",
+          verbose = TRUE
+        )
+      } else {
+        limit <- signif(1 / (nperm + 1), 3)
+        vw_message(
+          "* {.strong {name}}: no significant clusters
+                   (smallest p = {.val {smallest}}, resolution limit
+                   {.val {limit}})",
+          verbose = TRUE
+        )
+      }
     }
   }
 
@@ -909,9 +981,9 @@ report_perm_clusters <- function(
 #' @title Re-threshold a TFCE result at a different p-value
 #'
 #' @description
-#' Rebuilds the TFCE cluster map at a new family-wise error threshold, using the
-#' permutation null saved by the original run. No models are refitted and no
-#' permutations are redrawn, so this is immediate.
+#' Rebuilds the TFCE cluster map at a new family-wise error threshold from the
+#' corrected p-value map of the original run (`.tfce.p.mgh`). No models are
+#' refitted and no permutations are redrawn, so this is immediate.
 #'
 #' @param res_dir Directory holding the results, i.e. the `outp_dir` of the
 #'   original analysis.
@@ -930,7 +1002,11 @@ report_perm_clusters <- function(
 #' Only the cluster map depends on `p`: the TFCE statistic and its corrected
 #' p-value per vertex are properties of the permutation null, not of the
 #' threshold. So re-thresholding is just "which vertices have
-#' `tfce_p <= p`, and how do they group into clusters".
+#' `tfce.p <= p`, and how do they group into clusters". The cluster summary is
+#' built as in the model summary (peak at the largest |t|, and the number of
+#' vertices with `maxt.p <= p`), from the `.coef.mgh`, `.se.mgh` and
+#' `.maxt.p.mgh` maps. The saved permutation null (`.tfce.perm.rds`, written
+#' with `save_optional_cluster_info = TRUE`) is not needed.
 #'
 #' @returns Invisibly, a `list` with the new cluster `label` vector and a
 #'   per-cluster summary.
@@ -964,28 +1040,36 @@ vw_tfce_threshold <- function(
   # Which stack does this term live in?
   stack_path <- paste(result_path, find_stack(res_dir, term), sep = ".")
 
-  perm_file <- paste0(stack_path, ".tfce.perm.rds")
+  p_file <- paste0(stack_path, ".tfce.p.mgh")
 
-  if (!file.exists(perm_file)) {
+  if (!file.exists(p_file)) {
     vw_error(c(
-      "x" = "No saved TFCE permutation null for {.val {term}}.",
-      "i" = "Looked for {.file {perm_file}}.",
+      "x" = "Cannot find the TFCE p-value map {.file {p_file}}.",
       ">" = "Re-run with {.code mtc = \"tfce\"} and
              {.code tfce_control(terms = \"{term}\")}."
     ))
   }
 
-  saved <- readRDS(perm_file)
-
-  p_file <- paste0(stack_path, ".tfce_p.mgh")
-
-  if (!file.exists(p_file)) {
-    vw_error("Cannot find the corrected p-value map {.file {p_file}}.")
-  }
-
   p_tfce <- load_mgh(p_file)
 
   n_verts <- length(p_tfce)
+
+  # Maps the cluster summary needs; missing ones are reported as NA
+  load_or_na <- function(suffix) {
+    file <- paste0(stack_path, suffix)
+    if (file.exists(file)) load_mgh(file) else rep(NA_real_, n_verts)
+  }
+  coef <- load_or_na(".coef.mgh")
+  t_map <- coef / load_or_na(".se.mgh")
+  maxt_p <- load_or_na(".maxt.p.mgh")
+
+  # The number of permutations only sets the resolution limit in the message
+  nperm <- NA_real_
+  yml_file <- paste0(result_path, ".model.summary.yml")
+  if (file.exists(yml_file)) {
+    nperm <- yaml::read_yaml(yml_file)$cluster_correction$tfce$nperm %||%
+      NA_real_
+  }
 
   edges <- get_mesh_edges(
     fs_template = fs_template,
@@ -994,7 +1078,9 @@ vw_tfce_threshold <- function(
     verbose = verbose
   )
 
-  sig <- saved$in_mask & p_tfce <= p
+  # Vertices outside the analysis mask have p = 1, so never pass a threshold
+  # below 1
+  sig <- p_tfce <= p & p_tfce < 1
 
   clust <- vw_clusters(sig, edges, n_verts = n_verts)
 
@@ -1005,18 +1091,14 @@ vw_tfce_threshold <- function(
     label[inside] <- rank_by_size[clust$label[inside]]
   }
 
-  coef_file <- paste0(stack_path, ".coef.mgh")
-  coef <- if (file.exists(coef_file)) {
-    load_mgh(coef_file)
-  } else {
-    rep(NA_real_, n_verts)
-  }
-
   summary <- report_perm_clusters(
     label = label,
     coef = coef,
+    t_map = t_map,
     p_map = p_tfce,
-    nperm = length(saved$null_tfce),
+    maxt_p = maxt_p,
+    p = p,
+    nperm = nperm,
     name = term,
     verbose = verbose
   )

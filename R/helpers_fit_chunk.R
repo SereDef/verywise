@@ -42,15 +42,15 @@ LM_FIT_LABELS <- c(
 
 # Rows of the `mfit` output matrix (in this order). These are also the suffixes
 # of the corresponding .mgh files.
-FASTLMM_FIT_STATS <- c("lambda", "icc", "sigma2", "tau2", "aic")
+FASTLMM_FIT_STATS <- c("lambda", "icc", "r2c", "r2m", "aic")
 
 
 # Pretty labels for the printed / yaml summary
 FASTLMM_FIT_LABELS <- c(
   lambda = "Variance ratio \u03bb",
   icc = "ICC",
-  sigma2 = "Residual variance \u03c3\u00b2",
-  tau2 = "Random intercept variance \u03c4\u00b2",
+  r2c = "Conditional R\u00b2",
+  r2m = "Marginal R\u00b2",
   aic = "AIC"
 )
 
@@ -343,8 +343,7 @@ fit_chunk_lm.vw_lm_outcome <- function(
       # SE = sqrt( diag((X'WX)^-1) * sigma^2 ): outer product over the chunk
       se[[i]] <- sqrt(tcrossprod(template$dXtX[[i]], sigma2))
     } else {
-      # Sandwich: b - beta = H e, so Var(b_j) = sum_i (H_ji e_i)^2 (summed
-      # within clusters first, when given)
+      # Sandwich: b - beta = H e, so Var(b_j) = sum_i (H_ji e_i)^2
       Hi <- template$H[[i]]
       se[[i]] <- t(vapply(
         seq_len(p),
@@ -399,7 +398,7 @@ fit_chunk_lm.vw_lm_outcome <- function(
     se = se,
     resid_sum = resid_sum,
     mfit = mfit,
-    df = template$df_test %||% df,
+    df = df,
     pvalue_method = pvalue_method,
     min_pvalue = min_pvalue,
     cov_eff = cov_eff,
@@ -574,32 +573,28 @@ fit_chunk_lm.vw_lm_predictor <- function(
       for (j in seq_len(q)) {
         e <- e - Bt[[j]] * rep(beta[[j]], each = n)
       }
-      # Scores are summed within clusters first: that is linear, so the
-      # covariate scores can be assembled from the cluster sums
       score_b <- lapply(seq_len(q), function(j) {
         h <- Reduce(
           `+`,
           lapply(seq_len(q), function(l) WBt[[l]] * rep(Sinv[[j, l]], each = n))
         )
-        aggregate_scores(h * e, rob)
+        h * e
       })
-      n_rows <- nrow(score_b[[1]])
       score_of <- function(col) {
         jb <- match(col, bc)
         if (!is.na(jb)) {
           return(score_b[[jb]])
         }
         a <- match(col, zc)
-        sc <- aggregate_scores(H[a, ] * e, rob)
+        sc <- H[a, ] * e
         for (j in seq_len(q)) {
-          sc <- sc - rep(PB[[j]][a, ], each = n_rows) * score_b[[j]]
+          sc <- sc - rep(PB[[j]][a, ], each = n) * score_b[[j]]
         }
         sc
       }
       # Variances: the brain terms directly; for the covariates the square of
-      # (H_Z e - sum_j PB_j s_j) is expanded, so that without clusters the
-      # first two parts are matrix products and no n x k score is built per
-      # covariate
+      # (H_Z e - sum_j PB_j s_j) is expanded, so that the first two parts are
+      # matrix products and no n x k score is built per covariate
       cs <- matrix(list(), q, q)
       for (j in seq_len(q)) {
         for (l in j:q) {
@@ -611,20 +606,8 @@ fit_chunk_lm.vw_lm_predictor <- function(
         vr[bc[j], ] <- cs[[j, j]]
       }
       if (p_z > 0L) {
-        if (is.null(rob$cluster)) {
-          vz <- (H * H) %*% (e * e)
-          cross <- lapply(score_b, function(sb) H %*% (e * sb))
-        } else {
-          vz <- matrix(NA_real_, p_z, k)
-          cross <- rep(list(matrix(NA_real_, p_z, k)), q)
-          for (a in seq_len(p_z)) {
-            A <- aggregate_scores(H[a, ] * e, rob)
-            vz[a, ] <- colSums(A * A)
-            for (j in seq_len(q)) {
-              cross[[j]][a, ] <- colSums(A * score_b[[j]])
-            }
-          }
-        }
+        vz <- (H * H) %*% (e * e)
+        cross <- lapply(score_b, function(sb) H %*% (e * sb))
         for (j in seq_len(q)) {
           vz <- vz - 2 * PB[[j]] * cross[[j]]
           for (l in seq_len(q)) {
@@ -668,8 +651,7 @@ fit_chunk_lm.vw_lm_predictor <- function(
         compute_robust_var(
           score_of(cov_eff[1]),
           rob,
-          scores_b = score_of(cov_eff[2]),
-          aggregated = TRUE
+          scores_b = score_of(cov_eff[2])
         )
       }
     }
@@ -681,7 +663,7 @@ fit_chunk_lm.vw_lm_predictor <- function(
     se = se,
     resid_sum = bres_sum,
     mfit = mfit,
-    df = template$df_test %||% df,
+    df = df,
     pvalue_method = pvalue_method,
     min_pvalue = min_pvalue,
     cov_eff = cov_eff,
@@ -1051,6 +1033,14 @@ finish_fastlmm <- function(
   mfit <- matrix(NA_real_, length(FASTLMM_FIT_STATS), n_vert)
   resid <- if (!is.null(Y)) matrix(NA_real_, nrow(Y), n_vert)
 
+  # Covariance of the design columns, so that var(X beta) = beta' S_X beta for
+  # every vertex at once (the R-squared, as in `extract_lmm_stats()`). Built
+  # from XtX and the group sums G only, so the federated fit gets it too. With
+  # participant weights it is the weighted covariance (the target population)
+  n_w <- if (weighted) sum(group_w * n_per_group) else sum(n_per_group)
+  x_bar <- (if (weighted) G %*% group_w else rowSums(G)) / n_w
+  S_X <- (XtX - n_w * tcrossprod(x_bar)) / (n_w - 1)
+
   for (lam in sort(unique(stats::na.omit(best$lambda)))) {
     sel <- which(best$lambda == lam)
 
@@ -1114,11 +1104,15 @@ finish_fastlmm <- function(
         if (REML) lp$logdetA else 0) -
       0.5 * df
 
+    # Nakagawa & Schielzeth (2013) R-squared, as in `extract_lmm_stats()`
+    var_fix <- colSums(beta * (S_X %*% beta))
+    var_tot <- var_fix + tau2 + sigma2
+
     mfit[, sel] <- rbind(
       lam,
       lam / (1 + lam), # ICC
-      sigma2,
-      tau2,
+      (var_fix + tau2) / var_tot, # conditional R-squared
+      var_fix / var_tot, # marginal R-squared
       if (weighted) NA_real_ else -2 * log_lik + 2 * (p + 2), # AIC
       deparse.level = 0
     )
@@ -1186,7 +1180,7 @@ finish_fastlmm <- function(
 #'   \item{\code{p}}{\eqn{p \times C} two-sided p-values.}
 #'   \item{\code{mfit}}{Fit statistics, one row per entry of
 #'     \code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the
-#'     ICC, \eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC.}
+#'     ICC, the conditional and marginal \eqn{R^2} and the AIC.}
 #' }
 #'
 #'

@@ -25,10 +25,12 @@ test_that("fit_chunk_fastlmm agrees with lme4::lmer", {
     0.01
   )
 
-  # Variance components, within the grid refinement's resolution
-  vc <- as.data.frame(lme4::VarCorr(ref))
-  expect_equal(got$mfit[4, 1], vc$vcov[vc$grp == "id"], tolerance = 0.02)
-  expect_equal(got$mfit[3, 1], vc$vcov[vc$grp == "Residual"], tolerance = 0.02)
+  # Variance ratio and R-squared, within the grid refinement's resolution
+  ref_fit <- ref_lmer_fit_stats(ref)
+  expect_equal(got$mfit[1, 1], ref_fit[["lambda"]], tolerance = 0.02)
+  expect_equal(got$mfit[3, 1], ref_fit[["r2c"]], tolerance = 0.005)
+  expect_equal(got$mfit[4, 1], ref_fit[["r2m"]], tolerance = 0.005)
+  expect_gte(got$mfit[3, 1], got$mfit[4, 1])
 
   # ICC is derived from lambda, so it must be internally consistent
   expect_equal(got$mfit[2, 1], got$mfit[1, 1] / (1 + got$mfit[1, 1]))
@@ -60,13 +62,14 @@ test_that("fit_chunk_fastlmm tracks lme4 when there is no true random effect", {
   dat$y <- dat$age * 0.5 + rnorm(n) # no `u` term at all
 
   ref <- lme4::lmer(y ~ age + (1 | id), data = dat, REML = TRUE)
-  vc <- as.data.frame(lme4::VarCorr(ref))
+  ref_fit <- ref_lmer_fit_stats(ref)
 
   tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(dat), verbose = FALSE)
   got <- fit_chunk_fastlmm(cbind(dat$y), tmpl)
 
-  expect_equal(got$mfit[4, 1], vc$vcov[vc$grp == "id"], tolerance = 0.05)
-  expect_equal(got$mfit[3, 1], vc$vcov[vc$grp == "Residual"], tolerance = 0.01)
+  expect_equal(got$mfit[1, 1], ref_fit[["lambda"]], tolerance = 0.06)
+  expect_equal(got$mfit[3, 1], ref_fit[["r2c"]], tolerance = 0.01)
+  expect_equal(got$mfit[4, 1], ref_fit[["r2m"]], tolerance = 0.01)
 
   # Follows the mixed fit, not the least-squares one
   expect_equal(
@@ -91,7 +94,7 @@ test_that("the zero boundary is reachable, i.e. lambda is not clamped", {
     d <- data.frame(id = paste0("s", id), age = rnorm(n))
     d$y <- d$age * 0.5 + rnorm(n) # null: no random intercept
     tmpl <- precompile_fastlmm(y ~ age + (1 | id), list(d), verbose = FALSE)
-    if (fit_chunk_fastlmm(cbind(d$y), tmpl)$mfit[4, 1] == 0) {
+    if (fit_chunk_fastlmm(cbind(d$y), tmpl)$mfit[1, 1] == 0) {
       hit_zero <- hit_zero + 1L
     }
   }
@@ -171,15 +174,14 @@ test_that("the refined variance components land close to lme4", {
   fml <- y ~ age + sex + (1 | id)
 
   ref <- lme4::lmer(fml, data = dat, REML = TRUE)
-  vc <- as.data.frame(lme4::VarCorr(ref))
+  ref_lambda <- ref_lmer_fit_stats(ref)[["lambda"]]
 
   got <- fit_chunk_fastlmm(
     cbind(dat$y),
     precompile_fastlmm(fml, list(dat), verbose = FALSE)
   )
 
-  expect_equal(got$mfit[4, 1], vc$vcov[vc$grp == "id"], tolerance = 0.02)
-  expect_equal(got$mfit[3, 1], vc$vcov[vc$grp == "Residual"], tolerance = 0.02)
+  expect_equal(got$mfit[1, 1], ref_lambda, tolerance = 0.02)
 
   # ... and turning the refinement off must be no better, so it is demonstrably
   # doing something
@@ -192,8 +194,10 @@ test_that("the refined variance components land close to lme4", {
       lambda_search = list(n_refine_rounds = 0L)
     )
   )
-  ref_tau2 <- vc$vcov[vc$grp == "id"]
-  expect_lte(abs(got$mfit[4, 1] - ref_tau2), abs(raw$mfit[4, 1] - ref_tau2))
+  expect_lte(
+    abs(got$mfit[1, 1] - ref_lambda),
+    abs(raw$mfit[1, 1] - ref_lambda)
+  )
 })
 
 test_that("fit_chunk_fastlmm pools multiple imputed datasets", {
@@ -578,7 +582,19 @@ test_that("fit_chunk_fastlmm with participant weights is the pseudo-likelihood f
   ref <- ref_weighted_ri(X, dat$y, dat$id, dat$w)
   expect_equal(got$coef[, 1], ref$coef, tolerance = 1e-6, ignore_attr = TRUE)
   expect_equal(got$se[, 1], ref$se, tolerance = 1e-5, ignore_attr = TRUE)
-  expect_equal(got$mfit[3, 1], ref$sigma2, tolerance = 1e-5)
+  # lambda (and through it the conditional R-squared) to the resolution of
+  # the refined search
+  expect_equal(got$mfit[1, 1], ref$lambda, tolerance = 1e-4)
+  # R-squared over the weighted (target) population
+  fx <- drop(X %*% ref$coef)
+  var_fix <- sum(dat$w * (fx - weighted.mean(fx, dat$w))^2) / (sum(dat$w) - 1)
+  tot <- var_fix + (1 + ref$lambda) * ref$sigma2
+  expect_equal(got$mfit[4, 1], var_fix / tot, tolerance = 1e-5)
+  expect_equal(
+    got$mfit[3, 1],
+    (var_fix + ref$lambda * ref$sigma2) / tot,
+    tolerance = 1e-4
+  )
   expect_equal(got$mfit[5, 1], NA_real_) # no AIC for a pseudo-likelihood
   tval <- got$coef[, 1] / got$se[, 1]
   expect_equal(got$p[, 1], 2 * stats::pt(-abs(tval), df = length(ids) - 1))
@@ -615,37 +631,30 @@ test_that("fit_chunk_fastlmm with participant weights is the pseudo-likelihood f
 
 test_that("fit_chunk_lm robust standard errors match the sandwich formula", {
   td <- make_lm_data()
-  td$pheno$id <- rep(seq_len(td$n / 3), each = 3)
   X <- stats::model.matrix(~ age * sex, td$pheno)
 
-  for (cl in list(NULL, "id")) {
-    tpl <- precompile_lm(
-      vw_thickness ~ age * sex,
-      list(td$pheno),
-      weights = "w",
-      se_type = "robust",
-      se_cluster = cl,
-      verbose = FALSE
-    )
-    out <- fit_chunk_lm(td$Y, tpl, cov_eff = c(2, 4))
-    for (v in seq_len(td$k)) {
-      V <- ref_sandwich(
-        X,
-        td$Y[, v],
-        w = td$pheno$w,
-        cluster = if (is.null(cl)) NULL else td$pheno$id
-      )
-      expect_equal(out$se[, v], sqrt(diag(V)), ignore_attr = TRUE)
-      expect_equal(out$cov[, v], V[2, 4])
-    }
-    df_test <- if (is.null(cl)) td$n - ncol(X) else td$n / 3 - 1
-    expect_equal(out$p, 2 * stats::pt(-abs(out$coef / out$se), df_test))
+  tpl <- precompile_lm(
+    vw_thickness ~ age * sex,
+    list(td$pheno),
+    weights = "w",
+    se_type = "robust",
+    verbose = FALSE
+  )
+  out <- fit_chunk_lm(td$Y, tpl, cov_eff = c(2, 4))
+  for (v in seq_len(td$k)) {
+    V <- ref_sandwich(X, td$Y[, v], w = td$pheno$w)
+    expect_equal(out$se[, v], sqrt(diag(V)), ignore_attr = TRUE)
+    expect_equal(out$cov[, v], V[2, 4])
   }
+  # The tests keep the model's residual degrees of freedom
+  expect_equal(
+    out$p,
+    2 * stats::pt(-abs(out$coef / out$se), td$n - ncol(X))
+  )
 })
 
 test_that("fit_chunk_lm robust standard errors match with the brain as exposure", {
   td <- make_lm_data()
-  td$pheno$id <- rep(seq_len(td$n / 3), each = 3)
   td$pheno$bmi <- stats::rnorm(td$n)
 
   tpl <- precompile_lm(
@@ -653,16 +662,19 @@ test_that("fit_chunk_lm robust standard errors match with the brain as exposure"
     list(td$pheno),
     weights = "w",
     se_type = "robust",
-    se_cluster = "id",
     verbose = FALSE
   )
-  out <- fit_chunk_lm(td$Y, tpl)
+  # A brain term with a covariate, and two covariates
+  out_bz <- fit_chunk_lm(td$Y, tpl, cov_eff = c(2, 4))
+  out_zz <- fit_chunk_lm(td$Y, tpl, cov_eff = c(1, 3))
   for (v in seq_len(td$k)) {
     d <- td$pheno
     d$vw_thickness <- td$Y[, v]
     X <- stats::model.matrix(~ vw_thickness * sex + age, d)[, tpl$terms]
-    V <- ref_sandwich(X, d$bmi, w = d$w, cluster = d$id)
-    expect_equal(out$se[, v], sqrt(diag(V)), ignore_attr = TRUE)
+    V <- ref_sandwich(X, d$bmi, w = d$w)
+    expect_equal(out_bz$se[, v], sqrt(diag(V)), ignore_attr = TRUE)
+    expect_equal(out_bz$cov[, v], V[2, 4])
+    expect_equal(out_zz$cov[, v], V[1, 3])
   }
 })
 

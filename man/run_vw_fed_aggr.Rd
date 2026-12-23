@@ -106,7 +106,7 @@ are vertices throughout.
 \item{\code{p}}{\eqn{p \times V} matrix of two-sided p-values (t-distribution, \code{df} degrees of freedom).}
 \item{\code{mfit}}{Fit statistics, one row per entry of
 \code{FASTLMM_FIT_STATS}: the variance ratio \eqn{\hat\lambda}, the ICC,
-\eqn{\hat\sigma^2_\varepsilon}, \eqn{\hat\tau^2} and the AIC. The same
+the conditional and marginal \eqn{R^2} and the AIC. The same
 five statistics \code{\link{run_vw_fastlmm}} reports.}
 }
 Plus one container per cluster-wise correction that ran, when \code{mtc}

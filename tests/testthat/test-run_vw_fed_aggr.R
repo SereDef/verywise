@@ -74,13 +74,13 @@ test_that("the federated estimates and FDR map are internally consistent", {
   # All of the frontal-pole vertices the fixture simulates
   expect_equal(length(fitted), 272L)
 
-  # Variance components are non-negative and finite where fitted.
-  # NOTE: row order is `FASTLMM_FIT_STATS`, i.e. lambda, icc, sigma2, tau2, aic.
-  # lambda and tau2 are legitimately 0 when the random effect is absent; only
-  # the residual variance has to be strictly positive.
+  # Fit statistics are in range where fitted.
+  # NOTE: row order is `FASTLMM_FIT_STATS`, i.e. lambda, icc, r2c, r2m, aic.
+  # lambda is legitimately 0 when the random effect is absent.
   expect_all_true(res$mfit[1, fitted] >= 0) # lambda
-  expect_all_true(res$mfit[3, fitted] > 0) # sigma2
-  expect_all_true(res$mfit[4, fitted] >= 0) # tau2
+  expect_all_true(res$mfit[4, fitted] >= 0) # r2m
+  expect_all_true(res$mfit[3, fitted] <= 1) # r2c
+  expect_all_true(res$mfit[3, fitted] >= res$mfit[4, fitted] - 1e-6)
 
   # Estimates and p-values are usable
   expect_all_true(as.vector(is.finite(res$coef[, fitted])))
