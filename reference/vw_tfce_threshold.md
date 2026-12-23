@@ -1,8 +1,8 @@
 # Re-threshold a TFCE result at a different p-value
 
-Rebuilds the TFCE cluster map at a new family-wise error threshold,
-using the permutation null saved by the original run. No models are
-refitted and no permutations are redrawn, so this is immediate.
+Rebuilds the TFCE cluster map at a new family-wise error threshold from
+the corrected p-value map of the original run (`.tfce.p.mgh`). No models
+are refitted and no permutations are redrawn, so this is immediate.
 
 ## Usage
 
@@ -12,7 +12,7 @@ vw_tfce_threshold(
   hemi,
   measure,
   term,
-  p = 0.05,
+  p = 0.025,
   fs_template = "fsaverage",
   FS_HOME = Sys.getenv("FREESURFER_HOME"),
   write = TRUE,
@@ -41,12 +41,14 @@ vw_tfce_threshold(
 
 - p:
 
-  New family-wise error threshold. Default: 0.05.
+  New family-wise error threshold. Default: 0.025 (0.05 across two
+  hemispheres, see
+  [`tfce_control()`](https://seredef.github.io/verywise/reference/tfce_control.md)).
 
 - fs_template, FS_HOME:
 
   Needed to load the mesh adjacency, see
-  [`vw_mesh_edges()`](https://seredef.github.io/verywise/reference/vw_mesh_edges.md).
+  [`get_mesh_edges()`](https://seredef.github.io/verywise/reference/get_mesh_edges.md).
 
 - write:
 
@@ -67,12 +69,16 @@ per-cluster summary.
 Only the cluster map depends on `p`: the TFCE statistic and its
 corrected p-value per vertex are properties of the permutation null, not
 of the threshold. So re-thresholding is just "which vertices have
-`tfce_p <= p`, and how do they group into clusters".
+`tfce.p <= p`, and how do they group into clusters". The cluster summary
+is built as in the model summary (peak at the largest \|t\|, and the
+number of vertices with `maxt.p <= p`), from the `.coef.mgh`, `.se.mgh`
+and `.maxt.p.mgh` maps. The saved permutation null (`.tfce.perm.rds`,
+written with `save_optional_cluster_info = TRUE`) is not needed.
 
 ## See also
 
-[`vw_tfce_correct()`](https://seredef.github.io/verywise/reference/vw_tfce_correct.md),
-[`vw_tfce_control()`](https://seredef.github.io/verywise/reference/vw_tfce_control.md).
+[`tfce_control()`](https://seredef.github.io/verywise/reference/tfce_control.md),
+[`vw_tfce()`](https://seredef.github.io/verywise/reference/vw_tfce.md).
 
 ## Author
 
@@ -82,7 +88,7 @@ Serena Defina, 2026.
 
 ``` r
 if (FALSE) {
-# After a run with mtc = "tfce" and vw_tfce_control(terms = "age")
+# After a run with mtc = "tfce" and tfce_control(terms = "age")
 vw_tfce_threshold(res_dir = "path/to/results", hemi = "lh",
                   measure = "thickness", term = "age", p = 0.01)
 }

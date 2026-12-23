@@ -218,8 +218,8 @@ processes limits)
 
 ## See also
 
-[`chunk_Ymats`](https://seredef.github.io/verywise/reference/chunk_Ymats.md)
-for vertex-chunk modeling,
+[`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md)
+for the aggregation step,
 
 ## Author
 

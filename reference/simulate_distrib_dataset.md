@@ -90,12 +90,12 @@ simulate_distrib_dataset(
 
   Numeric scalar or length-\\V\_{\text{roi}}\\ vector. **Between-site
   variance** of the random intercept \\u\_{kv}\\. A value of `0`
-  collapses the model to a fixed-effects OLS. Default: `0.5`.
+  collapses the model to a fixed-effects OLS. Default: `0.01`.
 
 - sigma2:
 
   Numeric scalar or length-\\V\_{\text{roi}}\\ vector. **Within-site**
-  residual variance \\\varepsilon\_{ikv}\\. Default: `1`. `tau2` and
+  residual variance \\\varepsilon\_{ikv}\\. Default: `0.01`. `tau2` and
   `sigma2` together define the intra-class correlation \\\text{ICC} =
   \tau^2 / (\tau^2 + \sigma^2)\\.
 
@@ -149,7 +149,7 @@ simulate_distrib_dataset(
 
   Numeric scalar. Mean of the vertex-specific intercept \\\mu_v \sim
   \mathcal{N}(\code{vw\\mean},\\ \code{vw\\sd}^2)\\. For cortical
-  thickness a realistic value is around `2.5` mm. Default: `2.5`.
+  thickness a realistic value is around `2.5` mm. Default: `5`.
 
 - vw_sd:
 
@@ -234,41 +234,41 @@ truth <- simulate_distrib_dataset(
   sigma2 = 0.1,
   fs_template = "fsaverage3"  # 642 vertices
 )
-#> ── Simulating distributed dataset ────────────────────────── verywise v1.3.10 ──
-#> ! `path` specified (/tmp/RtmpHzqpZf/fed_simulation1eca28fd39ea) does not exist.
+#> ── Simulating distributed dataset ─────────────────────────── verywise v1.4.0 ──
+#> ! `path` specified (/tmp/RtmptEeN4V/fed_simulation1e0a3d534e0b) does not exist.
 #>   I'll try to create it.
 #> • Measure: Left hemisphere - Cortical thickness
 #> ℹ Selected 11 vertices (1.7%) from 3 regions: entorhinal, temporalpole, and
 #>   frontalpole
 #> ⠙ [site1] writing 80 surface files
-#> ! `site_dir` specified (/tmp/RtmpHzqpZf/fed_simulation1eca28fd39ea/site1) does
+#> ! `site_dir` specified (/tmp/RtmptEeN4V/fed_simulation1e0a3d534e0b/site1) does
 #>   not exist.
 #> ⠙ [site1] writing 80 surface files
 
 #>   I'll try to create it.
 #> ⠙ [site1] writing 80 surface files
 
-#> ✔ [site1] writing 80 surface files [3ms]
+#> ✔ [site1] writing 80 surface files [17ms]
 #> 
 #> ⠙ [site2] writing 120 surface files
-#> ! `site_dir` specified (/tmp/RtmpHzqpZf/fed_simulation1eca28fd39ea/site2) does
+#> ! `site_dir` specified (/tmp/RtmptEeN4V/fed_simulation1e0a3d534e0b/site2) does
 #>   not exist.
 #> ⠙ [site2] writing 120 surface files
 
 #>   I'll try to create it.
 #> ⠙ [site2] writing 120 surface files
 
-#> ✔ [site2] writing 120 surface files [3ms]
+#> ✔ [site2] writing 120 surface files [13ms]
 #> 
 #> ⠙ [site3] writing 60 surface files
-#> ! `site_dir` specified (/tmp/RtmpHzqpZf/fed_simulation1eca28fd39ea/site3) does
+#> ! `site_dir` specified (/tmp/RtmptEeN4V/fed_simulation1e0a3d534e0b/site3) does
 #>   not exist.
 #> ⠙ [site3] writing 60 surface files
 
 #>   I'll try to create it.
 #> ⠙ [site3] writing 60 surface files
 
-#> ✔ [site3] writing 60 surface files [3ms]
+#> ✔ [site3] writing 60 surface files [17ms]
 #> 
 #> 
 #> ── Done! :) ────────────────────────────────────────────────────────────────────

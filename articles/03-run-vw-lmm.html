@@ -14,7 +14,10 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Running vertex-wise linear mixed models">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><script src="03-run-vw-lmm_files/libs/quarto-html/popper.min.js"></script><script src="03-run-vw-lmm_files/libs/quarto-html/tippy.umd.min.js"></script><link href="03-run-vw-lmm_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="03-run-vw-lmm_files/libs/quarto-html/light-border.css" rel="stylesheet">
+<!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Running vertex-wise linear mixed models">
+<meta property="og:image" content="https://seredef.github.io/verywise/logo.png">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -24,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,16 +40,27 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/00-installation-sys-requirements.html">Get ready - step 1: Installation and system requirements</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Get started</h6></li>
+    <li><a class="dropdown-item" href="../articles/00-installation-sys-requirements.html">Get ready - step 1: Installation and system requirements</a></li>
     <li><a class="dropdown-item" href="../articles/01-format-data.html">Get ready - step 2: preparing your data</a></li>
     <li><a class="dropdown-item" href="../articles/02-simulate-data.html">Optional: simulating data</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Running analyses</h6></li>
     <li><a class="dropdown-item" href="../articles/03-run-vw-lmm.html">Running vertex-wise linear mixed models</a></li>
     <li><a class="dropdown-item" href="../articles/04-run-slurm-array.html">Run many `verywise` analyses in parallel (on SLURM)</a></li>
-    <li><a class="dropdown-item" href="../articles/05-visualize-results.html">Extracting and visualizing `verywise` results</a></li>
-    <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
-    <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
-    <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
-    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
+    <li><a class="dropdown-item" href="../articles/05-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/06-run-vw-med.html">Running vertex-wise mediation analyses</a></li>
+    <li><a class="dropdown-item" href="../articles/07-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Results</h6></li>
+    <li><a class="dropdown-item" href="../articles/08-inspect-results.html">Inspect and compare results</a></li>
+    <li><a class="dropdown-item" href="../articles/09-visualize-results.html">Extracting and visualizing `verywise` results</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>More modelling tips</h6></li>
+    <li><a class="dropdown-item" href="../articles/10-model-fit-comparison.html">Model fit and model comparisons</a></li>
+    <li><a class="dropdown-item" href="../articles/11-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
+    <li><a class="dropdown-item" href="../articles/12-weights-missing-data.html">Weights, selection and dropout</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -61,101 +75,146 @@
 
 
   </div>
-</nav><div class="container template-article">
-
-
-
-
+</nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Running vertex-wise linear mixed models</h1>
-                        <h4 data-toc-skip class="author">Serena
-Defina</h4>
-            
-            <h4 data-toc-skip class="date">2026-12-08</h4>
-      
-      <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/03-run-vw-lmm.Rmd" class="external-link"><code>vignettes/articles/03-run-vw-lmm.Rmd</code></a></small>
-      <div class="d-none name"><code>03-run-vw-lmm.Rmd</code></div>
+
+      <p class="author">Serena Defina</p>
+      <p class="date">2026-12-23</p>
+
+      <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/03-run-vw-lmm.qmd" class="external-link"><code>vignettes/articles/03-run-vw-lmm.qmd</code></a></small>
+      <div class="d-none name"><code></code></div>
     </div>
 
-    
-    
+
+
+
+
+
+    <div>
 <blockquote>
-<p><strong>Warning</strong><br><code>verywise</code> lets you run vertex-wise analyses however you want
-to. For example, you can add interactions and splines / polynomials to
-your models, as many random intercept and slopes as your heart desires…,
-you can use liberal thresholds and test as many hypothesis as you have
-time for. Remember: this software is just a tool, and it is up to you to
-use it sensibly.</p>
+<p><strong>Warning</strong></p>
+<p><code>verywise</code> lets you run vertex-wise analyses however you want to. For example, you can add interactions and splines / polynomials to your models, as many random intercept and slopes as your heart desires…, you can use liberal thresholds and test as many hypothesis as you have time for. Remember: this software is just a tool, and it is up to you to use it sensibly.</p>
 </blockquote>
-<p>With your set-up and data ready, it is finally time to use some
-<code>verywise</code> functionality.</p>
-<p>In this article we’ll cover <strong>linear mixed models</strong>, but
-first, you’ll need to load the package into your R session:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://seredef.github.io/verywise/">verywise</a></span><span class="op">)</span></span></code></pre></div>
-<div class="section level2">
-<h2 id="wait-what-is-a-linear-mixed-model-again">
+</div>
+<p>With your set-up and data ready<a class="footnote-ref" role="doc-noteref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;Check the &lt;a href=&quot;00-installation-sys-requirements.html&quot;&gt;installation and system requirements&lt;/a&gt; and the &lt;a href=&quot;01-format-data.html&quot;&gt;data format&lt;/a&gt; requirements.&lt;/p&gt;"><sup>1</sup></a>, it is finally time to use some <code>verywise</code> functionality. In this article we’ll cover the superstar of this package: <strong>linear mixed models</strong></p>
+<section class="level2"><h2 id="wait-what-is-a-linear-mixed-model-again">
 <em>Wait, what is a linear mixed model again?</em><a class="anchor" aria-label="anchor" href="#wait-what-is-a-linear-mixed-model-again"></a>
 </h2>
-<p>A linear mixed model (LMM) is a <strong>multilevel
-regression</strong> technique, that is especially useful when
-observations are <em>clustered</em> (e.g. across neuroimaging sites) or
-<em>repeated</em> (across time).</p>
-<p>In a nutshell, a LMM includes both <strong><em>fixed
-effects</em></strong> (parameters associated with the entire population)
-and <strong><em>random effects</em></strong> (parameters that vary
-across groups, such as subjects or sites).</p>
-<p>Later in this tutorial, a few important considerations for building
-and interpreting LMMs are highlighted. If you want to learn more about
-the theory behind this technique, check out the resources at the end of
-this article.</p>
-</div>
-<div class="section level2">
-<h2 id="run-a-vertex-wise-linear-mixed-model">Run a vertex-wise linear mixed model<a class="anchor" aria-label="anchor" href="#run-a-vertex-wise-linear-mixed-model"></a>
+<p>A linear mixed model (LMM) is a <strong>multilevel</strong> regression technique, that is especially useful when observations are <em>clustered</em> (e.g. across neuroimaging sites) or <em>repeated</em> (across time).</p>
+<p>In a nutshell, an LMM includes both <strong><em>fixed effects</em></strong> (parameters associated with the entire population) and <strong><em>random effects</em></strong> (parameters that vary across groups, such as subjects or sites).</p>
+<p>Later in this tutorial, a few important considerations for building and interpreting LMMs are highlighted. For a gentle introduction to the theory, <span class="citation" data-cites="clark_mixedmodels">Clark (<a href="#ref-clark_mixedmodels" role="doc-biblioref">n.d.</a>)</span>, <span class="citation" data-cites="hajduk2017">Hajduk (<a href="#ref-hajduk2017" role="doc-biblioref">2017</a>)</span> or <span class="citation" data-cites="hall2022">Hall (<a href="#ref-hall2022" role="doc-biblioref">2022</a>)</span> are very nice resources; for the full story, see <span class="citation" data-cites="pinheiro2000">Pinheiro and Bates (<a href="#ref-pinheiro2000" role="doc-biblioref">2000</a>)</span>, <span class="citation" data-cites="bates2015">Bates et al. (<a href="#ref-bates2015" role="doc-biblioref">2015</a>)</span> and the <span class="citation" data-cites="bolker_glmmfaq"><span class="nocase">Bolker et al.</span> (<a href="#ref-bolker_glmmfaq" role="doc-biblioref">n.d.</a>)</span> (more specific to <code>lme4</code>).</p>
+</section><section class="level2"><h2 id="run-a-vertex-wise-linear-mixed-model">Run a vertex-wise linear mixed model<a class="anchor" aria-label="anchor" href="#run-a-vertex-wise-linear-mixed-model"></a>
 </h2>
-<p>One of the core functions in the <code>verywise</code> package is
-<code>run_vw_lmm</code> which fits a linear mixed model to each vertex
-on the brain surface.</p>
+<p><code>verywise</code> provides three functions that fit a linear mixed model to each vertex on a brain surface. These are three engines for the same model: two of them are very close cousins, the third one trades flexibility for speed.</p>
+<table class="table caption-top">
+<thead><tr class="header">
+<th>function</th>
+<th>how it fits</th>
+<th>random effects</th>
+<th>
+<code>mtc = "tfce"</code><a class="footnote-ref" role="doc-noteref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;Threshold-free cluster enhancement needs the model to be refitted hundreds of times, which is only affordable in closed form: see the &lt;a href=&quot;11-multiple-testing-correction.html#which-models-can-be-permuted&quot;&gt;multiple testing correction article&lt;/a&gt;.&lt;/p&gt;"><sup>2</sup></a>
+</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>run_vw_slowlmm</code></td>
+<td>
+<code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> per vertex (built from scratch each time)</td>
+<td>anything <code>lme4</code> accepts</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>run_vw_lmm</code></td>
+<td>a <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> model is set up once, and “refitted” at each vertex</td>
+<td>anything <code>lme4</code> accepts</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td><code>run_vw_fastlmm</code></td>
+<td>closed form, vectorized over vertices</td>
+<td><strong>1 random intercept only</strong></td>
+<td><strong>yes</strong></td>
+</tr>
+</tbody>
+</table>
 <blockquote>
-<p>Note: <code>run_vw_lmm</code> has a small brother
-<code>run_voxw_lmm</code> for running the same model to an arbitrary
-matrix of datapoints (e.g. voxel data)</p>
+<p>Note: <code>run_vw_lmm</code> also has a small brother <code>run_voxw_lmm</code> for running the same model on an arbitrary matrix of datapoints (e.g. voxel data; experimental).</p>
 </blockquote>
-<p>Let’s demonstrate a simple (and probably most common) example of a
-mixed model, in which a single grouping factor (participants) is
-modelled as a random intercept:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Run a vertex-wise linear mixed model</span></span>
-<span><span class="fu"><a href="../reference/run_vw_lmm.html">run_vw_lmm</a></span><span class="op">(</span></span>
-<span>  formula <span class="op">=</span> <span class="va">vw_thickness</span> <span class="op">~</span> <span class="va">sex</span> <span class="op">*</span> <span class="va">age</span> <span class="op">+</span> <span class="va">site</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>, <span class="co"># model formula</span></span>
-<span>  pheno <span class="op">=</span> <span class="st">"path/to/phenotype/data.rds"</span>,                 <span class="co"># or an R object already in memory</span></span>
-<span>  subj_dir <span class="op">=</span> <span class="st">"/path/to/freesurfer/subjects"</span>,            <span class="co"># Pre-processed brain data location</span></span>
-<span>  outp_dir <span class="op">=</span> <span class="st">"/path/to/output"</span>,                         <span class="co"># Where you want to store results</span></span>
-<span>  hemi <span class="op">=</span> <span class="st">"lh"</span>,                                          <span class="co"># (default) or "rh": which hemisphere</span></span>
-<span>  n_cores <span class="op">=</span> <span class="fl">4</span>                                           <span class="co"># number of cores for parallel processing</span></span>
+<div>
+<blockquote>
+<p><strong>Which engine should I use?</strong></p>
+<ul>
+<li>
+<strong>One random intercept?</strong> <code>run_vw_fastlmm</code>. It is much quicker, and agrees with <code>lme4</code> to acceptable precision (see <a href="#lmm-engine-comparison">their comparison</a> below), and is the only mixed-model pipeline that offers threshold-free cluster enhancement (TFCE).</li>
+<li>
+<strong>Random slopes, or nested / crossed effects?</strong> <code>run_vw_lmm</code>.</li>
+<li>
+<strong>A vertex (or a whole run) looks odd?</strong> Double-check with <code>run_vw_slowlmm</code>, the reference implementation.</li>
+</ul>
+</blockquote>
+</div>
+<p>Let’s demonstrate a simple (and probably most common) example of a mixed model, , but first, you’ll need to load the package into your R session:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://seredef.github.io/verywise/">verywise</a></span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="tabset">
+
+
+<ul class="nav nav-tabs" id="NA" role="tablist">
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-lmm" id="tab-lmm-tab" type="button" role="tab" aria-controls="tab-lmm" aria-selected="true" class="active nav-link">
+<code>run_vw_lmm</code> (or <code>run_vw_slowlmm</code>)</button></li>
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-fastlmm" id="tab-fastlmm-tab" type="button" role="tab" aria-controls="tab-fastlmm" aria-selected="false" class="nav-link"><code>run_vw_fastlmm</code></button></li>
+</ul>
+<div class="tab-content">
+<div class="active  tab-pane" id="tab-lmm" role="tabpanel" aria-labelledby="tab-lmm-tab">
+
+<div class="cell">
+<div class="sourceCode cell-code" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/run_vw_lmm.html">run_vw_lmm</a></span><span class="op">(</span>  <span class="co"># or run_vw_slowlmm(</span></span>
+<span>  formula <span class="op">=</span> <span class="va">vw_thickness</span> <span class="op">~</span> <span class="va">sex</span> <span class="op">*</span> <span class="va">age</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">/</span><span class="va">site</span><span class="op">)</span>, <span class="co"># model formula</span></span>
+<span>  pheno <span class="op">=</span> <span class="st">"path/to/phenotype/data.rds"</span>,        <span class="co"># or an R object already in memory</span></span>
+<span>  subj_dir <span class="op">=</span> <span class="st">"/path/to/freesurfer/subjects"</span>,   <span class="co"># pre-processed brain data location</span></span>
+<span>  outp_dir <span class="op">=</span> <span class="st">"/path/to/output"</span>,                <span class="co"># where you want to store results</span></span>
+<span>  hemi <span class="op">=</span> <span class="st">"lh"</span>,                                 <span class="co"># (default) or "rh": which hemisphere</span></span>
+<span>  n_cores <span class="op">=</span> <span class="fl">4</span>,                                 <span class="co"># number of cores for parallel processing</span></span>
+<span>  mtc <span class="op">=</span> <span class="st">"mcz"</span>                                  <span class="co"># multiple testing correction = FreeSurfer MonteCarlo</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>The function first validates all inputs, then runs
-<code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer</a></code> on every vertex in the selected hemisphere.
-Results are written to <code>outp_dir</code> (see <a href="#output-structure">Output structure</a>).</p>
-<p>The key parameters are described in the following sections.</p>
-<div class="section level3">
-<h3 id="main-arguments">Main arguments<a class="anchor" aria-label="anchor" href="#main-arguments"></a>
-</h3>
-<div class="section level5">
-<h5 id="formula">
+</div>
+<p>The two fit <strong>the same model</strong>, with the same optimizer and <code>lmm_control</code> settings. But <code>run_vw_slowlmm</code> calls <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> at every vertex, whereas <code>run_vw_lmm</code> builds the model (formula parsing, design and random-effect matrices) <strong>once</strong>, and at each vertex only swaps in the new outcome and re-runs the optimizer, starting from the variance parameters of the first fit.</p>
+<p>The speed-up is largest for random intercepts and smaller for random slopes or in very large samples, where the optimizer dominates the cost. The two agree to numerical precision at almost every vertex (see comparison <a href="#lmm-engine-comparison">below</a>). Places (aka vertices) where the two differ, are usually ill-conditioned fits (e.g. a nearly flat likelihood or a singular fit), where different starting points land in (slightly) different places. <code>run_vw_slowlmm</code>, with <code>lmer()</code>’s standard start, is then the reference: use it to double-check a vertex (or a run) that looks odd.</p>
+</div>
+<div class="tab-pane" id="tab-fastlmm" role="tabpanel" aria-labelledby="tab-fastlmm-tab">
+
+<div class="cell">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">run_vw_fastlmm</span>(</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">formula =</span> vw_thickness <span class="sc">~</span> sex <span class="sc">*</span> age <span class="sc">+</span> wisdom <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> id), <span class="co"># model formula</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pheno =</span> <span class="st">"path/to/phenotype/data.rds"</span>,        <span class="co"># or an R object already in memory</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">subj_dir =</span> <span class="st">"/path/to/freesurfer/subjects"</span>,   <span class="co"># pre-processed brain data location</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">outp_dir =</span> <span class="st">"/path/to/output"</span>,                <span class="co"># where you want to store results</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">hemi =</span> <span class="st">"lh"</span>,                                 <span class="co"># (default) or "rh": which hemisphere</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">n_cores =</span> <span class="dv">4</span>                                  <span class="co"># number of cores for parallel processing</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">mtc =</span> <span class="st">"tfce"</span>,                                <span class="co"># multiple testing correction = TFCE</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">tfce_control =</span> <span class="fu">list</span>(wisdom)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+</div>
+<p>Simpler models with a <strong>single random intercept</strong> (e.g. classic longitudinal <code>(1 | id)</code> or simple multi-site <code>(1 | site)</code> designs) can be solved in <em>closed form</em> rather than by using an optimizer. In a nutshell, this can be done (much) <strong>faster</strong> (see <a href="#agreement-and-benchmarking">below</a>).</p>
+<p>The main drawback is that <code>run_vw_fastlmm</code> <ins>cannot</ins> handle random slopes (e.g. <code>(age | id)</code>), nested (<code>(1 | site/id)</code>) or crossed (<code>(1 | id) + (1 | site)</code>) random intercepts.</p>
+<p>Under the hood, a <em>variance ratio</em> (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math> = between-group variance / residual variance) is profiled out of the likelihood <span class="citation" data-cites="lippert2011">(<a href="#ref-lippert2011" role="doc-biblioref">Lippert et al. 2011</a>)</span>, so the whole fit at a given ratio is a handful of matrix products over all vertices in a chunk (see <span id="tuning-the-variance-ratio-search"><code>lambda_search</code></span> section).</p>
+</div>
+</div>
+</div>
+<p>The function first validates all inputs, then (re)fits the model at every vertex <em>in the selected hemisphere</em>.</p>
+<section class="level4"><h4 id="main-arguments">Main arguments<a class="anchor" aria-label="anchor" href="#main-arguments"></a>
+</h4>
+<section class="level5"><h5 id="formula">
 <code>formula</code><a class="anchor" aria-label="anchor" href="#formula"></a>
 </h5>
-<p>A model formula object. Use this to specify the LMM you wish to run,
-using <a href="https://cran.r-project.org/web/packages/lme4/vignettes/lmer.pdf" class="external-link"><code>lme4</code>
-syntax</a>, for example:
-<code>vw_area ~ sex * age + site + (1 | id/site)</code>. See the next
-section for some advice, cheatsheets and references on model
-specification.</p>
-<p>The <strong>outcome</strong> variable must be one of the supported
-brain surface metrics computed by FreeSurfer, prefixed by
-<code>vw_</code>:</p>
-<table class="table">
+<p>A model formula object. Use this to specify the LMM you wish to run, using <code>lme4</code> syntax <span class="citation" data-cites="bates2015">(<a href="#ref-bates2015" role="doc-biblioref">Bates et al. 2015, sec. 2</a>)</span>, for example: <code>vw_area ~ sex * age + site + (1 | id/site)</code>. See <a href="#a-little-more-theory-constructing-the-right-model">below</a> for some advice, cheatsheets and references on model specification.</p>
+<p>The <strong>outcome</strong> variable must be one of the supported brain surface metrics computed by FreeSurfer, prefixed by <code>vw_</code>:</p>
+<table class="table caption-top">
 <thead><tr class="header">
 <th>Metric</th>
 <th>Description</th>
@@ -211,139 +270,173 @@ brain surface metrics computed by FreeSurfer, prefixed by
 </tr>
 </tbody>
 </table>
-<p>It is currently only possible to have brain metrics as outcome
-variables.</p>
-</div>
-<div class="section level5">
-<h5 id="pheno">
+<p>In the mixed-model pipelines the brain metric is always the outcome. To use it as a <em>predictor</em> (e.g. <code>bmi ~ vw_thickness + age</code>), see <code>run_vw_lm</code> in the <a href="05-run-vw-lm.html#brain-as-exposure">linear model article</a>.</p>
+</section><section class="level5"><h5 id="pheno">
 <code>pheno</code><a class="anchor" aria-label="anchor" href="#pheno"></a>
 </h5>
 <p>The phenotype data. This is either:</p>
 <ul>
-<li>an R <strong>object</strong> already loaded in your environment
-(pass the object name directly), or</li>
-<li>a string containing the <strong>path</strong> to a data file, that
-will then be read into memory for you. Supported file extensions:
-<code>rds</code>, <code>csv</code>, <code>txt</code> and
-<code>sav</code>.</li>
+<li>an R <strong>object</strong> already loaded in your environment (pass the object name directly), or</li>
+<li>a string containing the <strong>path</strong> to a data file, that will then be read into memory for you. Supported file extensions: <code>rds</code>, <code>csv</code>, <code>txt</code> and <code>sav</code>.</li>
 </ul>
-<p>Both <strong>single datasets</strong> (e.g. a
-<code>data.frame</code>) and <strong>multiply imputed datasets</strong>
-(i.e. a <code>mids</code> object or a list of data frames) are
-supported. Either way, the data must be in <strong>long format</strong>
-and it must contain all variables in <code>formula</code> plus a
-<code>folder_id</code> column (see below).</p>
-<p>More details on format requirements can be found in the <a href="01-format-data.html">Data format article</a>. For information on
-how multiple imputation results are pooled, see below.</p>
-</div>
-<div class="section level5">
-<h5 id="subj_dir">
-<code>subj_dir</code><a class="anchor" aria-label="anchor" href="#subj_dir"></a>
+<p>Both <strong>single datasets</strong> (e.g. a <code>data.frame</code>) and <strong>multiply imputed datasets</strong> (i.e. a <code>mids</code> object or a list of data frames) are supported. Either way, the data must be in <strong>long format</strong> and it must contain all variables in <code>formula</code> plus a <code>folder_id</code> column (see below).</p>
+<p>More details on format requirements can be found in the <a href="01-format-data.html">data format article</a>. For information on how multiple imputation results are pooled, see the <a href="#a-note-on-p-values">note on <em>p</em>-values</a> below.</p>
+</section><section class="level5"><h5 id="subj_dir-and-folder_id">
+<code>subj_dir</code> (and <code>folder_id</code>)<a class="anchor" aria-label="anchor" href="#subj_dir-and-folder_id"></a>
 </h5>
-<p>The path to the FreeSurfer data directory. This must follow the
-<code>verywise</code> directory structure (see <a href="01-format-data.html">Data format article</a> for details).</p>
-</div>
-<div class="section level5">
-<h5 id="hemi">
+<p>Together, these arguments help <code>verywise</code> find the (right) input neuro-imaging files. They are, respectively, the path to the FreeSurfer data directory<a class="footnote-ref" role="doc-noteref" tabindex="0" data-bs-toggle="popover" data-bs-content="&lt;p&gt;See the &lt;a href=&quot;01-format-data.html&quot;&gt;Data format article&lt;/a&gt;.&lt;/p&gt;"><sup>3</sup></a> and the name of the column in <code>pheno</code> that contains subject directory names inside <code>subj_dir</code> (e.g. <code>"sub-001_ses-baseline"</code> or <code>"site1/sub-010_ses-F1"</code>). Default: <code>"folder_id"</code>.</p>
+</section><section class="level5"><h5 id="hemi">
 <code>hemi</code><a class="anchor" aria-label="anchor" href="#hemi"></a>
 </h5>
-<p>Hemisphere to analyse. Options: <code>"lh"</code> (left hemisphere;
-default) or <code>"rh"</code> (right hemisphere). For whole-brain
-analysis, you should run the function twice (See the <a href="04-run-slurm-array.html">next article</a> for reasons and tips to
-automate this process.</p>
+<p>Hemisphere to analyse. Options: <code>"lh"</code> (left hemisphere; default) or <code>"rh"</code> (right hemisphere). For whole-brain analysis, you should run this function <ins>twice</ins>. See the <a href="04-run-slurm-array.html">next article</a> for reasons and tips to automate this process.</p>
+</section><section class="level5"><h5 id="outp_dir">
+<code>outp_dir</code><a class="anchor" aria-label="anchor" href="#outp_dir"></a>
+</h5>
+<p>The path where results are written (see <a href="#verywise-output">below</a>). If <code>outp_dir</code> is left <code>NULL</code> (default), the function creates a “verywise_results” sub-directory in the current working directory (but this is not recommended for tidiness reasons).</p>
+</section></section><section class="level4"><h4 id="other-arguments">Other arguments<a class="anchor" aria-label="anchor" href="#other-arguments"></a>
+</h4>
+<p>These arguments are all optional, but you may want to tweak them depending on your analysis:</p>
+<div class="tabset">
+
+
+<ul class="nav nav-tabs" id="NA" role="tablist">
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-lmm-mtc" id="tab-lmm-mtc-tab" type="button" role="tab" aria-controls="tab-lmm-mtc" aria-selected="true" class="active nav-link">
+<code>run_vw_lmm</code> (or <code>run_vw_slowlmm</code>)</button></li>
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-fastlmm-mtc" id="tab-fastlmm-mtc-tab" type="button" role="tab" aria-controls="tab-fastlmm-mtc" aria-selected="false" class="nav-link"><code>run_vw_fastlmm</code></button></li>
+</ul>
+<div class="tab-content">
+<div class="active  tab-pane" id="tab-lmm-mtc" role="tabpanel" aria-labelledby="tab-lmm-mtc-tab">
+
+<ul>
+<li>
+<strong><code>mtc</code></strong>: the multiple testing correction strategies you wish to apply. Choose one (or many) from <code>"mcz"</code> (default), <code>"rft"</code> and/or <code>"fdr"</code>. See the <a href="11-multiple-testing-correction.html">multiple-testing correction article</a> for more details.</li>
+</ul>
+</div>
+<div class="tab-pane" id="tab-fastlmm-mtc" role="tabpanel" aria-labelledby="tab-fastlmm-mtc-tab">
+
+<ul>
+<li>
+<strong><code>mtc</code></strong>: the multiple testing correction strategies you wish to apply. Choose one (or many) from <code>"mcz"</code> (default), <code>"rft"</code>, <code>"tfce"</code> (as in the example above), and/or <code>"fdr"</code>. See the <a href="11-multiple-testing-correction.html">multiple-testing correction article</a> for more details.</li>
+</ul>
 </div>
 </div>
-<div class="section level3">
-<h3 id="other-arguments">Other arguments<a class="anchor" aria-label="anchor" href="#other-arguments"></a>
-</h3>
-<p>These arguments are all optional, but you may want to tweak them
-depending on your analysis:</p>
-<ul>
-<li><p><strong><code>outp_dir</code></strong>: the path to the output
-directory, where results will be stored. If <code>NULL</code> (default),
-the function creates a “verywise_results” sub-directory in the current
-working directory (not recommended for tidiness reasons).</p></li>
-<li>
-<p><strong><code>fs_template</code></strong>: which FreeSurfer
-template to use for vertex registration. Options:</p>
+</div>
 <ul>
 <li>
-<code>"fsaverage"</code> (default) = 163842 vertices (highest
-resolution and default),</li>
+<p><strong><code>fs_template</code></strong>: which FreeSurfer template to use for vertex registration. Options:</p>
+<ul>
 <li>
-<code>"fsaverage6"</code> (default) = 40962 vertices,</li>
+<code>"fsaverage"</code> (default) = 163842 vertices (highest resolution),</li>
 <li>
-<code>"fsaverage5"</code> (default) = 10242 vertices,</li>
+<code>"fsaverage6"</code> = 40962 vertices,</li>
 <li>
-<code>"fsaverage4"</code> (default) = 2562 vertices,</li>
+<code>"fsaverage5"</code> = 10242 vertices,</li>
 <li>
-<code>"fsaverage3"</code> (default) = 642 vertices</li>
+<code>"fsaverage4"</code> = 2562 vertices,</li>
+<li>
+<code>"fsaverage3"</code> = 642 vertices</li>
 </ul>
 </li>
 </ul>
-<p>Lower resolutions are useful for testing model specifications because
-they cut computation time. <code>verywise</code> will downsample into
-lower resolutions for you, however we recommend running the final
-analyses run using the template that the data was registered to. Also
-note that FreeSurfer cluster correction requires template specific
-simulation files.</p>
+<p>Lower resolutions are useful for testing model specifications because they cut computation time. <code>verywise</code> will downsample into lower resolutions for you, however we recommend <strong>running the final analyses using the template that the data was registered to</strong>. Also note that FreeSurfer’s Monte Carlo cluster correction (<code>mtc = "mcz"</code>) only ships simulation files for <code>fsaverage</code>: at the other templates <code>verywise</code> falls back to random field theory (<code>"rft"</code>) instead (see the <a href="11-multiple-testing-correction.html#mcz-fallback">multiple testing correction article</a>).</p>
 <ul>
-<li><p><strong><code>folder_id</code></strong>: Name of the column in
-<code>pheno</code> that contains subject directory names for the input
-neuroimaging data (e.g. <code>"sub-001_ses-baseline"</code> or
-<code>"site1/sub-010_ses-F1"</code>). These are expected to be nested
-inside <code>subj_dir</code>. Default:
-<code>"folder_id"</code>.</p></li>
-<li><p><strong><code>n_cores</code></strong>: Number of CPU cores for
-parallel processing. Default: <code>1</code>. The value you provide will
-be checked against the number of available CPU cores on your
-machine.</p></li>
-<li><p><strong><code>weights</code></strong>: A string (column name in
-<code>pheno</code>) or numeric vector of model weights
-(e.g. inverse-probability weights). Note that weights are not normalized
-or standardized in any way. If a vector, its length must match the
-number of rows in the data. Default: <code>NULL</code>.</p></li>
-<li><p><strong><code>seed</code></strong>: Random seed for
-reproducibility. Default: <code>3108</code>.</p></li>
-<li><p><strong><code>save_ss</code></strong>: Whether to save the
-super-subject matrix as an <code>.rds</code> file for reuse in future
-analyses. Can also be a path string. When <code>TRUE</code>, saved to
-<code>&lt;outp_dir&gt;/ss</code>. Default: <code>FALSE</code>.</p></li>
+<li>
+<strong><code>n_cores</code></strong>: Number of CPU cores for parallel processing. Default: <code>1</code>. The value you provide will be checked against the number of available CPU cores on your machine.</li>
+</ul>
+<div class="tabset">
+
+
+<ul class="nav nav-tabs" id="NA" role="tablist">
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-lmm-weights" id="tab-lmm-weights-tab" type="button" role="tab" aria-controls="tab-lmm-weights" aria-selected="true" class="active nav-link">
+<code>run_vw_lmm</code> (or <code>run_vw_slowlmm</code>)</button></li>
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-fastlmm-weights" id="tab-fastlmm-weights-tab" type="button" role="tab" aria-controls="tab-fastlmm-weights" aria-selected="false" class="nav-link"><code>run_vw_fastlmm</code></button></li>
+</ul>
+<div class="tab-content">
+<div class="active  tab-pane" id="tab-lmm-weights" role="tabpanel" aria-labelledby="tab-lmm-weights-tab">
+
+<ul>
+<li>
+<strong><code>weights</code></strong>: A string (column name in <code>pheno</code>) or numeric vector of observation weights, passed to <code>lme4</code> as they are. Careful: these are used as <em>precision weights</em> (an observation with weight 2 has half the residual variance), <em>not</em> sampling weights. Using inverse-probability weights here does not give you weighted (population) estimates. See the <a href="12-weights-missing-data.html">weights and missing data article</a> for more information. Default: <code>NULL</code>.</li>
 </ul>
 </div>
-<div class="section level3">
-<h3 id="even-more-arguments-fine-grained-control">Even more arguments (fine-grained control)<a class="anchor" aria-label="anchor" href="#even-more-arguments-fine-grained-control"></a>
-</h3>
-<p>These are more advanced arguments that you typically won’t need, but
-you may want to tweak depending on your analytical (and control)
-needs:</p>
+<div class="tab-pane" id="tab-fastlmm-weights" role="tabpanel" aria-labelledby="tab-fastlmm-weights-tab">
+
 <ul>
-<li><p><strong><code>apply_cortical_mask</code></strong>: Whether to
-exclude non-cortical vertices. Default: <code>TRUE</code>
-(recommended).</p></li>
-<li><p><strong><code>tolerate_surf_not_found</code></strong>: Maximum
-number of missing or corrupted surface files tolerated before execution
-stops. Default: <code>20</code>.</p></li>
-<li><p><strong><code>lmm_control</code></strong>: A list of control
-parameters passed to <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> (e.g. optimizer choice,
-convergence criteria). Must result from <code>lmerControl()</code>.
-Default: uses <code>lme4</code> defaults.</p></li>
-<li><p><strong><code>REML</code></strong>: Whether to use Restricted
-Maximum Likelihood for fitting the linear mixed model. Default:
-<code>TRUE</code>.</p></li>
-<li><p><strong><code>chunk_size</code></strong>: Number of vertices
-processed per chunk in parallel operations. Larger values use more
-memory but may be faster. Default: <code>1000</code>.</p></li>
-<li><p><strong><code>FS_HOME</code></strong>: Path to the FreeSurfer
-home directory. Defaults to the <code>$FREESURFER_HOME</code>
-environment variable if set during installation (see <a href="00-installation-sys-requirements.html">Set-up
-article</a>).</p></li>
-<li><p><strong><code>fwhm</code></strong>: Full-width half-maximum for
-the smoothing kernel. Default: <code>10</code>.</p></li>
 <li>
-<p><strong><code>mcz_thr</code></strong>: Monte Carlo simulation
-threshold. Accepted values (equivalent forms separated by
-<code>/</code>):</p>
+<strong><code>weights</code></strong>: A string (column name in <code>pheno</code>) or numeric vector of observation weights. These are used as <strong>participant-level</strong> sampling weights, fitted by weighted pseudo-likelihood with robust standard errors. These can be inverse-probability weights for example, but they must be the same for all visits of a participant, and need <code>REML = FALSE</code>. SSee the <a href="12-weights-missing-data.html">weights and missing data article</a> for more information.</li>
+</ul>
+</div>
+</div>
+</div>
+<ul>
+<li><p><strong><code>seed</code></strong>: Random seed for reproducibility. Default: <code>3108</code>.</p></li>
+<li><p><strong><code>save_ss</code></strong>: Whether to save the super-subject matrix as an <code>.rds</code> file for reuse in future analyses. Can also be a path string. When <code>TRUE</code>, saved to <code>&lt;outp_dir&gt;/ss</code>. Default: <code>FALSE</code>.</p></li>
+<li><p><strong><code>save_cov</code></strong>: a pair of fixed-effect term names, e.g. <code>c("age", "sexMale")</code>, to also save their covariance per vertex: that is what you need to compute simple slopes and/or run <code>vw_contrast</code> afterwards.</p></li>
+</ul></section><section class="level4"><h4 id="even-more-arguments">Even more arguments (fine-grained control)<a class="anchor" aria-label="anchor" href="#even-more-arguments"></a>
+</h4>
+<p>These are more advanced arguments that you typically won’t need, but you may want to tweak depending on your analytical (and control) needs:</p>
+<div class="tabset">
+
+
+<ul class="nav nav-tabs" id="NA" role="tablist">
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-lmm-control" id="tab-lmm-control-tab" type="button" role="tab" aria-controls="tab-lmm-control" aria-selected="true" class="active nav-link">
+<code>run_vw_lmm</code> (or <code>run_vw_slowlmm</code>)</button></li>
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-fastlmm-control" id="tab-fastlmm-control-tab" type="button" role="tab" aria-controls="tab-fastlmm-control" aria-selected="false" class="nav-link"><code>run_vw_fastlmm</code></button></li>
+</ul>
+<div class="tab-content">
+<div class="active  tab-pane" id="tab-lmm-control" role="tabpanel" aria-labelledby="tab-lmm-control-tab">
+
+<section class="level5"><h5 id="lmm_control"><code>lmm_control</code></h5>
+<p>A list of control parameters passed to <code>lme4</code> (e.g. optimizer choice, <code>optCtrl = list(maxfun = ...)</code>, convergence checks). Must result from <code>lmerControl()</code>. Default: <code>lmerControl(calc.derivs = FALSE)</code>, which skips the (slow) finite-difference gradient and Hessian checks after the optimizer is done. This does not change the estimates or their standard errors (these do not use that Hessian), and optimizer warnings and singular fits are still flagged; you only lose the derivative-based convergence warnings. See the <a href="10-model-fit-comparison.html#other-convergence-warnings">model fit article</a>.</p>
+</section>
+</div>
+<div class="tab-pane" id="tab-fastlmm-control" role="tabpanel" aria-labelledby="tab-fastlmm-control-tab">
+
+<section class="level5"><h5 id="tuning-the-variance-ratio-search">
+<code>lambda_search</code>: tuning the variance-ratio search</h5>
+<blockquote>
+<p><em>You can skip this section.</em> The defaults are fine for most dataset and this is mostly here to explain where <code>run_vw_fastlmm</code>’s one approximation comes from.</p>
+</blockquote>
+<p>The closed form needs only one unknown that we must search for: the <strong>variance ratio</strong> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><msup><mi>τ</mi><mn>2</mn></msup><mi>/</mi><msup><mi>σ</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\lambda = \tau^2/\sigma^2</annotation></semantics></math>, the between-group variance relative to the residual variance (note: equivalently the ICC, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><mi>λ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\lambda/(1+\lambda)</annotation></semantics></math>). Everything else follows from it. <code>verywise</code> finds it per vertex in two stages:</p>
+<ol type="1">
+<li>Find the right basin using a coarse <strong>grid</strong>. The default grid is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math> + 40 log-spaced values from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>2</mn></msup><annotation encoding="application/x-tex">10^{2}</annotation></semantics></math> (i.e. an ICC from 0 to 0.99). So, every vertex tries 41 fixed values of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math> and keeps the best one. The true best value lies somewhere between that winner and its two neighbours on the grid. That interval is the <em>bracket</em>.</li>
+<li>
+<strong>Refinement</strong>: inside the bracket, we then try <code>n_refine</code> more values and keep the best. This process can be then repeated <code>n_refine_rounds</code> times, each time with a narrower the bracket.</li>
+</ol>
+<p><code><a href="../reference/lambda_search_control.html">lambda_search_control()</a></code> groups these three knobs:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm</a></span><span class="op">(</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  lambda_search <span class="op">=</span> <span class="fu"><a href="../reference/lambda_search_control.html">lambda_search_control</a></span><span class="op">(</span></span>
+<span>    grid <span class="op">=</span> <span class="cn">NULL</span>,          <span class="co"># NULL = the default grid above</span></span>
+<span>    n_refine <span class="op">=</span> <span class="fl">8</span>,         <span class="co"># new values tried inside the bracket, per round</span></span>
+<span>    n_refine_rounds <span class="op">=</span> <span class="fl">2</span>   <span class="co"># how many times to narrow it</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+</div>
+<p>Now why is that a smart-pants thing to do? Glad you asked: because precision is multiplicative while the cost grows additively across rounds. So my advice is to <em>just don’t touch it.</em> but if you want to touch it, you can do this with a plain named list too, for example:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Grid only, no refinement</span></span>
+<span><span class="fu"><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm</a></span><span class="op">(</span><span class="va">...</span>, lambda_search <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>n_refine_rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+</div>
+<p><code>n_refine_rounds = 0</code> turns refinement off and takes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>λ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\lambda</annotation></semantics></math> straight from the grid. It is faster, but the small disagreement with <code>run_vw_lmm</code> (<a href="#agreement-and-benchmarking">below</a>) will grow to a few percent on <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mover><mi>τ</mi><mo accent="true">̂</mo></mover><mn>2</mn></msup><annotation encoding="application/x-tex">\hat\tau^2</annotation></semantics></math>. This is still fine if you care only about fixed effects (that are less sensitive than the variance components).</p>
+<p>Raising is almost never worth it. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>λ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\lambda</annotation></semantics></math> is an estimate, with a sampling standard error, refining further than that resolves noise, not signal.</p>
+<p>Whatever settings you use is recorded under <code>lambda_search</code> in <code>&lt;hemi&gt;.&lt;measure&gt;.model.summary.yml</code>.</p>
+</section>
+</div>
+</div>
+</div>
+<ul>
+<li><p><strong><code>REML</code></strong>: Whether to use Restricted Maximum Likelihood for fitting the linear mixed model. Default: <code>TRUE</code>.</p></li>
+<li><p><strong><code>chunk_size</code></strong>: Number of vertices processed per chunk in parallel operations. Larger values use more memory but may be faster. Default: <code>1000</code>.</p></li>
+<li><p><strong><code>apply_cortical_mask</code></strong>: Whether to exclude non-cortical vertices. Default: <code>TRUE</code> (recommended).</p></li>
+<li><p><strong><code>tolerate_surf_not_found</code></strong>: Maximum number of missing or corrupted surface files tolerated before execution stops. Default: <code>20</code>.</p></li>
+<li><p><strong><code>FS_HOME</code></strong>: Path to the FreeSurfer home directory. Defaults to the <code>$FREESURFER_HOME</code> environment variable if set during installation (see <a href="00-installation-sys-requirements.html">Set-up article</a>).</p></li>
+<li><p><strong><code>fwhm</code></strong>: Full-width half-maximum for the smoothing kernel. Default: <code>10</code>.</p></li>
+<li>
+<p><strong><code>mcz_thr</code></strong>: the cluster-forming threshold for <code>mtc = "mcz"</code>, as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>10</mn><msub><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mn>10</mn></msub><mo stretchy="false" form="prefix">(</mo><mi>p</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">-10 \log_{10}(p)</annotation></semantics></math>. Accepted values (equivalent forms separated by <code>/</code>):</p>
 <ul>
 <li><code>13 / 1.3 / 0.05</code></li>
 <li><code>20 / 2.0 / 0.01</code></li>
@@ -353,70 +446,32 @@ threshold. Accepted values (equivalent forms separated by
 <li><code>33 / 3.3 / 0.0005</code></li>
 <li><code>40 / 4.0 / 0.0001</code></li>
 </ul>
+<p>Which one is safe depends on the measure: for surface area and volume in particular, use a strict threshold (see <a href="11-multiple-testing-correction.html#is-mcz-safe-for-my-measure">here</a>).</p>
 </li>
-<li><p><strong><code>cwp_thr</code></strong>: Cluster-wise p-value
-threshold. Set to <code>0.025</code> by default (i.e. accounting for two
-hemispheres). Adjust this according to the number of analyses you are
-running.</p></li>
-<li><p><strong><code>save_optional_cluster_info</code></strong>: Whether
-to save additional output from the <code>mri_surfcluster</code> call.
-Default: <code>FALSE</code>.</p></li>
-<li><p><strong><code>save_residuals</code></strong>: Whether to save a
-<code>residuals.mgh</code> file. Default: <code>FALSE</code>
-(recommended, as these files can be large).</p></li>
-<li><p><strong><code>verbose</code></strong>: Whether to display
-progress messages. Default: <code>TRUE</code>.</p></li>
-</ul>
-</div>
-</div>
-<div class="section level2">
-<h2 id="a-little-more-theory-constructing-the-right-model">A little more theory: constructing the right model<a class="anchor" aria-label="anchor" href="#a-little-more-theory-constructing-the-right-model"></a>
+<li><p><strong><code>cwp_thr</code></strong>: Cluster-wise p-value threshold. Set to <code>0.025</code> by default (i.e. accounting for two hemispheres). Adjust this according to the number of analyses you are running.</p></li>
+<li><p><strong><code>save_optional_cluster_info</code></strong>: Whether to save additional output from the <code>mri_surfcluster</code> call. Default: <code>FALSE</code>.</p></li>
+<li><p><strong><code>save_residuals</code></strong>: Whether to save a <code>residuals.mgh</code> file. These are the <em>marginal</em> residuals (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>−</mo><mi>X</mi><mover><mi>β</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">y - X\hat\beta</annotation></semantics></math>, random effects not subtracted), which is what the smoothness estimate for cluster-wise correction uses (see <a href="11-multiple-testing-correction.html#smoothness-mixed-models">here</a>). Default: <code>FALSE</code> (recommended, as these files can be large).</p></li>
+<li><p><strong><code>verbose</code></strong>: Whether to display progress messages. Default: <code>TRUE</code>.</p></li>
+</ul></section></section><section class="level2"><h2 id="a-little-more-theory-constructing-the-right-model">A little more theory: constructing the right model<a class="anchor" aria-label="anchor" href="#a-little-more-theory-constructing-the-right-model"></a>
 </h2>
-<p>Model specification is probably the most important step when running
-a LMM (or any model really). A poorly specified model can lead to biased
-estimates, incorrect inferences, and misleading conclusions. And… since
-you are fitting hundreds of thousands of models (one per vertex),
-getting this right from the start (and ideally consistently across the
-brain), will save you a good deal of time.</p>
-<div class="section level3">
-<h3 id="is-my-variable-a-fixed-or-a-random-effect">Is my variable a fixed or a random effect?<a class="anchor" aria-label="anchor" href="#is-my-variable-a-fixed-or-a-random-effect"></a>
+<p>Model specification is probably the most important step when running a LMM (or any model really). A poorly specified model can lead to biased estimates, incorrect inferences, and misleading conclusions. And… since you are fitting hundreds of thousands of models (one per vertex), getting this right from the start (and ideally consistently across the brain), will save you a good deal of time.</p>
+<section class="level3"><h3 id="is-my-variable-a-fixed-or-a-random-effect">Is my variable a fixed or a random effect?<a class="anchor" aria-label="anchor" href="#is-my-variable-a-fixed-or-a-random-effect"></a>
 </h3>
-<p>In many cases, the same variables could be considered either a random
-or a fixed effect (and sometimes even both at the same time, though I
-wouldn’t get too excited about that). The difference between these two
-modeling choices has little to do with the variables themselves, and a
-lot more to do with your study design / research question.</p>
-<p>In broad terms, <em>fixed effects</em> are variables you are
-interested in, you want to know about their association with the brain
-metric of choice. Random effects are <em>grouping factors</em>
-(i.e. categorical variables) that you are not specifically interested
-in, but you know are likely to influence such brain measures
-(e.g. scanner, site, subject ID).</p>
+<p>In many cases, the same variables could be considered either a random or a fixed effect (and sometimes even both at the same time, though I wouldn’t get too excited about that). The difference between these two modeling choices has little to do with the variables themselves, and a lot more to do with your study design / research question.</p>
+<p>In broad terms, <em>fixed effects</em> are variables you are interested in, you want to know about their association with the brain metric of choice. Random effects are <em>grouping factors</em> (i.e. categorical variables) that you are not specifically interested in, but you know are likely to influence such brain measures (e.g. scanner, site, subject ID).</p>
 <blockquote>
 <ins>
 Note
 </ins>
-<p>: Random effects may <em>not</em> be appropriate when the number of
-factor levels is very low (a commonly reported rule of thumb is &lt; 5),
-or when you would not assume that your factor levels come from a common
-distribution (e.g. treating male and female as two draws from an
-infinite population of sexes, which has a mean that makes a sense). Read
-more about this topic <a href="https://peerj.com/articles/12794/" class="external-link">here</a>, <a href="https://bookdown.org/steve_midway/DAR/random-effects.html" class="external-link">here</a>,
-and <a href="https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#should-i-treat-factor-xxx-as-fixed-or-random" class="external-link">here</a>.</p>
+<p>: Random effects may <em>not</em> be appropriate when the number of factor levels is very low (a commonly reported rule of thumb is &lt; 5), or when you would not assume that your factor levels come from a common distribution (e.g. treating male and female as two draws from an infinite population of sexes, which has a mean that makes a sense). Read more about this topic in <span class="citation" data-cites="gomes2022">Gomes (<a href="#ref-gomes2022" role="doc-biblioref">2022</a>)</span>, <a href="https://bookdown.org/steve_midway/DAR/random-effects.html" class="external-link">here</a>, and in the <a href="https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#should-i-treat-factor-xxx-as-fixed-or-random" class="external-link">GLMM FAQ</a> <span class="citation" data-cites="bolker_glmmfaq">(<a href="#ref-bolker_glmmfaq" role="doc-biblioref"><span class="nocase">Bolker et al.</span>, n.d.</a>)</span>.</p>
 </blockquote>
-</div>
-<div class="section level3">
-<h3 id="random-structure-specification">Random structure specification<a class="anchor" aria-label="anchor" href="#random-structure-specification"></a>
+</section><section class="level3"><h3 id="random-structure-specification">Random structure specification<a class="anchor" aria-label="anchor" href="#random-structure-specification"></a>
 </h3>
-<p>The clustering patterns that can be modeled using random effects can
-take many forms. The <code>lme4</code> formula syntax is very flexible.
-Almost *too flexible**, so it can be tricky to get your head around all
-the available options. Here is a quick cheatsheet adapted ( / stolen)
-from StackOverflow (RIP):</p>
-<table class="table">
+<p>The clustering patterns that can be modeled using random effects can take many forms. The <code>lme4</code> formula syntax is very flexible. Almost <em>too flexible</em>, so it can be tricky to get your head around all the available options. Here is a quick cheatsheet adapted ( / stolen) from StackOverflow (RIP) and the <a href="https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#model-specification" class="external-link">GLMM FAQ</a> <span class="citation" data-cites="bolker_glmmfaq">(<a href="#ref-bolker_glmmfaq" role="doc-biblioref"><span class="nocase">Bolker et al.</span>, n.d.</a>)</span>. For worked examples of two- and three-level longitudinal models, see <span class="citation" data-cites="magnusson2015">Magnusson (<a href="#ref-magnusson2015" role="doc-biblioref">2015</a>)</span>.</p>
+<table class="table caption-top">
 <colgroup>
-<col width="33%">
-<col width="66%">
+<col style="width: 33%">
+<col style="width: 66%">
 </colgroup>
 <thead><tr class="header">
 <th><strong>formula</strong></th>
@@ -431,40 +486,32 @@ from StackOverflow (RIP):</p>
 <td>
 <code>(x | group)</code> = <code>(1 + x | group)</code>
 </td>
-<td>random slope of <code>x</code> within group - with correlated
-intercept</td>
+<td>random slope of <code>x</code> within group - with correlated intercept</td>
 </tr>
 <tr class="odd">
 <td><code>(0 + x | group)</code></td>
-<td>random slope of <code>x</code> within group - no variation in
-intercept</td>
+<td>random slope of <code>x</code> within group - no variation in intercept</td>
 </tr>
 <tr class="even">
 <td><code>(1 | group) + (0 + x | group)</code></td>
 <td>
-<em>uncorrelated</em> random intercept and random slope within
-group</td>
+<em>uncorrelated</em> random intercept and random slope within group</td>
 </tr>
 <tr class="odd">
 <td>
-<code>(1 | site/id)</code> =
-<code>(1 | site) + (1 | site:id)</code>
+<code>(1 | site/id)</code> = <code>(1 | site) + (1 | site:id)</code>
 </td>
-<td>intercept varying among sites and among people within sites
-(<em>nested random effects</em>)</td>
+<td>intercept varying among sites and among people within sites (<em>nested random effects</em>)</td>
 </tr>
 <tr class="even">
 <td><code>site + (1 | site:id)</code></td>
-<td>fixed effect of sites plus random variation in intercept among
-people within sites</td>
+<td>fixed effect of sites plus random variation in intercept among people within sites</td>
 </tr>
 <tr class="odd">
 <td>
-<code>(x | site/id)</code> =
-<code>(x | site) + (x | site:id)</code>
+<code>(x | site/id)</code> = <code>(x | site) + (x | site:id)</code>
 </td>
-<td>slope and intercept varying among sites and among people within
-sites</td>
+<td>slope and intercept varying among sites and among people within sites</td>
 </tr>
 <tr class="even">
 <td><code>(x1 | site) + (x2 | id)</code></td>
@@ -472,312 +519,63 @@ sites</td>
 </tr>
 <tr class="odd">
 <td><code>(1 | group1) + (1 | group2)</code></td>
-<td>intercept varying among <em>crossed random effects</em> (e.g. site,
-year)</td>
+<td>intercept varying among <em>crossed random effects</em> (e.g. site, year)</td>
 </tr>
 </tbody>
 </table>
-<div class="section level4">
-<h4 id="nested-vs--crossed-random-effects">Nested vs. crossed random effects<a class="anchor" aria-label="anchor" href="#nested-vs--crossed-random-effects"></a>
+<section class="level4"><h4 id="nested-vs--crossed-random-effects">Nested vs. crossed random effects<a class="anchor" aria-label="anchor" href="#nested-vs--crossed-random-effects"></a>
 </h4>
-<p>Clustering in longitudinal neuroimaging data is often
-<em>hierarchical</em>: repeated brain observations are nested within
-individuals, individuals are nested within sites, sites within cohorts,
-and so on. These can be modelled as <strong>nested random
-effects</strong> (e.g. <code>(1 | site/id)</code>).</p>
-<p>In other cases, there is no nesting structure. For example, if
-participants complete multiple tasks (or questionnaires or image
-acquisition protocol…) and observations are clustered both by individual
-and by task type, this would be a <strong>crossed random
-effects</strong> structure: one level of a random effect appears in
-combination with more than one level of another
-(e.g. <code>(1 | id) + (1 | site)</code> in a design were people move
-across sites).</p>
+<p>Clustering in longitudinal neuroimaging data is often <em>hierarchical</em>: repeated brain observations are nested within individuals, individuals are nested within sites, sites within cohorts, and so on. These can be modelled as <strong>nested random effects</strong> (e.g. <code>(1 | site/id)</code>).</p>
+<p>In other cases, there is no nesting structure. For example, if participants complete multiple tasks (or questionnaires or image acquisition protocol…) and observations are clustered both by individual and by task type, this would be a <strong>crossed random effects</strong> structure: one level of a random effect appears in combination with more than one level of another (e.g. <code>(1 | id) + (1 | site)</code> in a design were people move across sites).</p>
 <p>Read more about nested vs. crossed designs <a href="https://www.muscardinus.be/statistics/nested.html" class="external-link">here</a> and <a href="https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#nested-or-crossed" class="external-link">here</a>.</p>
-</div>
-</div>
-</div>
-<div class="section level2">
-<h2 id="verywise-output">
+</section></section></section><section class="level2"><h2 id="verywise-output">
 <code>verywise</code> output<a class="anchor" aria-label="anchor" href="#verywise-output"></a>
 </h2>
-<p>Once <code>run_vw_lmm</code> has done its thing, you should find a
-series of files in your output directory, more or less looking like
-this:</p>
-<p><img src="img/03-output-structure.png" class="r-plt" alt="Example of a phenotype data frame." width="1617"></p>
-<p>Each fixed effect term you have included in the model, will get its
-set of vertex-wise coefficients, SEs, p-values and (optionally)
-significant clusters. The <code>stack_names.txt</code> file contains the
-mapping that you (and <code>verywise</code>) an use to identify which
-stack corresponds to what term.</p>
-<p>These are all <code>mgh</code> files that you can read using
-FreeSurfer or <code>verywise</code> itself (with
-<strong><code><a href="../reference/load.mgh.html">load.mgh()</a></code></strong>).</p>
-<blockquote>
-<p>Note: a “compressed version” of this output is on its way! If you
-would like something else to be outputted, let us know!</p>
-</blockquote>
-<p>The model fit outputs are discussed more in detail in <a href="07-model-fit-comparison.html">this article</a></p>
-<div class="section level3">
-<h3 id="a-note-on-p-values">A note on <em>P</em>-values<a class="anchor" aria-label="anchor" href="#a-note-on-p-values"></a>
-</h3>
-<p><em>P</em>-values for fixed effect in LMM are a tricky business. This
-is because, in unbalanced or nested designs the effective degrees of
-freedom for each parameter are not straightforward to compute
-analytically. You can read more about this <a href="https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#why-doesnt-lme4-display-denominator-degrees-of-freedomp-values-what-other-options-do-i-have" class="external-link">here</a>.</p>
-<p>In <code>verywise</code> p-values are are calculated using the
-<strong>t-as-z</strong> approximation (i.e. assuming a Gaussian
-distribution of observations conditional on fixed and random effects).
-This approximation works well for under certain conditions (i.e. large
-sample sizes, and balanced designs with single or nested random effects
-only; see <a href="https://doi-org.eur.idm.oclc.org/10.3758/s13428-016-0809-y" class="external-link">Luke
-(2017)</a>).</p>
-<p>Please note that more complex designs benefit from alternative
-approximations (Satterthwaite, Kenward-Roger) that are not yet
-implemented directly in <code>verywise</code> (but can be obtained using
-the <code>pbkrtest</code> or <code>lmerTest</code> packages)</p>
-</div>
-</div>
-<div class="section level2">
-<h2 id="three-engines-for-the-same-model">Three engines for the same model<a class="anchor" aria-label="anchor" href="#three-engines-for-the-same-model"></a>
-</h2>
-<p><code>verywise</code> ships three functions that fit a vertex-wise
-linear mixed model. They are not alternatives in the usual sense: two of
-them are very close cousins, the third one trades flexibility for
-speed.</p>
-<table class="table">
-<colgroup>
-<col width="25%">
-<col width="25%">
-<col width="25%">
-<col width="25%">
-</colgroup>
-<thead><tr class="header">
-<th>function</th>
-<th>how it fits</th>
-<th>random effects</th>
-<th><code>mtc = "tfce"</code></th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>run_vw_lmm</code></td>
-<td>
-<code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> per vertex, refitted from a pre-compiled
-template with <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">stats::update()</a></code>
-</td>
-<td>anything <code>lme4</code> accepts</td>
-<td>no</td>
-</tr>
-<tr class="even">
-<td><code>run_vw_slowlmm</code></td>
-<td>
-<code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> per vertex, built from scratch each
-time</td>
-<td>anything <code>lme4</code> accepts</td>
-<td>no</td>
-</tr>
-<tr class="odd">
-<td><code>run_vw_fastlmm</code></td>
-<td>closed form, vectorized over vertices</td>
-<td><strong>one random intercept only</strong></td>
-<td><strong>yes</strong></td>
-</tr>
-</tbody>
-</table>
-<div class="section level3">
-<h3 id="run_vw_lmm-vs-run_vw_slowlmm">
-<code>run_vw_lmm</code> vs <code>run_vw_slowlmm</code><a class="anchor" aria-label="anchor" href="#run_vw_lmm-vs-run_vw_slowlmm"></a>
-</h3>
-<p>These two run the same optimizer and are both maximally flexible in
-terms of model specification. The difference is that
-<code>run_vw_lmm</code> saves time by compiling the model once and
-updating it at each vertex (via <code><a href="../reference/refit_lmm.html">refit_lmm()</a></code>), whereas
-<code>run_vw_slowlmm</code> rebuilds the model every time (via
-<code><a href="../reference/single_lmm.html">single_lmm()</a></code>).</p>
-<p>If you suspect the random-effect structure to be genuinely different
-across vertices use <code>run_vw_slowlmm</code>, to avoid the template
-reuse masking that variability. Otherwise <code>run_vw_lmm</code> will
-give you the same answer for less compute.</p>
-</div>
-<div class="section level3">
-<h3 id="run_vw_fastlmm">
-<code>run_vw_fastlmm</code><a class="anchor" aria-label="anchor" href="#run_vw_fastlmm"></a>
-</h3>
-<p>Simpler models with a <strong>single random intercept</strong>
-(e.g. classic longitudinal design: <code>(1 | id)</code>) can be solved
-in closed form rather than by an optimizer, and can be vectorized so
-that a whole chunk of vertices is fitted with a handful of matrix
-products. In a nutshell, this can be done much quicker.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm</a></span><span class="op">(</span></span>
-<span>  formula <span class="op">=</span> <span class="va">vw_thickness</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">site</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>,</span>
-<span>  pheno <span class="op">=</span> <span class="va">pheno</span>,</span>
-<span>  subj_dir <span class="op">=</span> <span class="st">"/path/to/freesurfer/subjects"</span>,</span>
-<span>  outp_dir <span class="op">=</span> <span class="st">"/path/to/output"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>The arguments are the same as <code>run_vw_lmm</code>, except for
-<code>lmm_control</code> and <code>weights</code> (per-observation
-weights break the covariance structure the closed form relies on). There
-is one extra argument, <code>lambda_search</code>, described <a href="#tuning-the-variance-ratio-search">below</a>.</p>
-<blockquote>
-<p>Note: <code>run_vw_fastlmm</code> <ins>cannot</ins> handle random
-slopes (e.g. <code>(age | id)</code>), nested
-(<code>(1 | site/id)</code>) or crossed
-(<code>(1 | id) + (1 | site)</code>) random intercepts.</p>
-</blockquote>
-<div class="section level4">
-<h4 id="tuning-the-variance-ratio-search">Tuning the variance-ratio search<a class="anchor" aria-label="anchor" href="#tuning-the-variance-ratio-search"></a>
-</h4>
-<p><strong>You can skip this section.</strong> The defaults are fine for
-essentially any dataset; this is here for the rare case where they are
-not, and because it explains where <code>run_vw_fastlmm</code>’s one
-approximation comes from.</p>
-<p>The closed form needs only a single unknown to be searched for: the
-<strong>variance ratio</strong>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><msup><mi>τ</mi><mn>2</mn></msup><mi>/</mi><msup><mi>σ</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\lambda = \tau^2/\sigma^2</annotation></semantics></math>,
-the between-group variance relative to the residual variance.
-(Equivalently the ICC,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><mi>λ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\lambda/(1+\lambda)</annotation></semantics></math>.)
-Everything else follows from it in closed form. <code>verywise</code>
-finds it per vertex in two stages:</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong>A coarse grid.</strong> Every
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>
-in <code>grid</code> is evaluated at every vertex. This only has to find
-the right basin. The default grid is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0</mn><annotation encoding="application/x-tex">0</annotation></semantics></math>
-plus 40 log-spaced values from
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup><annotation encoding="application/x-tex">10^{-6}</annotation></semantics></math>
-to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mn>2</mn></msup><annotation encoding="application/x-tex">10^{2}</annotation></semantics></math>
-— an ICC from 0 to 0.99.</li>
-<li>
-<strong>Refinement.</strong> Each vertex’s winner is bracketed
-between its two grid neighbours, and that bracket is narrowed.</li>
-</ol>
-<p><code><a href="../reference/vw_lambda_search.html">vw_lambda_search()</a></code> groups the three knobs:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm</a></span><span class="op">(</span></span>
-<span>  <span class="va">...</span>,</span>
-<span>  lambda_search <span class="op">=</span> <span class="fu"><a href="../reference/vw_lambda_search.html">vw_lambda_search</a></span><span class="op">(</span></span>
-<span>    grid <span class="op">=</span> <span class="cn">NULL</span>,          <span class="co"># NULL = the default grid above</span></span>
-<span>    n_refine <span class="op">=</span> <span class="fl">8</span>,         <span class="co"># new values tried inside the bracket, per round</span></span>
-<span>    n_refine_rounds <span class="op">=</span> <span class="fl">2</span>   <span class="co"># how many times to narrow it</span></span>
-<span>  <span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>A plain named list works too, and is completed with the defaults — so
-the common case is short:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Grid only, no refinement</span></span>
-<span><span class="fu"><a href="../reference/run_vw_fastlmm.html">run_vw_fastlmm</a></span><span class="op">(</span><span class="va">...</span>, lambda_search <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>n_refine_rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><strong>Why two refinement arguments and not one?</strong> Because
-they are different axes. <code>n_refine</code> is the <em>width</em> of
-a round: placing <code>n_refine</code> points inside a bracket splits it
-into <code>n_refine + 1</code> pieces, so one round narrows it by that
-factor. <code>n_refine_rounds</code> is the <em>depth</em>. Precision is
-therefore multiplicative in the rounds while the cost grows only
-additively, and that is worth a lot. Counting the matrix factorizations
-that dominate the work:</p>
-<table class="table">
-<colgroup>
-<col width="25%">
-<col width="25%">
-<col width="25%">
-<col width="25%">
-</colgroup>
-<thead><tr class="header">
-<th><code>n_refine</code></th>
-<th><code>n_refine_rounds</code></th>
-<th>bracket narrowed by</th>
-<th>factorizations</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>8</td>
-<td>1</td>
-<td>9×</td>
-<td>85</td>
-</tr>
-<tr class="even">
-<td><strong>8</strong></td>
-<td><strong>2</strong></td>
-<td><strong>81×</strong></td>
-<td><strong>294</strong></td>
-</tr>
-<tr class="odd">
-<td>80</td>
-<td>1</td>
-<td>81×</td>
-<td>361</td>
-</tr>
-<tr class="even">
-<td>2</td>
-<td>6</td>
-<td>729×</td>
-<td>487</td>
-</tr>
-<tr class="odd">
-<td>728</td>
-<td>1</td>
-<td>729×</td>
-<td>2399</td>
-</tr>
-</tbody>
-</table>
-<p>The same precision costs 5–8× more if you are forced to buy it in a
-single wide round. (Default row in bold.)</p>
-<p><strong>When to actually change this.</strong></p>
-<ul>
-<li>
-<code>n_refine_rounds = 0</code> turns refinement off and takes
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>λ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\lambda</annotation></semantics></math>
-straight from the grid. It is faster, and it is where the
-<code>3.3e-03</code> SE disagreement with <code>run_vw_lmm</code> in the
-table above would grow to a few percent on
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mover><mi>τ</mi><mo accent="true">̂</mo></mover><mn>2</mn></msup><annotation encoding="application/x-tex">\hat\tau^2</annotation></semantics></math>.
-Reach for it only to reproduce an older run, or if you care about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>β</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\beta</annotation></semantics></math>
-alone — the fixed effects are far less sensitive to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>
-than the variance components are.</li>
-<li>
-<strong>Raising</strong> them is almost never worth it.
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>λ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\lambda</annotation></semantics></math>
-has a sampling standard error of order
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mrow><mn>2</mn><mi>/</mi><mi>K</mi></mrow></msqrt><annotation encoding="application/x-tex">\sqrt{2/K}</annotation></semantics></math>
-with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>K</mi><annotation encoding="application/x-tex">K</annotation></semantics></math>
-groups — about 22% with 40 participants — and the default 81-fold
-narrowing is already orders of magnitude inside that. Refining further
-resolves noise, not signal.</li>
-<li>
-<strong><code>grid</code></strong> is the one worth touching. If the
-reported
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>λ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat\lambda</annotation></semantics></math>
-piles up at the first or last grid value, the optimum lies outside the
-grid and no amount of refinement will find it: widen <code>grid</code>
-instead.</li>
+<p>Once <code>run_vw_*lmm</code> has done its thing, you should find a series of files in your <code>outp_dir</code>, more or less looking like this:</p>
+<div class="tabset">
+
+
+<ul class="nav nav-tabs" id="NA" role="tablist">
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-lmm-output" id="tab-lmm-output-tab" type="button" role="tab" aria-controls="tab-lmm-output" aria-selected="true" class="active nav-link">
+<code>run_vw_lmm</code> (or <code>run_vw_slowlmm</code>)</button></li>
+<li role="presentation" class="nav-item"><button data-bs-toggle="tab" data-bs-target="#tab-fastlmm-output" id="tab-fastlmm-output-tab" type="button" role="tab" aria-controls="tab-fastlmm-output" aria-selected="false" class="nav-link"><code>run_vw_fastlmm</code></button></li>
 </ul>
-<p>Whatever you use is recorded under <code>lambda_search</code> in
-<code>&lt;hemi&gt;.&lt;measure&gt;.model.summary.yml</code>, so a run
-documents its own settings.</p>
+<div class="tab-content">
+<div class="active  tab-pane" id="tab-lmm-output" role="tabpanel" aria-labelledby="tab-lmm-output-tab">
+
+<p><img src="img/03-output-structure-lmm.png" style="width:100.0%" alt="Example of a verywise output directory after running run_vw_lmm."></p>
+</div>
+<div class="tab-pane" id="tab-fastlmm-output" role="tabpanel" aria-labelledby="tab-fastlmm-output-tab">
+
+<p><img src="img/03-output-structure.png" style="width:100.0%" alt="Example of a verywise output directory after running run_vw_fastlmm."></p>
 </div>
 </div>
-<div class="section level3">
-<h3 id="agreement-and-benchmarking">Agreement and benchmarking<a class="anchor" aria-label="anchor" href="#agreement-and-benchmarking"></a>
+</div>
+<p>See the <a href="10-model-fit-comparison.html#model-fit-statistics">model fit comparison article</a> for more info on the interpretation of the reported fit statistics.</p>
+<p>The <code>&lt;hemi&gt;.&lt;measure&gt;.model.summary.yml</code> file is your best friend it contains information about the model settings and results (model type, sample sizes, summaries of fit, number of significant clusters, their size, location, average beta and more).</p>
+<p>Each fixed effect term you have included in the model will get its set of vertex-wise coefficients, SEs, p-values and (optionally) significant clusters. Depending on the (set of) cluster correction strategy selected, you will see different files:</p>
+<p>These are all <code>mgh</code> files that you can read using FreeSurfer or <code>verywise</code> itself (with <code><a href="../reference/load_mgh.html">load_mgh()</a></code>).</p>
+<blockquote>
+<p>Note: a “compressed version” of this output is on its way! If you would like something else to be outputted, let us know!</p>
+</blockquote>
+<section class="level3"><h3 id="a-note-on-p-values">A note on <em>P</em>-values<a class="anchor" aria-label="anchor" href="#a-note-on-p-values"></a>
 </h3>
-<p>On 100 participants with 3 sessions at <code>fsaverage4</code>,
-fitting <code>vw_area ~ age + sex + (1 | id)</code>:</p>
-<table class="table">
+<p><em>P</em>-values for fixed effects in LMMs are a tricky business. In unbalanced or nested designs the effective degrees of freedom for each parameter are not straightforward to compute, which is why <code>lme4</code> does not report them (more on this <a href="https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#why-doesnt-lme4-display-denominator-degrees-of-freedomp-values-what-other-options-do-i-have" class="external-link">here</a>).</p>
+<p><code>verywise</code> uses the <strong>Wald <em>t</em>-test</strong> with the model’s residual degrees of freedom, i.e. the number of observations minus the number of estimated parameters (<code><a href="https://rdrr.io/r/stats/df.residual.html" class="external-link">df.residual()</a></code> of the fitted model). With multiply imputed data these are combined with the Barnard-Rubin adjustment <span class="citation" data-cites="barnard1999">(<a href="#ref-barnard1999" role="doc-biblioref">Barnard and Rubin 1999</a>)</span>. This is exactly what <code><a href="https://amices.org/mice/reference/pool.html" class="external-link">mice::pool()</a></code> does for an <code>lmer</code> fit, so pooled results match what you would get from <code>mice</code> at a single vertex.</p>
+<p>How good is this? These degrees of freedom count <em>observations</em>, not participants. That is about right for <strong>within-subject</strong> terms (e.g. time) without a random slope. For <strong>between-subject</strong> terms (e.g. sex), or terms with a random slope, the “real” information is closer to the number of participants, so with <em>few</em> participants the test is somewhat liberal (i.e. <em>p</em>-values are a little too small). With a few hundred participants or more, the difference is negligible. With a small study, check your key results at a peak vertex or region with <code>lmerTest</code> <span class="citation" data-cites="kuznetsova2017">(<a href="#ref-kuznetsova2017" role="doc-biblioref">Kuznetsova et al. 2017</a>)</span>: its Satterthwaite and Kenward-Roger approximations keep the type I error closer to nominal <span class="citation" data-cites="luke2017">(<a href="#ref-luke2017" role="doc-biblioref">Luke 2017</a>)</span>.</p>
+<p>(The exception is <code>run_vw_fastlmm</code> with <code>weights</code>: its robust tests already use the number of participants minus one.)</p>
+</section></section><section class="level2"><h2 id="lmm-engine-comparison">Agreement between engines and benchmarking<a class="anchor" aria-label="anchor" href="#lmm-engine-comparison"></a>
+</h2>
+<p>We fitted the same model with all three engines on simulated data (setup below) and compared the results vertex by vertex:</p>
+<table class="table caption-top">
 <colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
 </colgroup>
 <thead><tr class="header">
 <th>comparison</th>
-<th>coefficient difference, in units of its own SE</th>
+<th>largest coefficient difference, in units of its own SE</th>
 <th>agreement on <em>p</em> &lt; 0.05</th>
 </tr></thead>
 <tbody>
@@ -785,31 +583,26 @@ fitting <code>vw_area ~ age + sex + (1 | id)</code>:</p>
 <td>
 <code>run_vw_lmm</code> vs <code>run_vw_slowlmm</code>
 </td>
-<td>1.1e-05</td>
+<td>2.5e-04</td>
 <td>100%</td>
 </tr>
 <tr class="even">
 <td>
 <code>run_vw_lmm</code> vs <code>run_vw_fastlmm</code>
 </td>
-<td>3.3e-03</td>
+<td>7.0e-03</td>
 <td>100%</td>
 </tr>
 </tbody>
 </table>
-<p>The first pair agree to numerical precision (as they should).
-<code>run_vw_fastlmm</code> agrees to within the resolution of its
-variance-ratio search (aka the approximation it makes).</p>
-<p><em>What?</em> There is a coefficient difference of 3.3e-03 SEs,
-i.e. a disagreement 3000 times smaller than the uncertainty you already
-have on that coefficient. Inference is largely unaffected (the two agree
-on every vertex at <em>p</em> &lt; 0.05).</p>
-<p><em>How much faster?</em> On a single core:</p>
-<table class="table">
+<p>The first pair agree to numerical precision (as they should). <code>run_vw_fastlmm</code> agrees to within the resolution of its variance-ratio search (aka the approximation it makes).</p>
+<p><em>What?</em> At worst, a coefficient differs by 0.007 of its standard error, i.e. a disagreement more than 100 times smaller than the uncertainty you already have on that coefficient. Inference is unaffected (the two agree on every vertex at <em>p</em> &lt; 0.05).</p>
+<p><em>How much faster?</em> Model fitting time (plus writing the output maps), on a single core:</p>
+<table class="table caption-top">
 <colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
 </colgroup>
 <thead><tr class="header">
 <th>engine</th>
@@ -820,87 +613,230 @@ on every vertex at <em>p</em> &lt; 0.05).</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code>run_vw_lmm</code></td>
-<td>2.8 s</td>
-<td>9.4 s</td>
+<td><code>run_vw_slowlmm</code></td>
+<td>7.4 s</td>
+<td>27.0 s</td>
 </tr>
 <tr class="even">
-<td><code>run_vw_slowlmm</code></td>
-<td>3.4 s</td>
-<td>13.1 s</td>
+<td><code>run_vw_lmm</code></td>
+<td>2.9 s</td>
+<td>10.2 s</td>
 </tr>
 <tr class="odd">
 <td><code>run_vw_fastlmm</code></td>
-<td>0.4 s</td>
 <td>0.8 s</td>
-</tr>
-<tr class="even">
-<td>speedup</td>
-<td>7.7x</td>
-<td>11.6x</td>
+<td>2.0 s</td>
 </tr>
 </tbody>
 </table>
-<p>The gap widens at higher resolutions (where the cost of building the
-super-subject matrix stops dominating) and with higher sample size
-(because an optimizer run per vertex gets more expensive as <em>n</em>
-grows while the closed form stays vectorized).</p>
-</div>
-<div class="section level3">
-<h3 id="which-should-i-use">Which should I use?<a class="anchor" aria-label="anchor" href="#which-should-i-use"></a>
-</h3>
+<div>
+<blockquote>
+<p><strong>Benchmark setup</strong></p>
 <ul>
 <li>
-<strong>One random intercept?</strong> <code>run_vw_fastlmm</code>.
-It is much faster, agrees with <code>lme4</code> far inside the
-uncertainty of your own estimates, and is the only mixed-model pipeline
-that offers threshold-free cluster enhancement (see <a href="09-multiple-testing-correction.html">the correction
-article</a>).</li>
+<strong>Data:</strong> simulated with <code><a href="../reference/simulate_longit_dataset.html">simulate_longit_dataset()</a></code>: one site, 500 participants × 3 sessions (1,500 observations), left hemisphere surface area, with a planted age effect in the precentral gyrus.</li>
 <li>
-<strong>Random slopes, or nested / crossed effects?</strong>
-<code>run_vw_lmm</code>.</li>
+<strong>Model:</strong> <code>vw_area ~ age + sex + (1 | id)</code>, <code>mtc = "fdr"</code>, <code>n_cores = 1</code> (the default), everything else at its default.</li>
 <li>
-<strong>Suspect the random structure varies across
-vertices?</strong> <code>run_vw_slowlmm</code>.</li>
+<strong>Timing:</strong> the super-subject matrix was built once per template (2–4 s) and reused by all three engines, so the times above do not include reading the surface files. One run per engine.</li>
+<li>
+<strong>Software:</strong> <code>verywise</code> 1.4.0, <code>lme4</code> 2.1.0, R 4.5.1, on a 2.4 GHz Intel Core i9 (macOS).</li>
 </ul>
-<p>One difference worth knowing: <code>run_vw_fastlmm</code> reports the
-variance ratio
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>,
-the ICC,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>σ</mi><mn>2</mn></msup><annotation encoding="application/x-tex">\sigma^2</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>τ</mi><mn>2</mn></msup><annotation encoding="application/x-tex">\tau^2</annotation></semantics></math>
-and AIC per vertex, where <code>run_vw_lmm</code> reports singular-fit
-flags, AIC and marginal / conditional
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>R</mi><mn>2</mn></msup><annotation encoding="application/x-tex">R^2</annotation></semantics></math>.
-See the <a href="07-model-fit-comparison.html">model fit
-article</a>.</p>
+<p>See <a href="https://github.com/SereDef/verywise/blob/main/dev/benchmarks/benchmark_lmm_engines.R" class="external-link"><code>dev/benchmarks/benchmark_lmm_engines.R</code></a> for details.</p>
+</blockquote>
 </div>
-</div>
-<div class="section level2">
-<h2 id="resources">Resources<a class="anchor" aria-label="anchor" href="#resources"></a>
+<p>The gap widens at higher resolutions, with larger samples (an optimizer run per vertex gets more expensive as <em>n</em> grows, while the closed form stays vectorized) and with multiple imputation.</p>
+</section><section class="level2"><h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
-<p>More on linear mixed models:</p>
-<ul>
-<li><a href="https://m-clark.github.io/mixed-models-with-R/introduction.html" class="external-link">Mixed
-Models with R</a></li>
-<li><a href="http://www.rensenieuwenhuis.nl/r-sessions-16-multilevel-model-specification-lme4/" class="external-link"><code>lme4</code>
-model specification</a></li>
-<li><a href="https://rpsychologist.com/r-guide-longitudinal-lme-lmer" class="external-link"><code>lme4</code>
-model specification (2)</a></li>
-<li><a href="https://ourcodingclub.github.io/tutorials/mixed-models/" class="external-link uri">https://ourcodingclub.github.io/tutorials/mixed-models/</a></li>
-<li><a href="https://gkhajduk.github.io/2017-03-09-mixed-models/" class="external-link uri">https://gkhajduk.github.io/2017-03-09-mixed-models/</a></li>
-<li><a href="https://meghan.rbind.io/blog/2022-06-28-a-beginners-guide-to-mixed-effects-models/" class="external-link uri">https://meghan.rbind.io/blog/2022-06-28-a-beginners-guide-to-mixed-effects-models/</a></li>
-</ul>
+<div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-barnard1999" class="csl-entry" role="listitem">
+Barnard, John, and Donald B. Rubin. 1999. <span>“Small-Sample Degrees of Freedom with Multiple Imputation.”</span> <em>Biometrika</em> 86 (4): 948–55. <a href="https://doi.org/10.1093/biomet/86.4.948" class="external-link">https://doi.org/10.1093/biomet/86.4.948</a>.
 </div>
-<div class="section level2 unnumbered">
-<h2 class="unnumbered" id="section"></h2>
-<p>Next article: <a href="04-run-slurm-array.html">Run <em>many</em>
-vertex-wise linear mixed models</a></p>
+<div id="ref-bates2015" class="csl-entry" role="listitem">
+Bates, Douglas, Martin Mächler, Ben Bolker, and Steve Walker. 2015. <span>“Fitting Linear Mixed-Effects Models Using <span class="nocase">lme4</span>.”</span> <em>Journal of Statistical Software</em> 67 (1): 1–48. <a href="https://doi.org/10.18637/jss.v067.i01" class="external-link">https://doi.org/10.18637/jss.v067.i01</a>.
 </div>
-  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+<div id="ref-bolker_glmmfaq" class="csl-entry" role="listitem">
+<span class="nocase">Bolker, Ben et al.</span> n.d. <em><span>GLMM</span> <span>FAQ</span></em>. Online. <a href="https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html" class="external-link">https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html</a>.
+</div>
+<div id="ref-clark_mixedmodels" class="csl-entry" role="listitem">
+Clark, Michael. n.d. <em>Mixed Models with <span>R</span>: Getting Started with Random Effects</em>. Online book. <a href="https://m-clark.github.io/mixed-models-with-R/" class="external-link">https://m-clark.github.io/mixed-models-with-R/</a>.
+</div>
+<div id="ref-gomes2022" class="csl-entry" role="listitem">
+Gomes, Dylan G. E. 2022. <span>“Should <span>I</span> Use Fixed Effects or Random Effects When <span>I</span> Have Fewer Than Five Levels of a Grouping Factor in a Mixed-Effects Model?”</span> <em>PeerJ</em> 10: e12794. <a href="https://doi.org/10.7717/peerj.12794" class="external-link">https://doi.org/10.7717/peerj.12794</a>.
+</div>
+<div id="ref-hajduk2017" class="csl-entry" role="listitem">
+Hajduk, Gabriela K. 2017. <em>Introduction to Linear Mixed Models</em>. Coding Club tutorial. <a href="https://ourcodingclub.github.io/tutorials/mixed-models/" class="external-link">https://ourcodingclub.github.io/tutorials/mixed-models/</a>.
+</div>
+<div id="ref-hall2022" class="csl-entry" role="listitem">
+Hall, Meghan. 2022. <em>A Beginner’s Introduction to Mixed Effects Models</em>. <a href="https://meghan.rbind.io/blog/2022-06-28-a-beginners-guide-to-mixed-effects-models/" class="external-link">https://meghan.rbind.io/blog/2022-06-28-a-beginners-guide-to-mixed-effects-models/</a>.
+</div>
+<div id="ref-kuznetsova2017" class="csl-entry" role="listitem">
+Kuznetsova, Alexandra, Per B. Brockhoff, and Rune H. B. Christensen. 2017. <span>“<span class="nocase">lmerTest</span> Package: Tests in Linear Mixed Effects Models.”</span> <em>Journal of Statistical Software</em> 82 (13): 1–26. <a href="https://doi.org/10.18637/jss.v082.i13" class="external-link">https://doi.org/10.18637/jss.v082.i13</a>.
+</div>
+<div id="ref-lippert2011" class="csl-entry" role="listitem">
+Lippert, Christoph, Jennifer Listgarten, Ying Liu, Carl M. Kadie, Robert I. Davidson, and David Heckerman. 2011. <span>“<span>FaST</span> Linear Mixed Models for Genome-Wide Association Studies.”</span> <em>Nature Methods</em> 8 (10): 833–35. <a href="https://doi.org/10.1038/nmeth.1681" class="external-link">https://doi.org/10.1038/nmeth.1681</a>.
+</div>
+<div id="ref-luke2017" class="csl-entry" role="listitem">
+Luke, Steven G. 2017. <span>“Evaluating Significance in Linear Mixed-Effects Models in <span>R</span>.”</span> <em>Behavior Research Methods</em> 49 (4): 1494–502. <a href="https://doi.org/10.3758/s13428-016-0809-y" class="external-link">https://doi.org/10.3758/s13428-016-0809-y</a>.
+</div>
+<div id="ref-magnusson2015" class="csl-entry" role="listitem">
+Magnusson, Kristoffer. 2015. <em>Using <span>R</span> and Lme/Lmer to Fit Different Two- and Three-Level Longitudinal Models</em>. R Psychologist. <a href="https://rpsychologist.com/r-guide-longitudinal-lme-lmer" class="external-link">https://rpsychologist.com/r-guide-longitudinal-lme-lmer</a>.
+</div>
+<div id="ref-pinheiro2000" class="csl-entry" role="listitem">
+Pinheiro, José C., and Douglas M. Bates. 2000. <em>Mixed-Effects Models in <span>S</span> and <span>S-PLUS</span></em>. Springer. <a href="https://doi.org/10.1007/b98882" class="external-link">https://doi.org/10.1007/b98882</a>.
+</div>
+</div>
+<hr>
+<p>Next article: <a href="04-run-slurm-array.html">Run <em>many</em> vertex-wise linear mixed models</a></p>
+</section><script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'light-border',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config);
+    }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script></main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
 </div>
-
 
 
     <footer><div class="pkgdown-footer-left">

@@ -15,7 +15,7 @@ Let’s see how to get there. First, load the package:
 ``` r
 
 library(verywise)
-#> Loaded verywise 1.3.10
+#> Loaded verywise 1.4.0
 ```
 
 Now, decide what data you want to generate. In this (small) example, I
@@ -24,13 +24,13 @@ will simulate a dataset with 250 subjects, who belong to two cohorts
 sessions (`"01"` and `"02"`).
 
 These subjects are on average 10 years old at baseline (i.e. at session
-`"01"`) and then attendend session `"02"` after 4 years (on average). I
+`"01"`) and then attended session `"02"` after 4 years (on average). I
 also simulate their sex (50% males) and wisdom (mean = 0 and SD = 1),
 which also increases by 1 SD on average over time (i.e., between
 sessions).
 
-On the brain side, i simulate surface `"area"` maps across both
-hemispheres a. The resolution of these fake surface maps is 163842
+On the brain side, I simulate surface `"area"` maps for both
+hemispheres. The resolution of these fake surface maps is 163842
 vertices (corresponding to the most detailed FreeSurfer template
 `"fsaverage"`). The mean area is 2.5 (SD = 0.5)
 
@@ -38,7 +38,6 @@ I also inject a few associations between my covariates and surface area
 in my favorite regions from the Desikan-Killiany atlas.
 
 ``` r
-
 
 data_structure <- list(
       cohort1 = list(sessions = c("01", "02"), n_subjects = 100),
@@ -53,7 +52,7 @@ change <- list(
   age = c(mean=4, sd=0.5),
   wisdom = c(mean = 1, sd = 0.5))
 
-roi_associations < list(
+roi_associations <- list(
   temporalpole = c(age = 1.3, sex = 0.5), 
   entorhinal = c(age = 0.9), 
   frontalpole = c(wisdom = 0.7))
@@ -74,7 +73,8 @@ This should give you everything you need to play around with `verywise`
 model fitting. If you do run a model using this data now, you should be
 able to recover an association with age located in two clusters
 (perfectly overlapping with the temporalpole and entorhinal regions),
-same goes for sex and age. How *neat*.
+one with sex in the temporal pole, and one with wisdom in the frontal
+pole. How *neat*.
 
 Under the hood,
 [`simulate_longit_dataset()`](https://seredef.github.io/verywise/reference/simulate_longit_dataset.md)
@@ -93,7 +93,7 @@ one of the two data sources.
 If you have a phenotype dataset already, but you are waiting for the
 FreeSurfer data to cook.
 
-In this case the phenotype data is ready and stored in a CSV file
+In this case the phenotype data is ready and stored in an RDS file
 located at `"path/to/my_phenotype_data.rds"`. This dataset should be in
 long format and it should contain, a “folder_id” variable as well as the
 the two variables “good_variable” and “bad_variable” that I am going to
@@ -103,10 +103,9 @@ The following code will simulate left hemisphere thickness maps,
 smoothed at `10mm` FWHM, with an overall mean of `6.5` (mm thickness)
 and a standard deviation of `1.5`. This time, to save us some time, I
 will use a smaller surface template (`"fsaverage3"`), which has only
-`40962` vertices in total.
+`642` vertices per hemisphere.
 
 ``` r
-
 
 phenotype_data <- readRDS("path/to/my_phenotype_data.rds")
 
@@ -183,7 +182,7 @@ for (hemi in c('rh','lh')) {
 }
 ```
 
-## 
+------------------------------------------------------------------------
 
 Next article: [Run a vertex-wise linear mixed
 model](https://seredef.github.io/verywise/articles/03-run-vw-lmm.md)

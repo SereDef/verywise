@@ -12,6 +12,8 @@ terms without pre-computing the difference outside R.
 
 ``` r
 plot_vw_diff(
+  a = NULL,
+  b = NULL,
   lh_a = NULL,
   lh_b = NULL,
   rh_a = NULL,
@@ -25,11 +27,19 @@ plot_vw_diff(
 
 ## Arguments
 
+- a, b:
+
+  The two maps, each a `list(lh = , rh = )` of numeric vectors or `.mgh`
+  file paths (e.g. one element of
+  [`get_maps()`](https://seredef.github.io/verywise/reference/get_maps.md)),
+  or a single vector or path. See
+  [`vw_diff()`](https://seredef.github.io/verywise/reference/vw_diff.md).
+
 - lh_a, lh_b:
 
-  Left-hemisphere map: numeric vector or path to an MGH/GII file. Both
-  must have the same length / vertex count. Pass `NULL` to omit the left
-  hemisphere entirely.
+  Alternatively, the left-hemisphere maps: numeric vectors or paths to
+  `.mgh` files. Both must have the same length / vertex count. Pass
+  `NULL` to omit the left hemisphere entirely.
 
 - rh_a, rh_b:
 
@@ -52,15 +62,16 @@ plot_vw_diff(
 
   Additional arguments forwarded to
   [`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md),
-  e.g. `roi_outline`, `views`, `cmap`, `vmin`, `vmax`, `colorbar`,
-  `colorbar_label`, `title`, `to_file`, `dpi`, `fs_home`, `fs_template.`
+  e.g. `surface`, `roi_outline`, `views`, `cmap`, `vmin`, `vmax`,
+  `colorbar`, `colorbar_label`, `title`, `to_file`, `dpi`, `fs_home`,
+  `fs_template`.
 
 ## Value
 
 Invisibly: the output of
-[`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md)
-— the temp HTML file path (interactive mode) or `to_file` path (static
-PNG mode). Called primarily for its side-effect of opening or saving the
+[`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md) -
+the temp HTML file path (interactive mode) or `to_file` path (static PNG
+mode). Called primarily for its side-effect of opening or saving the
 figure.
 
 ## See also
@@ -80,6 +91,11 @@ plot_vw_diff(
   label_a = "Term 1", label_b = "Term 2",
   cmap = "RdBu_r"
 )
+
+# Two models found with get_maps()
+aic <- get_maps("path/to", "aic", model = c("model1", "model2"),
+                measure = "area")
+plot_vw_diff(aic$model1, aic$model2, label_a = "model1", label_b = "model2")
 
 # Two MGH files, left hemisphere only
 plot_vw_diff(

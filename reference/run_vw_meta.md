@@ -52,6 +52,12 @@ run_vw_meta(
 - study_names:
 
   Character vector of study names (must match the length of `res_dirs`).
+  Meta-analysis combines the results of separate studies, whereas the
+  federated pipelines
+  ([`run_vw_fed_local()`](https://seredef.github.io/verywise/reference/run_vw_fed_local.md),
+  [`run_vw_fed_aggr()`](https://seredef.github.io/verywise/reference/run_vw_fed_aggr.md))
+  fit one model across sites: hence `study_names` here and
+  `site_name(s)` there.
 
 - study_weights:
 
@@ -72,7 +78,8 @@ run_vw_meta(
 - res_dirs:
 
   Character vector. Path to the directories containing vertex-wise
-  result files (`*.mgh`) of each study.
+  result files (`*.mgh`) of each study (one per study: hence not
+  `subj_dir`, which points to FreeSurfer subject directories).
 
 - outp_dir:
 
@@ -92,10 +99,12 @@ run_vw_meta(
     Requires the pre-computed simulation tables that FreeSurfer only
     ships for `fs_template = "fsaverage"`.
 
-  - `"rft"` = Gaussian random field theory cluster correction. Same
-    cluster-level family-wise control as `"mcz"`, but derived
-    analytically from the estimated smoothness, so it needs no
-    simulation tables and works at **any** `fs_template`.
+  - `"rft"` = Gaussian random field theory cluster correction. Tests the
+    same cluster-level hypothesis as `"mcz"`, with an analytical
+    approximation based on the estimated smoothness instead of a
+    simulation, so it needs no tables and runs at **any** `fs_template`.
+    The approximation needs a smoothness well above the vertex spacing,
+    so results on coarse templates are exploratory.
 
   - `"fdr"` = Benjamini-Hochberg false discovery rate. Controls the FDR
     at the **vertex** level.
@@ -104,7 +113,7 @@ run_vw_meta(
   null, which is only affordable in
   [`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md).
   See the section below, and
-  `vignette("09-multiple-testing-correction")` for how to choose.
+  `vignette("11-multiple-testing-correction")` for how to choose.
 
 - fs_template:
 
@@ -247,8 +256,7 @@ of thousands of optimizer runs per permutation.
 For repeated measures, observations are also not freely exchangeable.
 [`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
 handles that with restricted permutation, shuffling within and between
-the exchangeability blocks its grouping factor induces (see
-[`vw_perm_blocks()`](https://seredef.github.io/verywise/reference/vw_perm_blocks.md)).
+the exchangeability blocks its grouping factor induces.
 
 **Why the cluster-wise methods are restricted in two pipelines.**
 [`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md)
@@ -260,19 +268,69 @@ data, so it cannot *estimate* a smoothness: no site fits a model
 locally, so the residuals `mris_fwhm` measures are never computed
 anywhere. It accepts one through its `fwhm` argument instead, and then
 corrects clusters normally. Nothing can be permuted there either way,
-which is why `"tfce"` stays out (see `MTC_TFCE_SUPPORT`).
+which is why `"tfce"` stays out.
 
 **Why `"mcz"` is not always available in practice.** It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for `fsaverage`. At a
 lower-resolution `fs_template` there is nothing to look up, so
-`verywise` falls back to `"rft"`, which derives the same cluster-level
-inference analytically and needs no tables. The substitution is reported
+`verywise` falls back to `"rft"`, which tests the same cluster-wise
+hypothesis with a Gaussian random field approximation instead of a
+simulation. The approximation needs a smoothness (FWHM) well above the
+vertex spacing (about 0.7 mm at `fsaverage`, 1.5 at `fsaverage6`, 2.9 at
+`fsaverage5`, 5.7 at `fsaverage4` and 10.6 at `fsaverage3`), so results
+on the coarsest templates are exploratory. The substitution is reported
 at runtime, and the outputs name the method that actually ran
 (`rft_clust`, `*.grf.*`, and `multiple_testing_correction` in the model
 summary).
 
-See `vignette("09-multiple-testing-correction")` for how to choose
+**Choosing the cluster-forming threshold.** The Monte Carlo and random
+field methods assume a Gaussian spatial autocorrelation. In Greve &
+Fischl (2018) they kept the false positive rate near 5% for thickness
+and volume with a cluster-forming threshold of p \< 0.001
+(`mcz_thr = 30`), or p \< 0.005 with FWHM \> 10 mm. For surface area
+they needed both p \< 0.001 and FWHM \> 10 mm; at more liberal
+thresholds the rate rose to 20-30%. Permutation-based correction
+(`"tfce"`) makes no such assumption.
+
+**Smoothness of mixed models.** The smoothness is estimated from the
+marginal residuals, \\y - X\hat\beta\\, which keep the (smooth)
+subject-level deviations. This is what drives the statistic of
+between-subject terms; for within-subject terms it overestimates the
+smoothness, which is conservative.
+
+**Two hemispheres.** Each call analyses one hemisphere. The default
+cluster-wise threshold (`cwp_thr = 0.025`) and the default TFCE
+threshold (`tfce_control(p = 0.025)`) are 0.05 Bonferroni-corrected for
+the two hemispheres. The FDR correction counts the vertices of the
+template's cortex mask, so the number of tests is the same for every
+model.
+
+**What is recorded.** Each correction writes its own maps (see
+`vignette("11-multiple-testing-correction")` for the file names). TFCE
+writes `.tfce.p.mgh`, `.maxt.p.mgh` and `.tfce.sig.ocn.mgh` for the
+terms in `tfce_control(terms = )`, plus the permutation null
+(`.tfce.perm.rds`) with `save_optional_cluster_info = TRUE`. The
+`.model.summary.yml` file reports:
+
+- `multiple_testing_correction`: the corrections actually applied;
+
+- `cluster_correction`: the settings of each cluster-forming method that
+  ran (`mcz`, `rft`, `tfce`);
+
+- `results`: one entry per term, with `coef_summary` and, for each
+  cluster-forming method that ran on that term, `n_<method>_clusters`
+  and (when there are clusters) `<method>_cluster_summary`, one row per
+  cluster. The TFCE rows give the vertex with the largest \|t\| as
+  `peak_id`, and the number of the cluster's vertices that are
+  significant on their own (`maxt.p <= p`) as `n_maxt_sig`. `peak_id` is
+  numbered from 0, as in FreeSurfer, for every method.
+
+See `vignette("11-multiple-testing-correction")` for how to choose
 between them.
+
+Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based
+anatomical analysis. *NeuroImage*, 171, 6-14.
+[doi:10.1016/j.neuroimage.2017.12.072](https://doi.org/10.1016/j.neuroimage.2017.12.072)
 
 ## See also
 

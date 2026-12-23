@@ -7,12 +7,24 @@ at one arbitrary cluster-forming threshold.
 \$\$TFCE(v) = \int e(h)^E \\ h^H \\ dh\$\$
 
 where \\e(h)\\ is the size of the cluster containing vertex \\v\\ when
-the map is thresholded at height \\h\\.
+the map is thresholded at height \\h\\. The size is a number of
+vertices, not a surface area (PALM uses the area). This does not affect
+the validity of the permutation test, but it makes clusters in densely
+sampled regions of the template mesh count a little more.
 
 ## Usage
 
 ``` r
-vw_tfce(stat, edges, n_verts = length(stat), E = 1, H = 2, dh, tail = 2)
+vw_tfce(
+  stat,
+  edges,
+  n_verts = length(stat),
+  E = 1,
+  H = 2,
+  dh = NULL,
+  n_steps = 100,
+  tail = 2
+)
 ```
 
 ## Arguments
@@ -24,7 +36,7 @@ vw_tfce(stat, edges, n_verts = length(stat), E = 1, H = 2, dh, tail = 2)
 - edges:
 
   Two-column integer matrix of mesh edges, see
-  [`vw_mesh_edges()`](https://seredef.github.io/verywise/reference/vw_mesh_edges.md).
+  [`get_mesh_edges()`](https://seredef.github.io/verywise/reference/get_mesh_edges.md).
 
 - n_verts:
 
@@ -40,10 +52,15 @@ vw_tfce(stat, edges, n_verts = length(stat), E = 1, H = 2, dh, tail = 2)
 
 - dh:
 
-  Integration step, see
-  [`vw_tfce_dh()`](https://seredef.github.io/verywise/reference/vw_tfce_dh.md).
-  Required: pass the *same* value for the observed and all permuted
-  maps.
+  Integration step (threshold increment). `NULL` (default) uses
+  `max(abs(stat)) / n_steps` of the map itself, as PALM does.
+  Alternatively, a fixed positive number. Either way, apply the same
+  *rule* to the observed map and to every permuted map: the permutation
+  maxima are then exchangeable and the test is exact.
+
+- n_steps:
+
+  Number of integration steps when `dh = NULL`. Default: 100.
 
 - tail:
 
@@ -59,6 +76,11 @@ A numeric vector of length `n_verts`.
 The defaults `E = 1, H = 2` are the convention for surface
 (2-dimensional) data, as opposed to `E = 0.5, H = 2` for 3-dimensional
 volumes.
+
+The default `dh` scales with the map, so TFCE values from different maps
+are integrated over different grids. This is valid for permutation
+inference (the same rule is applied to every map), and the error it adds
+to each map's integral is small with 100 steps.
 
 The `dh` factor is included in the sum, making the result an actual
 approximation of the integral above, so TFCE values are comparable
@@ -81,8 +103,8 @@ localisation in cluster inference. *NeuroImage*, 44(1), 83-98.
 ## See also
 
 [`vw_clusters()`](https://seredef.github.io/verywise/reference/vw_clusters.md),
-[`vw_tfce_correct()`](https://seredef.github.io/verywise/reference/vw_tfce_correct.md),
-[`vw_tfce_control()`](https://seredef.github.io/verywise/reference/vw_tfce_control.md).
+[`tfce_control()`](https://seredef.github.io/verywise/reference/tfce_control.md),
+[`vw_tfce_threshold()`](https://seredef.github.io/verywise/reference/vw_tfce_threshold.md).
 
 ## Author
 
@@ -91,10 +113,10 @@ Serena Defina, 2026.
 ## Examples
 
 ``` r
-edges <- vw_mesh_edges("fsaverage3", "lh", verbose = FALSE)
+edges <- get_mesh_edges("fsaverage3", "lh", verbose = FALSE)
 set.seed(1)
 tmap <- rnorm(642)
-tfce <- vw_tfce(tmap, edges, dh = vw_tfce_dh(tmap))
+tfce <- vw_tfce(tmap, edges)
 range(tfce)
 #> [1] -16.95459  20.31048
 ```

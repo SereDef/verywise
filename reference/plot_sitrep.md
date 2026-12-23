@@ -18,10 +18,9 @@ Invisible `NULL`. Output is printed to the console.
 
 Mirrors the same Python setup as
 [`plot_vw_surf`](https://seredef.github.io/verywise/reference/plot_vw_surf.md):
-calls `py_require()` to ensure the uv environment is ready, then
-`.vw_surf_init_py()` to load `patch_kaleido.py`, and finally runs the
-Python sitrep. If Python cannot be initialised at all, a partial R-side
-sitrep is printed instead.
+calls `py_require()` to ensure the uv environment is ready, then loads
+`patch_kaleido.py`, and finally runs the Python sitrep. If Python cannot
+be initialised at all, a partial R-side sitrep is printed instead.
 
 ## Examples
 

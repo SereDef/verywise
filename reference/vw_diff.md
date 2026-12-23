@@ -1,13 +1,16 @@
 # Compute vertex-wise differences between two maps
 
-Calculates the absolute difference (`a - b`) between two cortical
-surface maps for both the left and right hemispheres. Prints statistical
-summaries of the difference distribution.
+Calculates the difference (`a - b`) between two cortical surface maps,
+for each hemisphere, and prints a summary of it: the distribution of the
+difference and the number of vertices where `a` is lower or higher than
+`b` (by more than each of `cutoffs`).
 
 ## Usage
 
 ``` r
 vw_diff(
+  a = NULL,
+  b = NULL,
   lh_a = NULL,
   lh_b = NULL,
   rh_a = NULL,
@@ -15,39 +18,30 @@ vw_diff(
   label_a = "a",
   label_b = "b",
   cutoffs = 0,
-  digits = 3
-)
-
-vw_diff(
-  lh_a = NULL,
-  lh_b = NULL,
-  rh_a = NULL,
-  rh_b = NULL,
-  label_a = "a",
-  label_b = "b",
-  cutoffs = 0,
-  digits = 3
+  digits = 3,
+  verbose = TRUE
 )
 ```
 
 ## Arguments
 
-- lh_a, lh_b:
+- a, b:
 
-  Left hemisphere data maps (numeric vectors or file paths) to contrast.
+  The two maps. Each is a `list(lh = , rh = )` whose elements are
+  numeric vectors or paths of `.mgh` files (e.g. one element of
+  [`get_maps()`](https://seredef.github.io/verywise/reference/get_maps.md)),
+  or a single vector or path. A single path is assigned to the
+  hemisphere its file name starts with; a single vector is treated as
+  one hemisphere.
 
-- rh_a, rh_b:
+- lh_a, lh_b, rh_a, rh_b:
 
-  Right hemisphere data maps (numeric vectors or file paths) to
-  contrast.
+  Alternatively, the maps one hemisphere at a time (numeric vectors or
+  file paths). Not with `a` and `b`.
 
-- label_a:
+- label_a, label_b:
 
-  Character string representing the name of the first map (`a`).
-
-- label_b:
-
-  Character string representing the name of the second map (`b`).
+  Names of the two maps in the printed summary.
 
 - cutoffs:
 
@@ -62,7 +56,29 @@ vw_diff(
   Integer, number of decimal places for the summary statistics row.
   Default: `3`.
 
+- verbose:
+
+  Logical. Print the summary (default `TRUE`).
+
 ## Value
 
 A named list containing `lh` and `rh` numeric vectors representing the
-calculated differences (`a - b`).
+calculated differences (`a - b`), `NULL` for a hemisphere not given.
+
+## See also
+
+[`plot_vw_diff()`](https://seredef.github.io/verywise/reference/plot_vw_diff.md)
+to draw the difference,
+[`compare_fit()`](https://seredef.github.io/verywise/reference/compare_fit.md)
+to compare the fit of two models, and `vignette("08-inspect-results")`.
+
+## Examples
+
+``` r
+if (FALSE) { # dir.exists("path/to/results")
+aic <- get_maps("path/to/results", "aic", model = c("agesqr", "sexint"),
+                measure = "area")
+vw_diff(aic$agesqr, aic$sexint, label_a = "agesqr", label_b = "sexint",
+        cutoffs = c(0, 2))
+}
+```

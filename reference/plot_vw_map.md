@@ -6,7 +6,7 @@ masking, and renders the result on a standard fsaverage surface via
 [`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md).
 
 Surface maps are loaded directly in R using
-[`load.mgh()`](https://seredef.github.io/verywise/reference/load.mgh.md)
+[`load_mgh()`](https://seredef.github.io/verywise/reference/load_mgh.md)
 without any Python dependency at the file-loading stage. The
 `Python/nilearn` rendering backend is invoked only through
 [`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md).
@@ -74,7 +74,7 @@ plot_vw_map(
   `"tfce < 0.05"` or `"maxt < 0.05"`
 
   :   The permutation-based family-wise error p-values written by
-      `mtc = "tfce"`, from `*.tfce_p.mgh` and `*.maxt_p.mgh`
+      `mtc = "tfce"`, from `*.tfce.p.mgh` and `*.maxt.p.mgh`
       respectively. Note that these are vertex-level, unlike `"cws"`.
 
   Numeric
@@ -96,9 +96,9 @@ plot_vw_map(
 ## Value
 
 Invisibly: the output of
-[`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md)
-— the temp HTML file path (interactive mode) or `to_file` path (static
-PNG mode). Called primarily for its side-effect of opening or saving the
+[`plot_vw_surf()`](https://seredef.github.io/verywise/reference/plot_vw_surf.md) -
+the temp HTML file path (interactive mode) or `to_file` path (static PNG
+mode). Called primarily for its side-effect of opening or saving the
 figure.
 
 ## See also

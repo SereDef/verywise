@@ -1,8 +1,8 @@
-# Run many \`verywise\` analyses in parallel (on SLURM)
+# Run many `verywise` analyses in parallel (on SLURM)
 
 ## Define a job array
 
-The `run_vw_*()"` functions in `verywise` are designed to run **one**
+The `run_vw_*()` functions in `verywise` are designed to run **one**
 vertex-wise analysis: i.e. a single model in one hemisphere.
 
 However, in practice, you are probably interested in both hemispheres,
@@ -164,7 +164,7 @@ will tell the scheduler:
 #SBATCH --job-name=verywise_job_array
 #SBATCH --array=1-12 # 12 models in total (see above)
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=64    # NOTE R limit parallel processes = 124
+#SBATCH --cpus-per-task=64    # NOTE: R allows ~125 parallel workers at most
 #SBATCH --time=1-00:00:00     # 1 day time limit, just to be on the safe side
 #SBATCH --error=logs/analysis_%a
 #SBATCH --output=logs/analysis_%a
@@ -227,8 +227,8 @@ multiple imputation setting (e.g. with 30 datasets). Even with a good
 parallel set up (e.g. I tried this with 64 workers on my hands), you can
 expect such analyses to take a 1 or 2 days to finish running.
 
-Here are a few tricks can help mantaining speed even when scaling up to
-large analysis batches.
+Here are a few tricks that can help maintain speed even when scaling up
+to large analysis batches.
 
 ### Avoid implicit parallelization
 
@@ -254,10 +254,10 @@ export NUMEXPR_NUM_THREADS=1
 
 Using more cores will not always get you faster analyses. Using a very
 large number of cores (e.g. **\> 120**) may instead cause worker startup
-and scheduling issues on some systems (e.g. addionally you may run into
-R parallel processes limits).
+and scheduling issues on some systems (additionally, R itself allows
+only about 125 connections, hence parallel workers).
 
-Internally, verywise spits the job into “chunks” (i.e. groups of
+Internally, verywise splits the job into “chunks” (i.e. groups of
 vertices) that are independently run in parallel. You can further
 optimize the speed of your analyses by picking a smart chunk size:
 e.g. by splitting the size of your template of choice by the number of
@@ -313,24 +313,42 @@ useful for:
 Once the model behaves as expected, rerun the final analysis on the
 high-resolution`fsaverage` template.
 
-### Use `lmm_control` with `calc.derivs = FALSE`
+### Derivative checks are off by default
 
-You may cut ~20% computation time by disabling derivative calculations
-through `lmm_control = lmerControl(calc.derivs = FALSE)`, but this is
-usually better left for later-stage analyses once you are already
-confident that the model behaves well.
+[`run_vw_lmm()`](https://seredef.github.io/verywise/reference/run_vw_lmm.md),
+[`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md)
+and
+[`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md)
+use `lmm_control = lmerControl(calc.derivs = FALSE)` by default. This
+skips the finite-difference gradient and Hessian computed after each fit
+to double-check convergence, which saves time without changing the
+estimates or their standard errors.
 
 During model development, diagnostics are often more valuable than a
-speed-up. See [this
-article](https://seredef.github.io/verywise/articles/07-model-fit-comparison.md)
+speed-up: consider turning the checks back on with
+`lmm_control = lmerControl()` until you are confident that the model
+behaves well. See [this
+article](https://seredef.github.io/verywise/articles/10-model-fit-comparison.md)
 for more information on model convergence and fit.
 
-### Center and scale continuous predictors.
+### Scale (and center) continuous predictors
 
 Convergence is generally easier when all continuous predictors are on a
-comparable numerical scale. s
+comparable numerical scale. Centering variables can also sometimes be
+helpful for interpretation, as it makes intercepts (and, with random
+slopes, the random-intercept variance and ICC) refer to a meaningful
+value of the predictor.
 
-## 
+### Consider `run_vw_fastlmm()`
 
-Next article: [Inspect and *visualize* verywise
-results](https://seredef.github.io/verywise/articles/05-visualize-results.md)
+If a single random intercept (e.g. `(1 | id)`) describes your design,
+[`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+solves all vertices in closed form and is several times faster than
+[`run_vw_lmm()`](https://seredef.github.io/verywise/reference/run_vw_lmm.md)
+(more so at high resolution and with large samples). See [this
+article](https://seredef.github.io/verywise/articles/03-run-vw-lmm.html#which-engine-should-i-use).
+
+------------------------------------------------------------------------
+
+Next article: [Run vertex-wise linear
+models](https://seredef.github.io/verywise/articles/05-run-vw-lm.md)

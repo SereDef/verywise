@@ -16,7 +16,7 @@ subset_supersubject(
   supsubj_dir,
   supsubj_file,
   folder_ids,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   fs_template = "fsaverage",
   new_supsubj_dir,
   n_cores = 1,
@@ -44,11 +44,12 @@ subset_supersubject(
   Character vector of folder IDs to retain in the new ss matrix. This
   should also be a column in the phenotype dataset.
 
-- error_cutoff:
+- tolerate_surf_not_found:
 
   Integer indicating the maximum number of missing IDs that is allowed
   before the function throws an error. If the number of missing IDs is
-  ` <= error_cutoff `, a warning is issued instead. Default: 20.
+  ` <= tolerate_surf_not_found `, a warning is issued instead. Default:
+  20.
 
 - fs_template:
 
@@ -102,8 +103,8 @@ The function performs the following steps:
 
 3.  Logs missing IDs to `issues.log` in `new_supsubj_dir`.
 
-4.  If the number of missing IDs exceeds `error_cutoff`, stops with an
-    error.
+4.  If the number of missing IDs exceeds `tolerate_surf_not_found`,
+    stops with an error.
 
 5.  Creates a new FBM with only the matching rows, writing it blockwise
     to avoid excessive RAM usage.
@@ -114,3 +115,19 @@ The function performs the following steps:
 ## See also
 
 [build_supersubject](https://seredef.github.io/verywise/reference/build_supersubject.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# Subset a supersubject to a small set of IDs
+subset_supersubject(
+  supsubj_dir = "path/to/original/ss/",
+  supsubj_file = "<hemi>.<measure>.<fsaverage>.supersubject.rds",
+  folder_ids = pheno_data[, "folder_id"],
+  tolerate_surf_not_found = 20,
+  new_supsubj_dir = "path/to/subsetted/ss/",
+  save_rds = TRUE
+)
+} # }
+```

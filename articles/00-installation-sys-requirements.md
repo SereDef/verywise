@@ -11,8 +11,6 @@ from [GitHub](https://github.com/) using either
 [`devtools`](https://devtools.r-lib.org/) (provided these packages are
 already installed on your system).
 
-## 
-
 - using `pak`
 - using `devtools`
 
@@ -36,8 +34,6 @@ if (!requireNamespace("devtools"))
 devtools::install_github("SereDef/verywise")
 ```
 
-## 
-
 This will also download a few other R packages that are needed, so give
 it a teensy-weensy little minute to do its thing.
 
@@ -53,11 +49,13 @@ library(verywise)
 
 In order for `verywise` to run smoothly, you will need:
 
-- **`R`** (version \>= **4.0**) installed.
-- [**FreeSurfer**](https://surfer.nmr.mgh.harvard.edu/) installed.
+- **`R`** (version \>= **4.1**) installed.
+- [**FreeSurfer**](https://surfer.nmr.mgh.harvard.edu/) installed (for
+  cluster-level correction, see [multiple testing correction
+  article](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.md))
 - A **Unix system**: currently, `verywise` works on macOS and on most
-  Linux distributions, but not on Windows. This is because we rely on
-  functions from the FreeSurfer suite which require Unix.
+  Linux distributions, but not on Windows. This is partly because we
+  rely on functions from the FreeSurfer suite which require Unix.
 
 We also highly recommend to:
 
@@ -72,7 +70,8 @@ We also highly recommend to:
   article.
 - Run your analysis using a multi-core machine, as `verywise` is
   especially designed to take advantage of parallel processing to speed
-  up computations.
+  up computations (more information
+  [here](https://seredef.github.io/verywise/articles/04-run-slurm-array.md))
 
 ### Installing and setting up FreeSurfer
 
@@ -97,7 +96,7 @@ source $FREESURFER_HOME/SetUpFreeSurfer.sh
 export SUBJECTS_DIR=/path/to/subjects_directory
 ```
 
-## 
+------------------------------------------------------------------------
 
 Next article: [Preparing your data for
 `verywise`](https://seredef.github.io/verywise/articles/01-format-data.md)

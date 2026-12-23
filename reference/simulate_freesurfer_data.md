@@ -64,8 +64,7 @@ simulate_freesurfer_data(
   with their first level as the reference, so the coefficient is the
   difference between the two groups (e.g. `c(sex = 0.5)` for a factor
   with levels `c("Male", "Female")` simulates females having a 0.5
-  higher value than males). See
-  [`as_numeric_predictor()`](https://seredef.github.io/verywise/reference/as_numeric_predictor.md).
+  higher value than males).
 
 - simulate_other_rois:
 
@@ -159,7 +158,7 @@ simulate_freesurfer_data(
   path = 'path/to/simulated_brains',
   pheno = pheno,
   roi_associations = list(temporalpole = c(age = 0.3)),
-  hemi = "both"
+  hemi = "lh"
 )
 }
 ```

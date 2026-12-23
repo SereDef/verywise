@@ -4,10 +4,9 @@ This is the main function for conducting vertex-wise linear mixed model
 analyses on brain surface metrics. It will first check use inputs,
 prepare the phenotype data(list) and the brain (outcome) data, then it
 will fit a linear mixed model at each vertex of the specified hemisphere
-using the
-[`refit_lmm()`](https://seredef.github.io/verywise/reference/refit_lmm.md)
-function, extract key statistics and perform multiple testing
-correction.
+(updating a model compiled once with
+[`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html)), extract key
+statistics and perform multiple testing correction.
 
 The function supports analysis of both single and multiple imputed
 datasets. It also automatically handles cortical masking, and provides
@@ -124,11 +123,18 @@ run_vw_lmm(
 
 - weights:
 
-  Optional string or numeric vector of weights for the linear mixed
-  model. You can use this argument to specify inverse-probability
-  weights. If this is a string, the function look for a column with that
-  name in the phenotype data. Note that these are not normalized or
-  standardized in any way. Default: `NULL` (no weights).
+  Optional string (the name of a column in the phenotype data) or
+  numeric vector of observation weights, passed to
+  [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) as they are
+  (not normalised). In lme4 these are **precision** weights: an
+  observation with weight 2 has half the residual variance. They are not
+  sampling or inverse-probability weights (IPW): with IPW, `lmer()` does
+  not solve the weighted estimating equations, and estimates of
+  between-subject effects stay biased. For IPW use
+  [`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+  with participant-level weights; visit-level (dropout) weights are not
+  supported (see the article on weights and missing data). Default:
+  `NULL` (no weights).
 
 - lmm_control:
 
@@ -137,7 +143,18 @@ run_vw_lmm(
   containing control parameters to be passed to
   [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) (e.g.
   optimizer choice, convergence criteria, see the `?lmerControl`
-  documentation for details. Default: (uses default settings).
+  documentation for details. Default:
+  `lme4::lmerControl(calc.derivs = FALSE)`, which skips the (slow)
+  finite-difference gradient and Hessian computed after the optimiser
+  has finished. This does not change the estimates or their standard
+  errors (for linear mixed models these do not use the Hessian), and
+  singular fits and non-zero optimiser return codes are still logged in
+  `.issues.log`. What is lost are lme4's "failed to converge
+  (max\|grad\|...)" and "nearly unidentifiable" warnings. These are
+  often false positives at large sample sizes, but while tuning a model
+  it is worth fitting a few vertices (or an ROI) with
+  [`lme4::lmerControl()`](https://rdrr.io/pkg/lme4/man/lmerControl.html)
+  to check them.
 
 - REML:
 
@@ -172,10 +189,12 @@ run_vw_lmm(
     Requires the pre-computed simulation tables that FreeSurfer only
     ships for `fs_template = "fsaverage"`.
 
-  - `"rft"` = Gaussian random field theory cluster correction. Same
-    cluster-level family-wise control as `"mcz"`, but derived
-    analytically from the estimated smoothness, so it needs no
-    simulation tables and works at **any** `fs_template`.
+  - `"rft"` = Gaussian random field theory cluster correction. Tests the
+    same cluster-level hypothesis as `"mcz"`, with an analytical
+    approximation based on the estimated smoothness instead of a
+    simulation, so it needs no tables and runs at **any** `fs_template`.
+    The approximation needs a smoothness well above the vertex spacing,
+    so results on coarse templates are exploratory.
 
   - `"fdr"` = Benjamini-Hochberg false discovery rate. Controls the FDR
     at the **vertex** level.
@@ -184,7 +203,7 @@ run_vw_lmm(
   null, which is only affordable in
   [`run_vw_lm()`](https://seredef.github.io/verywise/reference/run_vw_lm.md).
   See the section below, and
-  `vignette("09-multiple-testing-correction")` for how to choose.
+  `vignette("11-multiple-testing-correction")` for how to choose.
 
 - FS_HOME:
 
@@ -249,9 +268,13 @@ run_vw_lmm(
 
 - save_cov:
 
-  Character vector of two fixed effect term names of `NULL`. When
+  Character vector of two fixed effect term names or `NULL`. When
   specified, the covariance between the two terms is extracted and saved
-  for later analysis (e.g. simple slopes).
+  (`<hemi>.<measure>.cov.mgh`, with the two terms recorded in the model
+  summary), for later analysis:
+  [`vw_contrast()`](https://seredef.github.io/verywise/reference/vw_contrast.md)
+  uses it to test the difference between the two terms, and it is what
+  simple slopes need.
 
 - verbose:
 
@@ -260,10 +283,30 @@ run_vw_lmm(
 
 ## Value
 
-A list of file-backed matrices
+A named list of file-backed matrices
 ([bigstatsr::FBM](https://privefl.github.io/bigstatsr/reference/FBM-class.html)
-objects) containing pooled coefficients, SEs, t- and p- values and
-residuals. Results are also automatically saved to disk in .mgh format.
+objects), also written to disk as `.mgh` maps:
+
+- `coef`, `se`, `p`:
+
+  Pooled estimates, standard errors and p-values, one row per
+  fixed-effect term (`stack<i>` in the file names, see
+  `stack_names.txt`).
+
+- `mfit`:
+
+  Fit statistics, one row each, in this order: singular fit (0/1,
+  `.singular.mgh`), AIC (`.aic.mgh`), conditional R\\^2\\ (`.r2c.mgh`),
+  marginal R\\^2\\ (`.r2m.mgh`), then one ICC per random-effect term
+  (`.icc1.mgh`, ...). Averaged across imputed datasets.
+
+- `resid`:
+
+  Marginal residuals \\y - X\hat\beta\\, one row per observation
+  (averaged across imputed datasets), used to estimate the smoothness.
+
+plus the results of the requested multiple testing correction(s) (e.g.
+`mcz_clust`).
 
 ## Details
 
@@ -297,13 +340,29 @@ should be a brain surface metric among:
 **Statistical Approach:** The function uses
 [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) for
 mixed-effects modeling, enabling analysis of longitudinal and
-hierarchical data. P-values are computed using the t-as-z approximation,
-with cluster-wise correction applied using FreeSurfer's Monte Carlo
-simulation approach.
+hierarchical data. The model is built once and re-optimised at every
+vertex: variance components and fixed effects are fully re-estimated
+each time, and all of `lmm_control` is honoured. Fixed effects are
+tested with Wald t statistics on the residual degrees of freedom of the
+model
+([`stats::df.residual()`](https://rdrr.io/r/stats/df.residual.html), as
+`mice` does), combined into the Barnard-Rubin degrees of freedom when
+imputed datasets are pooled. This is not a Satterthwaite or
+Kenward-Roger correction, so p-values are somewhat liberal in small
+samples (Luke, 2017). The smoothness used by the cluster-wise correction
+is estimated from the *marginal* residuals, \\y - X\hat\beta\\, see the
+multiple testing correction section.
 
 **Multiple Imputation:** The function automatically detects and handles
 multiple imputed datasets (created with `mice` or similar packages),
-pooling results according to Rubin's rules.
+pooling results according to Rubin's rules. Fit statistics (e.g. AIC,
+R\\^2\\) and residuals are averaged across imputed datasets. The
+averaged AIC is a descriptive summary, not a formal model comparison:
+its penalty does not account for the missing information. To compare a
+few candidate models formally, use pooled Wald or likelihood-ratio tests
+(e.g. [`mice::D1()`](https://amices.org/mice/reference/D1.html),
+[`mice::D3()`](https://amices.org/mice/reference/D3.html)) on a region
+of interest or peak vertex.
 
 **Parallel processing:** The `verywise` package employs a carefully
 designed parallelization strategy to maximize computational efficiency
@@ -382,8 +441,7 @@ of thousands of optimizer runs per permutation.
 For repeated measures, observations are also not freely exchangeable.
 [`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
 handles that with restricted permutation, shuffling within and between
-the exchangeability blocks its grouping factor induces (see
-[`vw_perm_blocks()`](https://seredef.github.io/verywise/reference/vw_perm_blocks.md)).
+the exchangeability blocks its grouping factor induces.
 
 **Why the cluster-wise methods are restricted in two pipelines.**
 [`run_voxw_lmm()`](https://seredef.github.io/verywise/reference/run_voxw_lmm.md)
@@ -395,27 +453,104 @@ data, so it cannot *estimate* a smoothness: no site fits a model
 locally, so the residuals `mris_fwhm` measures are never computed
 anywhere. It accepts one through its `fwhm` argument instead, and then
 corrects clusters normally. Nothing can be permuted there either way,
-which is why `"tfce"` stays out (see `MTC_TFCE_SUPPORT`).
+which is why `"tfce"` stays out.
 
 **Why `"mcz"` is not always available in practice.** It needs the Monte
 Carlo simulation tables that FreeSurfer only ships for `fsaverage`. At a
 lower-resolution `fs_template` there is nothing to look up, so
-`verywise` falls back to `"rft"`, which derives the same cluster-level
-inference analytically and needs no tables. The substitution is reported
+`verywise` falls back to `"rft"`, which tests the same cluster-wise
+hypothesis with a Gaussian random field approximation instead of a
+simulation. The approximation needs a smoothness (FWHM) well above the
+vertex spacing (about 0.7 mm at `fsaverage`, 1.5 at `fsaverage6`, 2.9 at
+`fsaverage5`, 5.7 at `fsaverage4` and 10.6 at `fsaverage3`), so results
+on the coarsest templates are exploratory. The substitution is reported
 at runtime, and the outputs name the method that actually ran
 (`rft_clust`, `*.grf.*`, and `multiple_testing_correction` in the model
 summary).
 
-See `vignette("09-multiple-testing-correction")` for how to choose
+**Choosing the cluster-forming threshold.** The Monte Carlo and random
+field methods assume a Gaussian spatial autocorrelation. In Greve &
+Fischl (2018) they kept the false positive rate near 5% for thickness
+and volume with a cluster-forming threshold of p \< 0.001
+(`mcz_thr = 30`), or p \< 0.005 with FWHM \> 10 mm. For surface area
+they needed both p \< 0.001 and FWHM \> 10 mm; at more liberal
+thresholds the rate rose to 20-30%. Permutation-based correction
+(`"tfce"`) makes no such assumption.
+
+**Smoothness of mixed models.** The smoothness is estimated from the
+marginal residuals, \\y - X\hat\beta\\, which keep the (smooth)
+subject-level deviations. This is what drives the statistic of
+between-subject terms; for within-subject terms it overestimates the
+smoothness, which is conservative.
+
+**Two hemispheres.** Each call analyses one hemisphere. The default
+cluster-wise threshold (`cwp_thr = 0.025`) and the default TFCE
+threshold (`tfce_control(p = 0.025)`) are 0.05 Bonferroni-corrected for
+the two hemispheres. The FDR correction counts the vertices of the
+template's cortex mask, so the number of tests is the same for every
+model.
+
+**What is recorded.** Each correction writes its own maps (see
+`vignette("11-multiple-testing-correction")` for the file names). TFCE
+writes `.tfce.p.mgh`, `.maxt.p.mgh` and `.tfce.sig.ocn.mgh` for the
+terms in `tfce_control(terms = )`, plus the permutation null
+(`.tfce.perm.rds`) with `save_optional_cluster_info = TRUE`. The
+`.model.summary.yml` file reports:
+
+- `multiple_testing_correction`: the corrections actually applied;
+
+- `cluster_correction`: the settings of each cluster-forming method that
+  ran (`mcz`, `rft`, `tfce`);
+
+- `results`: one entry per term, with `coef_summary` and, for each
+  cluster-forming method that ran on that term, `n_<method>_clusters`
+  and (when there are clusters) `<method>_cluster_summary`, one row per
+  cluster. The TFCE rows give the vertex with the largest \|t\| as
+  `peak_id`, and the number of the cluster's vertices that are
+  significant on their own (`maxt.p <= p`) as `n_maxt_sig`. `peak_id` is
+  numbered from 0, as in FreeSurfer, for every method.
+
+See `vignette("11-multiple-testing-correction")` for how to choose
 between them.
+
+Greve, D.N. & Fischl, B. (2018). False positive rates in surface-based
+anatomical analysis. *NeuroImage*, 171, 6-14.
+[doi:10.1016/j.neuroimage.2017.12.072](https://doi.org/10.1016/j.neuroimage.2017.12.072)
+
+## References
+
+Luke, S.G. (2017). Evaluating significance in linear mixed-effects
+models in R. *Behavior Research Methods*, 49(4), 1494-1502.
+[doi:10.3758/s13428-016-0809-y](https://doi.org/10.3758/s13428-016-0809-y)
+
+Barnard, J. & Rubin, D.B. (1999). Small-sample degrees of freedom with
+multiple imputation. *Biometrika*, 86(4), 948-955.
+[doi:10.1093/biomet/86.4.948](https://doi.org/10.1093/biomet/86.4.948)
 
 ## See also
 
-[`single_lmm()`](https://seredef.github.io/verywise/reference/single_lmm.md)
-for single-vertex modeling,
+[`run_vw_slowlmm()`](https://seredef.github.io/verywise/reference/run_vw_slowlmm.md),
+which builds the model from scratch at every vertex,
+[`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+for a closed-form random-intercept model, and
 `vignette("03-run-vw-lmm", package = "verywise")` for detailed usage
 examples.
 
 ## Author
 
 Serena Defina, 2024.
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+# Basic cortical thickness analysis
+results <- run_vw_lmm(
+  formula = vw_thickness ~ age + sex + site + (1|participant_id),
+  pheno = "path/to/phentype/data", # or data.frame object
+  subj_dir = "/path/to/freesurfer/subjects",
+  outp_dir = "/path/to/output",
+  hemi = "lh",
+  n_cores = 4)
+} # }
+```

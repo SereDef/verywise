@@ -42,6 +42,6 @@ if (FALSE) { # \dontrun{
 # Suppose outp_dir contains:
 #   XtY.rds, XtY.bk, psumsY.rds, psums.bk, static.rds
 compress_local(outp_dir = "path/to/site_outputs", site_name = "siteA")
-# Creates "siteA.tar.gz" in the current working directory.
+# Creates "siteA.tar.gz" in `outp_dir`.
 } # }
 ```

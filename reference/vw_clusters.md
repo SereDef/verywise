@@ -21,7 +21,7 @@ vw_clusters(x, edges, n_verts = length(x))
 - edges:
 
   Two-column integer matrix of mesh edges, see
-  [`vw_mesh_edges()`](https://seredef.github.io/verywise/reference/vw_mesh_edges.md).
+  [`get_mesh_edges()`](https://seredef.github.io/verywise/reference/get_mesh_edges.md).
 
 - n_verts:
 
@@ -69,7 +69,7 @@ in-mask vertices.
 ## See also
 
 [`vw_tfce()`](https://seredef.github.io/verywise/reference/vw_tfce.md),
-[`vw_mesh_edges()`](https://seredef.github.io/verywise/reference/vw_mesh_edges.md).
+[`get_mesh_edges()`](https://seredef.github.io/verywise/reference/get_mesh_edges.md).
 
 ## Author
 

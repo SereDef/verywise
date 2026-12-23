@@ -1,6 +1,7 @@
 # Running vertex-wise linear mixed models
 
-> **Warning**  
+> **Warning**
+>
 > `verywise` lets you run vertex-wise analyses however you want to. For
 > example, you can add interactions and splines / polynomials to your
 > models, as many random intercept and slopes as your heart desires…,
@@ -8,74 +9,140 @@
 > time for. Remember: this software is just a tool, and it is up to you
 > to use it sensibly.
 
-With your set-up and data ready, it is finally time to use some
-`verywise` functionality.
+With your set-up and data ready[^1], it is finally time to use some
+`verywise` functionality. In this article we’ll cover the superstar of
+this package: **linear mixed models**
 
-In this article we’ll cover **linear mixed models**, but first, you’ll
-need to load the package into your R session:
+## *Wait, what is a linear mixed model again?*
+
+A linear mixed model (LMM) is a **multilevel** regression technique,
+that is especially useful when observations are *clustered* (e.g. across
+neuroimaging sites) or *repeated* (across time).
+
+In a nutshell, an LMM includes both ***fixed effects*** (parameters
+associated with the entire population) and ***random effects***
+(parameters that vary across groups, such as subjects or sites).
+
+Later in this tutorial, a few important considerations for building and
+interpreting LMMs are highlighted. For a gentle introduction to the
+theory, Clark ([n.d.](#ref-clark_mixedmodels)), Hajduk
+([2017](#ref-hajduk2017)) or Hall ([2022](#ref-hall2022)) are very nice
+resources; for the full story, see Pinheiro and Bates
+([2000](#ref-pinheiro2000)), Bates et al. ([2015](#ref-bates2015)) and
+the Bolker et al. ([n.d.](#ref-bolker_glmmfaq)) (more specific to
+`lme4`).
+
+## Run a vertex-wise linear mixed model
+
+`verywise` provides three functions that fit a linear mixed model to
+each vertex on a brain surface. These are three engines for the same
+model: two of them are very close cousins, the third one trades
+flexibility for speed.
+
+| function | how it fits | random effects | `mtc = "tfce"`[^2] |
+|----|----|----|----|
+| `run_vw_slowlmm` | [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) per vertex (built from scratch each time) | anything `lme4` accepts | no |
+| `run_vw_lmm` | a [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) model is set up once, and “refitted” at each vertex | anything `lme4` accepts | no |
+| `run_vw_fastlmm` | closed form, vectorized over vertices | **1 random intercept only** | **yes** |
+
+> Note: `run_vw_lmm` also has a small brother `run_voxw_lmm` for running
+> the same model on an arbitrary matrix of datapoints (e.g. voxel data;
+> experimental).
+
+> **Which engine should I use?**
+>
+> - **One random intercept?** `run_vw_fastlmm`. It is much quicker, and
+>   agrees with `lme4` to acceptable precision (see [their
+>   comparison](#lmm-engine-comparison) below), and is the only
+>   mixed-model pipeline that offers threshold-free cluster enhancement
+>   (TFCE).
+> - **Random slopes, or nested / crossed effects?** `run_vw_lmm`.
+> - **A vertex (or a whole run) looks odd?** Double-check with
+>   `run_vw_slowlmm`, the reference implementation.
+
+Let’s demonstrate a simple (and probably most common) example of a mixed
+model, , but first, you’ll need to load the package into your R session:
 
 ``` r
 
 library(verywise)
 ```
 
-## *Wait, what is a linear mixed model again?*
-
-A linear mixed model (LMM) is a **multilevel regression** technique,
-that is especially useful when observations are *clustered* (e.g. across
-neuroimaging sites) or *repeated* (across time).
-
-In a nutshell, a LMM includes both ***fixed effects*** (parameters
-associated with the entire population) and ***random effects***
-(parameters that vary across groups, such as subjects or sites).
-
-Later in this tutorial, a few important considerations for building and
-interpreting LMMs are highlighted. If you want to learn more about the
-theory behind this technique, check out the resources at the end of this
-article.
-
-## Run a vertex-wise linear mixed model
-
-One of the core functions in the `verywise` package is `run_vw_lmm`
-which fits a linear mixed model to each vertex on the brain surface.
-
-> Note: `run_vw_lmm` has a small brother `run_voxw_lmm` for running the
-> same model to an arbitrary matrix of datapoints (e.g. voxel data)
-
-Let’s demonstrate a simple (and probably most common) example of a mixed
-model, in which a single grouping factor (participants) is modelled as a
-random intercept:
+- `run_vw_lmm` (or `run_vw_slowlmm`)
+- `run_vw_fastlmm`
 
 ``` r
 
-# Run a vertex-wise linear mixed model
-run_vw_lmm(
-  formula = vw_thickness ~ sex * age + site + (1 | id), # model formula
-  pheno = "path/to/phenotype/data.rds",                 # or an R object already in memory
-  subj_dir = "/path/to/freesurfer/subjects",            # Pre-processed brain data location
-  outp_dir = "/path/to/output",                         # Where you want to store results
-  hemi = "lh",                                          # (default) or "rh": which hemisphere
-  n_cores = 4                                           # number of cores for parallel processing
+run_vw_lmm(  # or run_vw_slowlmm(
+  formula = vw_thickness ~ sex * age + (1 | id/site), # model formula
+  pheno = "path/to/phenotype/data.rds",        # or an R object already in memory
+  subj_dir = "/path/to/freesurfer/subjects",   # pre-processed brain data location
+  outp_dir = "/path/to/output",                # where you want to store results
+  hemi = "lh",                                 # (default) or "rh": which hemisphere
+  n_cores = 4,                                 # number of cores for parallel processing
+  mtc = "mcz"                                  # multiple testing correction = FreeSurfer MonteCarlo
 )
 ```
 
-The function first validates all inputs, then runs
-[`lme4::lmer`](https://rdrr.io/pkg/lme4/man/lmer.html) on every vertex
-in the selected hemisphere. Results are written to `outp_dir` (see
-[Output structure](#output-structure)).
+The two fit **the same model**, with the same optimizer and
+`lmm_control` settings. But `run_vw_slowlmm` calls
+[`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) at every
+vertex, whereas `run_vw_lmm` builds the model (formula parsing, design
+and random-effect matrices) **once**, and at each vertex only swaps in
+the new outcome and re-runs the optimizer, starting from the variance
+parameters of the first fit.
 
-The key parameters are described in the following sections.
+The speed-up is largest for random intercepts and smaller for random
+slopes or in very large samples, where the optimizer dominates the cost.
+The two agree to numerical precision at almost every vertex (see
+comparison [below](#lmm-engine-comparison)). Places (aka vertices) where
+the two differ, are usually ill-conditioned fits (e.g. a nearly flat
+likelihood or a singular fit), where different starting points land in
+(slightly) different places. `run_vw_slowlmm`, with `lmer()`’s standard
+start, is then the reference: use it to double-check a vertex (or a run)
+that looks odd.
 
-### Main arguments
+``` r
+run_vw_fastlmm(
+  formula = vw_thickness ~ sex * age + wisdom + (1 | id), # model formula
+  pheno = "path/to/phenotype/data.rds",        # or an R object already in memory
+  subj_dir = "/path/to/freesurfer/subjects",   # pre-processed brain data location
+  outp_dir = "/path/to/output",                # where you want to store results
+  hemi = "lh",                                 # (default) or "rh": which hemisphere
+  n_cores = 4                                  # number of cores for parallel processing
+  mtc = "tfce",                                # multiple testing correction = TFCE
+  tfce_control = list(wisdom)
+)
+```
+
+Simpler models with a **single random intercept** (e.g. classic
+longitudinal `(1 | id)` or simple multi-site `(1 | site)` designs) can
+be solved in *closed form* rather than by using an optimizer. In a
+nutshell, this can be done (much) **faster** (see
+[below](#agreement-and-benchmarking)).
+
+The main drawback is that `run_vw_fastlmm` *cannot* handle random slopes
+(e.g. `(age | id)`), nested (`(1 | site/id)`) or crossed
+(`(1 | id) + (1 | site)`) random intercepts.
+
+Under the hood, a *variance ratio* ($`\lambda`$ = between-group variance
+/ residual variance) is profiled out of the likelihood ([Lippert et al.
+2011](#ref-lippert2011)), so the whole fit at a given ratio is a handful
+of matrix products over all vertices in a chunk (see `lambda_search`
+section).
+
+The function first validates all inputs, then (re)fits the model at
+every vertex *in the selected hemisphere*.
+
+#### Main arguments
 
 ##### `formula`
 
 A model formula object. Use this to specify the LMM you wish to run,
-using [`lme4`
-syntax](https://cran.r-project.org/web/packages/lme4/vignettes/lmer.pdf),
-for example: `vw_area ~ sex * age + site + (1 | id/site)`. See the next
-section for some advice, cheatsheets and references on model
-specification.
+using `lme4` syntax ([Bates et al. 2015, sec. 2](#ref-bates2015)), for
+example: `vw_area ~ sex * age + site + (1 | id/site)`. See
+[below](#a-little-more-theory-constructing-the-right-model) for some
+advice, cheatsheets and references on model specification.
 
 The **outcome** variable must be one of the supported brain surface
 metrics computed by FreeSurfer, prefixed by `vw_`:
@@ -95,8 +162,10 @@ metrics computed by FreeSurfer, prefixed by `vw_`:
 | `vw_white.H`        | Mean curvature (white surface)          |
 | `vw_white.K`        | Gaussian curvature (white surface)      |
 
-It is currently only possible to have brain metrics as outcome
-variables.
+In the mixed-model pipelines the brain metric is always the outcome. To
+use it as a *predictor* (e.g. `bmi ~ vw_thickness + age`), see
+`run_vw_lm` in the [linear model
+article](https://seredef.github.io/verywise/articles/05-run-vw-lm.html#brain-as-exposure).
 
 ##### `pheno`
 
@@ -114,66 +183,98 @@ supported. Either way, the data must be in **long format** and it must
 contain all variables in `formula` plus a `folder_id` column (see
 below).
 
-More details on format requirements can be found in the [Data format
+More details on format requirements can be found in the [data format
 article](https://seredef.github.io/verywise/articles/01-format-data.md).
-For information on how multiple imputation results are pooled, see
-below.
+For information on how multiple imputation results are pooled, see the
+[note on *p*-values](#a-note-on-p-values) below.
 
-##### `subj_dir`
+##### `subj_dir` (and `folder_id`)
 
-The path to the FreeSurfer data directory. This must follow the
-`verywise` directory structure (see [Data format
-article](https://seredef.github.io/verywise/articles/01-format-data.md)
-for details).
+Together, these arguments help `verywise` find the (right) input
+neuro-imaging files. They are, respectively, the path to the FreeSurfer
+data directory[^3] and the name of the column in `pheno` that contains
+subject directory names inside `subj_dir` (e.g. `"sub-001_ses-baseline"`
+or `"site1/sub-010_ses-F1"`). Default: `"folder_id"`.
 
 ##### `hemi`
 
 Hemisphere to analyse. Options: `"lh"` (left hemisphere; default) or
-`"rh"` (right hemisphere). For whole-brain analysis, you should run the
-function twice (See the [next
+`"rh"` (right hemisphere). For whole-brain analysis, you should run this
+function *twice*. See the [next
 article](https://seredef.github.io/verywise/articles/04-run-slurm-array.md)
 for reasons and tips to automate this process.
 
-### Other arguments
+##### `outp_dir`
+
+The path where results are written (see [below](#verywise-output)). If
+`outp_dir` is left `NULL` (default), the function creates a
+“verywise_results” sub-directory in the current working directory (but
+this is not recommended for tidiness reasons).
+
+#### Other arguments
 
 These arguments are all optional, but you may want to tweak them
 depending on your analysis:
 
-- **`outp_dir`**: the path to the output directory, where results will
-  be stored. If `NULL` (default), the function creates a
-  “verywise_results” sub-directory in the current working directory (not
-  recommended for tidiness reasons).
+- `run_vw_lmm` (or `run_vw_slowlmm`)
+- `run_vw_fastlmm`
+
+- **`mtc`**: the multiple testing correction strategies you wish to
+  apply. Choose one (or many) from `"mcz"` (default), `"rft"` and/or
+  `"fdr"`. See the [multiple-testing correction
+  article](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.md)
+  for more details.
+
+- **`mtc`**: the multiple testing correction strategies you wish to
+  apply. Choose one (or many) from `"mcz"` (default), `"rft"`, `"tfce"`
+  (as in the example above), and/or `"fdr"`. See the [multiple-testing
+  correction
+  article](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.md)
+  for more details.
 
 - **`fs_template`**: which FreeSurfer template to use for vertex
   registration. Options:
 
-  - `"fsaverage"` (default) = 163842 vertices (highest resolution and
-    default),
-  - `"fsaverage6"` (default) = 40962 vertices,
-  - `"fsaverage5"` (default) = 10242 vertices,
-  - `"fsaverage4"` (default) = 2562 vertices,
-  - `"fsaverage3"` (default) = 642 vertices
+  - `"fsaverage"` (default) = 163842 vertices (highest resolution),
+  - `"fsaverage6"` = 40962 vertices,
+  - `"fsaverage5"` = 10242 vertices,
+  - `"fsaverage4"` = 2562 vertices,
+  - `"fsaverage3"` = 642 vertices
 
 Lower resolutions are useful for testing model specifications because
 they cut computation time. `verywise` will downsample into lower
-resolutions for you, however we recommend running the final analyses run
-using the template that the data was registered to. Also note that
-FreeSurfer cluster correction requires template specific simulation
-files.
-
-- **`folder_id`**: Name of the column in `pheno` that contains subject
-  directory names for the input neuroimaging data
-  (e.g. `"sub-001_ses-baseline"` or `"site1/sub-010_ses-F1"`). These are
-  expected to be nested inside `subj_dir`. Default: `"folder_id"`.
+resolutions for you, however we recommend **running the final analyses
+using the template that the data was registered to**. Also note that
+FreeSurfer’s Monte Carlo cluster correction (`mtc = "mcz"`) only ships
+simulation files for `fsaverage`: at the other templates `verywise`
+falls back to random field theory (`"rft"`) instead (see the [multiple
+testing correction
+article](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.html#mcz-fallback)).
 
 - **`n_cores`**: Number of CPU cores for parallel processing. Default:
   `1`. The value you provide will be checked against the number of
   available CPU cores on your machine.
 
+- `run_vw_lmm` (or `run_vw_slowlmm`)
+- `run_vw_fastlmm`
+
 - **`weights`**: A string (column name in `pheno`) or numeric vector of
-  model weights (e.g. inverse-probability weights). Note that weights
-  are not normalized or standardized in any way. If a vector, its length
-  must match the number of rows in the data. Default: `NULL`.
+  observation weights, passed to `lme4` as they are. Careful: these are
+  used as *precision weights* (an observation with weight 2 has half the
+  residual variance), *not* sampling weights. Using inverse-probability
+  weights here does not give you weighted (population) estimates. See
+  the [weights and missing data
+  article](https://seredef.github.io/verywise/articles/12-weights-missing-data.md)
+  for more information. Default: `NULL`.
+
+- **`weights`**: A string (column name in `pheno`) or numeric vector of
+  observation weights. These are used as **participant-level** sampling
+  weights, fitted by weighted pseudo-likelihood with robust standard
+  errors. These can be inverse-probability weights for example, but they
+  must be the same for all visits of a participant, and need
+  `REML = FALSE`. SSee the [weights and missing data
+  article](https://seredef.github.io/verywise/articles/12-weights-missing-data.md)
+  for more information.
 
 - **`seed`**: Random seed for reproducibility. Default: `3108`.
 
@@ -181,21 +282,91 @@ files.
   file for reuse in future analyses. Can also be a path string. When
   `TRUE`, saved to `<outp_dir>/ss`. Default: `FALSE`.
 
-### Even more arguments (fine-grained control)
+- **`save_cov`**: a pair of fixed-effect term names,
+  e.g. `c("age", "sexMale")`, to also save their covariance per vertex:
+  that is what you need to compute simple slopes and/or run
+  `vw_contrast` afterwards.
+
+#### Even more arguments (fine-grained control)
 
 These are more advanced arguments that you typically won’t need, but you
 may want to tweak depending on your analytical (and control) needs:
 
-- **`apply_cortical_mask`**: Whether to exclude non-cortical vertices.
-  Default: `TRUE` (recommended).
+- `run_vw_lmm` (or `run_vw_slowlmm`)
+- `run_vw_fastlmm`
 
-- **`tolerate_surf_not_found`**: Maximum number of missing or corrupted
-  surface files tolerated before execution stops. Default: `20`.
+##### `lmm_control`
 
-- **`lmm_control`**: A list of control parameters passed to
-  [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html)
-  (e.g. optimizer choice, convergence criteria). Must result from
-  `lmerControl()`. Default: uses `lme4` defaults.
+A list of control parameters passed to `lme4` (e.g. optimizer choice,
+`optCtrl = list(maxfun = ...)`, convergence checks). Must result from
+`lmerControl()`. Default: `lmerControl(calc.derivs = FALSE)`, which
+skips the (slow) finite-difference gradient and Hessian checks after the
+optimizer is done. This does not change the estimates or their standard
+errors (these do not use that Hessian), and optimizer warnings and
+singular fits are still flagged; you only lose the derivative-based
+convergence warnings. See the [model fit
+article](https://seredef.github.io/verywise/articles/10-model-fit-comparison.html#other-convergence-warnings).
+
+##### `lambda_search`: tuning the variance-ratio search
+
+> *You can skip this section.* The defaults are fine for most dataset
+> and this is mostly here to explain where `run_vw_fastlmm`’s one
+> approximation comes from.
+
+The closed form needs only one unknown that we must search for: the
+**variance ratio** $`\lambda = \tau^2/\sigma^2`$, the between-group
+variance relative to the residual variance (note: equivalently the ICC,
+$`\lambda/(1+\lambda)`$). Everything else follows from it. `verywise`
+finds it per vertex in two stages:
+
+1.  Find the right basin using a coarse **grid**. The default grid is
+    $`0`$ + 40 log-spaced values from $`10^{-6}`$ to $`10^{2}`$ (i.e. an
+    ICC from 0 to 0.99). So, every vertex tries 41 fixed values of
+    $`\lambda`$ and keeps the best one. The true best value lies
+    somewhere between that winner and its two neighbours on the grid.
+    That interval is the *bracket*.
+2.  **Refinement**: inside the bracket, we then try `n_refine` more
+    values and keep the best. This process can be then repeated
+    `n_refine_rounds` times, each time with a narrower the bracket.
+
+[`lambda_search_control()`](https://seredef.github.io/verywise/reference/lambda_search_control.md)
+groups these three knobs:
+
+``` r
+
+run_vw_fastlmm(
+  ...,
+  lambda_search = lambda_search_control(
+    grid = NULL,          # NULL = the default grid above
+    n_refine = 8,         # new values tried inside the bracket, per round
+    n_refine_rounds = 2   # how many times to narrow it
+  )
+)
+```
+
+Now why is that a smart-pants thing to do? Glad you asked: because
+precision is multiplicative while the cost grows additively across
+rounds. So my advice is to *just don’t touch it.* but if you want to
+touch it, you can do this with a plain named list too, for example:
+
+``` r
+
+# Grid only, no refinement
+run_vw_fastlmm(..., lambda_search = list(n_refine_rounds = 0))
+```
+
+`n_refine_rounds = 0` turns refinement off and takes $`\hat\lambda`$
+straight from the grid. It is faster, but the small disagreement with
+`run_vw_lmm` ([below](#agreement-and-benchmarking)) will grow to a few
+percent on $`\hat\tau^2`$. This is still fine if you care only about
+fixed effects (that are less sensitive than the variance components).
+
+Raising is almost never worth it. $`\hat\lambda`$ is an estimate, with a
+sampling standard error, refining further than that resolves noise, not
+signal.
+
+Whatever settings you use is recorded under `lambda_search` in
+`<hemi>.<measure>.model.summary.yml`.
 
 - **`REML`**: Whether to use Restricted Maximum Likelihood for fitting
   the linear mixed model. Default: `TRUE`.
@@ -203,6 +374,12 @@ may want to tweak depending on your analytical (and control) needs:
 - **`chunk_size`**: Number of vertices processed per chunk in parallel
   operations. Larger values use more memory but may be faster. Default:
   `1000`.
+
+- **`apply_cortical_mask`**: Whether to exclude non-cortical vertices.
+  Default: `TRUE` (recommended).
+
+- **`tolerate_surf_not_found`**: Maximum number of missing or corrupted
+  surface files tolerated before execution stops. Default: `20`.
 
 - **`FS_HOME`**: Path to the FreeSurfer home directory. Defaults to the
   `$FREESURFER_HOME` environment variable if set during installation
@@ -212,8 +389,9 @@ may want to tweak depending on your analytical (and control) needs:
 - **`fwhm`**: Full-width half-maximum for the smoothing kernel. Default:
   `10`.
 
-- **`mcz_thr`**: Monte Carlo simulation threshold. Accepted values
-  (equivalent forms separated by `/`):
+- **`mcz_thr`**: the cluster-forming threshold for `mtc = "mcz"`, as
+  $`-10 \log_{10}(p)`$. Accepted values (equivalent forms separated by
+  `/`):
 
   - `13 / 1.3 / 0.05`
   - `20 / 2.0 / 0.01`
@@ -222,6 +400,10 @@ may want to tweak depending on your analytical (and control) needs:
   - `33 / 3.3 / 0.0005`
   - `40 / 4.0 / 0.0001`
 
+  Which one is safe depends on the measure: for surface area and volume
+  in particular, use a strict threshold (see
+  [here](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.html#is-mcz-safe-for-my-measure)).
+
 - **`cwp_thr`**: Cluster-wise p-value threshold. Set to `0.025` by
   default (i.e. accounting for two hemispheres). Adjust this according
   to the number of analyses you are running.
@@ -229,8 +411,12 @@ may want to tweak depending on your analytical (and control) needs:
 - **`save_optional_cluster_info`**: Whether to save additional output
   from the `mri_surfcluster` call. Default: `FALSE`.
 
-- **`save_residuals`**: Whether to save a `residuals.mgh` file. Default:
-  `FALSE` (recommended, as these files can be large).
+- **`save_residuals`**: Whether to save a `residuals.mgh` file. These
+  are the *marginal* residuals ($`y - X\hat\beta`$, random effects not
+  subtracted), which is what the smoothness estimate for cluster-wise
+  correction uses (see
+  [here](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.html#smoothness-mixed-models)).
+  Default: `FALSE` (recommended, as these files can be large).
 
 - **`verbose`**: Whether to display progress messages. Default: `TRUE`.
 
@@ -264,17 +450,23 @@ influence such brain measures (e.g. scanner, site, subject ID).
 > when you would not assume that your factor levels come from a common
 > distribution (e.g. treating male and female as two draws from an
 > infinite population of sexes, which has a mean that makes a sense).
-> Read more about this topic [here](https://peerj.com/articles/12794/),
+> Read more about this topic in Gomes ([2022](#ref-gomes2022)),
 > [here](https://bookdown.org/steve_midway/DAR/random-effects.html), and
-> [here](https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#should-i-treat-factor-xxx-as-fixed-or-random).
+> in the [GLMM
+> FAQ](https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#should-i-treat-factor-xxx-as-fixed-or-random)
+> ([Bolker et al., n.d.](#ref-bolker_glmmfaq)).
 
 ### Random structure specification
 
 The clustering patterns that can be modeled using random effects can
-take many forms. The `lme4` formula syntax is very flexible. Almost
-\*too flexible\*\*, so it can be tricky to get your head around all the
-available options. Here is a quick cheatsheet adapted ( / stolen) from
-StackOverflow (RIP):
+take many forms. The `lme4` formula syntax is very flexible. Almost *too
+flexible*, so it can be tricky to get your head around all the available
+options. Here is a quick cheatsheet adapted ( / stolen) from
+StackOverflow (RIP) and the [GLMM
+FAQ](https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#model-specification)
+([Bolker et al., n.d.](#ref-bolker_glmmfaq)). For worked examples of
+two- and three-level longitudinal models, see Magnusson
+([2015](#ref-magnusson2015)).
 
 | **formula** | **meaning** |
 |----|----|
@@ -309,247 +501,189 @@ Read more about nested vs. crossed designs
 
 ## `verywise` output
 
-Once `run_vw_lmm` has done its thing, you should find a series of files
-in your output directory, more or less looking like this:
+Once `run_vw_*lmm` has done its thing, you should find a series of files
+in your `outp_dir`, more or less looking like this:
 
-![Example of a phenotype data frame.](img/03-output-structure.png)
+- `run_vw_lmm` (or `run_vw_slowlmm`)
+- `run_vw_fastlmm`
 
-Each fixed effect term you have included in the model, will get its set
+![Example of a verywise output directory after running
+run_vw_lmm.](img/03-output-structure-lmm.png)
+
+![Example of a verywise output directory after running
+run_vw_fastlmm.](img/03-output-structure.png)
+
+See the [model fit comparison
+article](https://seredef.github.io/verywise/articles/10-model-fit-comparison.html#model-fit-statistics)
+for more info on the interpretation of the reported fit statistics.
+
+The `<hemi>.<measure>.model.summary.yml` file is your best friend it
+contains information about the model settings and results (model type,
+sample sizes, summaries of fit, number of significant clusters, their
+size, location, average beta and more).
+
+Each fixed effect term you have included in the model will get its set
 of vertex-wise coefficients, SEs, p-values and (optionally) significant
-clusters. The `stack_names.txt` file contains the mapping that you (and
-`verywise`) an use to identify which stack corresponds to what term.
+clusters. Depending on the (set of) cluster correction strategy
+selected, you will see different files:
 
 These are all `mgh` files that you can read using FreeSurfer or
 `verywise` itself (with
-**[`load.mgh()`](https://seredef.github.io/verywise/reference/load.mgh.md)**).
+[`load_mgh()`](https://seredef.github.io/verywise/reference/load_mgh.md)).
 
 > Note: a “compressed version” of this output is on its way! If you
 > would like something else to be outputted, let us know!
 
-The model fit outputs are discussed more in detail in [this
-article](https://seredef.github.io/verywise/articles/07-model-fit-comparison.md)
-
 ### A note on *P*-values
 
-*P*-values for fixed effect in LMM are a tricky business. This is
-because, in unbalanced or nested designs the effective degrees of
-freedom for each parameter are not straightforward to compute
-analytically. You can read more about this
-[here](https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#why-doesnt-lme4-display-denominator-degrees-of-freedomp-values-what-other-options-do-i-have).
+*P*-values for fixed effects in LMMs are a tricky business. In
+unbalanced or nested designs the effective degrees of freedom for each
+parameter are not straightforward to compute, which is why `lme4` does
+not report them (more on this
+[here](https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#why-doesnt-lme4-display-denominator-degrees-of-freedomp-values-what-other-options-do-i-have)).
 
-In `verywise` p-values are are calculated using the **t-as-z**
-approximation (i.e. assuming a Gaussian distribution of observations
-conditional on fixed and random effects). This approximation works well
-for under certain conditions (i.e. large sample sizes, and balanced
-designs with single or nested random effects only; see [Luke
-(2017)](https://doi-org.eur.idm.oclc.org/10.3758/s13428-016-0809-y)).
+`verywise` uses the **Wald *t*-test** with the model’s residual degrees
+of freedom, i.e. the number of observations minus the number of
+estimated parameters
+([`df.residual()`](https://rdrr.io/r/stats/df.residual.html) of the
+fitted model). With multiply imputed data these are combined with the
+Barnard-Rubin adjustment ([Barnard and Rubin 1999](#ref-barnard1999)).
+This is exactly what
+[`mice::pool()`](https://amices.org/mice/reference/pool.html) does for
+an `lmer` fit, so pooled results match what you would get from `mice` at
+a single vertex.
 
-Please note that more complex designs benefit from alternative
-approximations (Satterthwaite, Kenward-Roger) that are not yet
-implemented directly in `verywise` (but can be obtained using the
-`pbkrtest` or `lmerTest` packages)
+How good is this? These degrees of freedom count *observations*, not
+participants. That is about right for **within-subject** terms
+(e.g. time) without a random slope. For **between-subject** terms
+(e.g. sex), or terms with a random slope, the “real” information is
+closer to the number of participants, so with *few* participants the
+test is somewhat liberal (i.e. *p*-values are a little too small). With
+a few hundred participants or more, the difference is negligible. With a
+small study, check your key results at a peak vertex or region with
+`lmerTest` ([Kuznetsova et al. 2017](#ref-kuznetsova2017)): its
+Satterthwaite and Kenward-Roger approximations keep the type I error
+closer to nominal ([Luke 2017](#ref-luke2017)).
 
-## Three engines for the same model
+(The exception is `run_vw_fastlmm` with `weights`: its robust tests
+already use the number of participants minus one.)
 
-`verywise` ships three functions that fit a vertex-wise linear mixed
-model. They are not alternatives in the usual sense: two of them are
-very close cousins, the third one trades flexibility for speed.
+## Agreement between engines and benchmarking
 
-| function | how it fits | random effects | `mtc = "tfce"` |
-|----|----|----|----|
-| `run_vw_lmm` | [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) per vertex, refitted from a pre-compiled template with [`stats::update()`](https://rdrr.io/r/stats/update.html) | anything `lme4` accepts | no |
-| `run_vw_slowlmm` | [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) per vertex, built from scratch each time | anything `lme4` accepts | no |
-| `run_vw_fastlmm` | closed form, vectorized over vertices | **one random intercept only** | **yes** |
+We fitted the same model with all three engines on simulated data (setup
+below) and compared the results vertex by vertex:
 
-### `run_vw_lmm` vs `run_vw_slowlmm`
-
-These two run the same optimizer and are both maximally flexible in
-terms of model specification. The difference is that `run_vw_lmm` saves
-time by compiling the model once and updating it at each vertex (via
-[`refit_lmm()`](https://seredef.github.io/verywise/reference/refit_lmm.md)),
-whereas `run_vw_slowlmm` rebuilds the model every time (via
-[`single_lmm()`](https://seredef.github.io/verywise/reference/single_lmm.md)).
-
-If you suspect the random-effect structure to be genuinely different
-across vertices use `run_vw_slowlmm`, to avoid the template reuse
-masking that variability. Otherwise `run_vw_lmm` will give you the same
-answer for less compute.
-
-### `run_vw_fastlmm`
-
-Simpler models with a **single random intercept** (e.g. classic
-longitudinal design: `(1 | id)`) can be solved in closed form rather
-than by an optimizer, and can be vectorized so that a whole chunk of
-vertices is fitted with a handful of matrix products. In a nutshell,
-this can be done much quicker.
-
-``` r
-
-run_vw_fastlmm(
-  formula = vw_thickness ~ age + sex + site + (1 | id),
-  pheno = pheno,
-  subj_dir = "/path/to/freesurfer/subjects",
-  outp_dir = "/path/to/output"
-)
-```
-
-The arguments are the same as `run_vw_lmm`, except for `lmm_control` and
-`weights` (per-observation weights break the covariance structure the
-closed form relies on). There is one extra argument, `lambda_search`,
-described [below](#tuning-the-variance-ratio-search).
-
-> Note: `run_vw_fastlmm` *cannot* handle random slopes (e.g.
-> `(age | id)`), nested (`(1 | site/id)`) or crossed
-> (`(1 | id) + (1 | site)`) random intercepts.
-
-#### Tuning the variance-ratio search
-
-**You can skip this section.** The defaults are fine for essentially any
-dataset; this is here for the rare case where they are not, and because
-it explains where `run_vw_fastlmm`’s one approximation comes from.
-
-The closed form needs only a single unknown to be searched for: the
-**variance ratio** $`\lambda = \tau^2/\sigma^2`$, the between-group
-variance relative to the residual variance. (Equivalently the ICC,
-$`\lambda/(1+\lambda)`$.) Everything else follows from it in closed
-form. `verywise` finds it per vertex in two stages:
-
-1.  **A coarse grid.** Every $`\lambda`$ in `grid` is evaluated at every
-    vertex. This only has to find the right basin. The default grid is
-    $`0`$ plus 40 log-spaced values from $`10^{-6}`$ to $`10^{2}`$ — an
-    ICC from 0 to 0.99.
-2.  **Refinement.** Each vertex’s winner is bracketed between its two
-    grid neighbours, and that bracket is narrowed.
-
-[`vw_lambda_search()`](https://seredef.github.io/verywise/reference/vw_lambda_search.md)
-groups the three knobs:
-
-``` r
-
-run_vw_fastlmm(
-  ...,
-  lambda_search = vw_lambda_search(
-    grid = NULL,          # NULL = the default grid above
-    n_refine = 8,         # new values tried inside the bracket, per round
-    n_refine_rounds = 2   # how many times to narrow it
-  )
-)
-```
-
-A plain named list works too, and is completed with the defaults — so
-the common case is short:
-
-``` r
-
-# Grid only, no refinement
-run_vw_fastlmm(..., lambda_search = list(n_refine_rounds = 0))
-```
-
-**Why two refinement arguments and not one?** Because they are different
-axes. `n_refine` is the *width* of a round: placing `n_refine` points
-inside a bracket splits it into `n_refine + 1` pieces, so one round
-narrows it by that factor. `n_refine_rounds` is the *depth*. Precision
-is therefore multiplicative in the rounds while the cost grows only
-additively, and that is worth a lot. Counting the matrix factorizations
-that dominate the work:
-
-| `n_refine` | `n_refine_rounds` | bracket narrowed by | factorizations |
-|------------|-------------------|---------------------|----------------|
-| 8          | 1                 | 9×                  | 85             |
-| **8**      | **2**             | **81×**             | **294**        |
-| 80         | 1                 | 81×                 | 361            |
-| 2          | 6                 | 729×                | 487            |
-| 728        | 1                 | 729×                | 2399           |
-
-The same precision costs 5–8× more if you are forced to buy it in a
-single wide round. (Default row in bold.)
-
-**When to actually change this.**
-
-- `n_refine_rounds = 0` turns refinement off and takes $`\hat\lambda`$
-  straight from the grid. It is faster, and it is where the `3.3e-03` SE
-  disagreement with `run_vw_lmm` in the table above would grow to a few
-  percent on $`\hat\tau^2`$. Reach for it only to reproduce an older
-  run, or if you care about $`\hat\beta`$ alone — the fixed effects are
-  far less sensitive to $`\lambda`$ than the variance components are.
-- **Raising** them is almost never worth it. $`\hat\lambda`$ has a
-  sampling standard error of order $`\sqrt{2/K}`$ with $`K`$ groups —
-  about 22% with 40 participants — and the default 81-fold narrowing is
-  already orders of magnitude inside that. Refining further resolves
-  noise, not signal.
-- **`grid`** is the one worth touching. If the reported $`\hat\lambda`$
-  piles up at the first or last grid value, the optimum lies outside the
-  grid and no amount of refinement will find it: widen `grid` instead.
-
-Whatever you use is recorded under `lambda_search` in
-`<hemi>.<measure>.model.summary.yml`, so a run documents its own
-settings.
-
-### Agreement and benchmarking
-
-On 100 participants with 3 sessions at `fsaverage4`, fitting
-`vw_area ~ age + sex + (1 | id)`:
-
-| comparison | coefficient difference, in units of its own SE | agreement on *p* \< 0.05 |
+| comparison | largest coefficient difference, in units of its own SE | agreement on *p* \< 0.05 |
 |----|----|----|
-| `run_vw_lmm` vs `run_vw_slowlmm` | 1.1e-05 | 100% |
-| `run_vw_lmm` vs `run_vw_fastlmm` | 3.3e-03 | 100% |
+| `run_vw_lmm` vs `run_vw_slowlmm` | 2.5e-04 | 100% |
+| `run_vw_lmm` vs `run_vw_fastlmm` | 7.0e-03 | 100% |
 
 The first pair agree to numerical precision (as they should).
 `run_vw_fastlmm` agrees to within the resolution of its variance-ratio
 search (aka the approximation it makes).
 
-*What?* There is a coefficient difference of 3.3e-03 SEs, i.e. a
-disagreement 3000 times smaller than the uncertainty you already have on
-that coefficient. Inference is largely unaffected (the two agree on
-every vertex at *p* \< 0.05).
+*What?* At worst, a coefficient differs by 0.007 of its standard error,
+i.e. a disagreement more than 100 times smaller than the uncertainty you
+already have on that coefficient. Inference is unaffected (the two agree
+on every vertex at *p* \< 0.05).
 
-*How much faster?* On a single core:
+*How much faster?* Model fitting time (plus writing the output maps), on
+a single core:
 
 | engine | `fsaverage4` (2,562 vertices) | `fsaverage5` (10,242 vertices) |
 |----|----|----|
-| `run_vw_lmm` | 2.8 s | 9.4 s |
-| `run_vw_slowlmm` | 3.4 s | 13.1 s |
-| `run_vw_fastlmm` | 0.4 s | 0.8 s |
-| speedup | 7.7x | 11.6x |
+| `run_vw_slowlmm` | 7.4 s | 27.0 s |
+| `run_vw_lmm` | 2.9 s | 10.2 s |
+| `run_vw_fastlmm` | 0.8 s | 2.0 s |
 
-The gap widens at higher resolutions (where the cost of building the
-super-subject matrix stops dominating) and with higher sample size
-(because an optimizer run per vertex gets more expensive as *n* grows
-while the closed form stays vectorized).
+> **Benchmark setup**
+>
+> - **Data:** simulated with
+>   [`simulate_longit_dataset()`](https://seredef.github.io/verywise/reference/simulate_longit_dataset.md):
+>   one site, 500 participants × 3 sessions (1,500 observations), left
+>   hemisphere surface area, with a planted age effect in the precentral
+>   gyrus.
+> - **Model:** `vw_area ~ age + sex + (1 | id)`, `mtc = "fdr"`,
+>   `n_cores = 1` (the default), everything else at its default.
+> - **Timing:** the super-subject matrix was built once per template
+>   (2–4 s) and reused by all three engines, so the times above do not
+>   include reading the surface files. One run per engine.
+> - **Software:** `verywise` 1.4.0, `lme4` 2.1.0, R 4.5.1, on a 2.4 GHz
+>   Intel Core i9 (macOS).
+>
+> See
+> [`dev/benchmarks/benchmark_lmm_engines.R`](https://github.com/SereDef/verywise/blob/main/dev/benchmarks/benchmark_lmm_engines.R)
+> for details.
 
-### Which should I use?
+The gap widens at higher resolutions, with larger samples (an optimizer
+run per vertex gets more expensive as *n* grows, while the closed form
+stays vectorized) and with multiple imputation.
 
-- **One random intercept?** `run_vw_fastlmm`. It is much faster, agrees
-  with `lme4` far inside the uncertainty of your own estimates, and is
-  the only mixed-model pipeline that offers threshold-free cluster
-  enhancement (see [the correction
-  article](https://seredef.github.io/verywise/articles/09-multiple-testing-correction.md)).
-- **Random slopes, or nested / crossed effects?** `run_vw_lmm`.
-- **Suspect the random structure varies across vertices?**
-  `run_vw_slowlmm`.
+## References
 
-One difference worth knowing: `run_vw_fastlmm` reports the variance
-ratio $`\lambda`$, the ICC, $`\sigma^2`$, $`\tau^2`$ and AIC per vertex,
-where `run_vw_lmm` reports singular-fit flags, AIC and marginal /
-conditional $`R^2`$. See the [model fit
-article](https://seredef.github.io/verywise/articles/07-model-fit-comparison.md).
+Barnard, John, and Donald B. Rubin. 1999. “Small-Sample Degrees of
+Freedom with Multiple Imputation.” *Biometrika* 86 (4): 948–55.
+<https://doi.org/10.1093/biomet/86.4.948>.
 
-## Resources
+Bates, Douglas, Martin Mächler, Ben Bolker, and Steve Walker. 2015.
+“Fitting Linear Mixed-Effects Models Using lme4.” *Journal of
+Statistical Software* 67 (1): 1–48.
+<https://doi.org/10.18637/jss.v067.i01>.
 
-More on linear mixed models:
+Bolker, Ben et al. n.d. *GLMM FAQ*. Online.
+<https://bbolker.github.io/mixedmodels-misc/glmmFAQ.html>.
 
-- [Mixed Models with
-  R](https://m-clark.github.io/mixed-models-with-R/introduction.html)
-- [`lme4` model
-  specification](http://www.rensenieuwenhuis.nl/r-sessions-16-multilevel-model-specification-lme4/)
-- [`lme4` model specification
-  (2)](https://rpsychologist.com/r-guide-longitudinal-lme-lmer)
-- <https://ourcodingclub.github.io/tutorials/mixed-models/>
-- <https://gkhajduk.github.io/2017-03-09-mixed-models/>
-- <https://meghan.rbind.io/blog/2022-06-28-a-beginners-guide-to-mixed-effects-models/>
+Clark, Michael. n.d. *Mixed Models with R: Getting Started with Random
+Effects*. Online book. <https://m-clark.github.io/mixed-models-with-R/>.
 
-## 
+Gomes, Dylan G. E. 2022. “Should I Use Fixed Effects or Random Effects
+When I Have Fewer Than Five Levels of a Grouping Factor in a
+Mixed-Effects Model?” *PeerJ* 10: e12794.
+<https://doi.org/10.7717/peerj.12794>.
+
+Hajduk, Gabriela K. 2017. *Introduction to Linear Mixed Models*. Coding
+Club tutorial.
+<https://ourcodingclub.github.io/tutorials/mixed-models/>.
+
+Hall, Meghan. 2022. *A Beginner’s Introduction to Mixed Effects Models*.
+<https://meghan.rbind.io/blog/2022-06-28-a-beginners-guide-to-mixed-effects-models/>.
+
+Kuznetsova, Alexandra, Per B. Brockhoff, and Rune H. B. Christensen.
+2017. “lmerTest Package: Tests in Linear Mixed Effects Models.” *Journal
+of Statistical Software* 82 (13): 1–26.
+<https://doi.org/10.18637/jss.v082.i13>.
+
+Lippert, Christoph, Jennifer Listgarten, Ying Liu, Carl M. Kadie, Robert
+I. Davidson, and David Heckerman. 2011. “FaST Linear Mixed Models for
+Genome-Wide Association Studies.” *Nature Methods* 8 (10): 833–35.
+<https://doi.org/10.1038/nmeth.1681>.
+
+Luke, Steven G. 2017. “Evaluating Significance in Linear Mixed-Effects
+Models in R.” *Behavior Research Methods* 49 (4): 1494–502.
+<https://doi.org/10.3758/s13428-016-0809-y>.
+
+Magnusson, Kristoffer. 2015. *Using R and Lme/Lmer to Fit Different Two-
+and Three-Level Longitudinal Models*. R Psychologist.
+<https://rpsychologist.com/r-guide-longitudinal-lme-lmer>.
+
+Pinheiro, José C., and Douglas M. Bates. 2000. *Mixed-Effects Models in
+S and S-PLUS*. Springer. <https://doi.org/10.1007/b98882>.
+
+------------------------------------------------------------------------
 
 Next article: [Run *many* vertex-wise linear mixed
 models](https://seredef.github.io/verywise/articles/04-run-slurm-array.md)
+
+[^1]: Check the [installation and system
+    requirements](https://seredef.github.io/verywise/articles/00-installation-sys-requirements.md)
+    and the [data
+    format](https://seredef.github.io/verywise/articles/01-format-data.md)
+    requirements.
+
+[^2]: Threshold-free cluster enhancement needs the model to be refitted
+    hundreds of times, which is only affordable in closed form: see the
+    [multiple testing correction
+    article](https://seredef.github.io/verywise/articles/11-multiple-testing-correction.html#which-models-can-be-permuted).
+
+[^3]: See the [Data format
+    article](https://seredef.github.io/verywise/articles/01-format-data.md).

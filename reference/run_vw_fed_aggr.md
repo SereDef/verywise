@@ -2,7 +2,7 @@
 
 Performs the aggregation step of a privacy-preserving federated linear
 mixed model (LMM) on vertex-wise neuroimaging data. This function never
-sees raw participant data — it operates entirely on pre-computed
+sees raw participant data - it operates entirely on pre-computed
 sufficient statistics (site payloads) uploaded by each site. It fits a
 random-intercept LMM with a single shared variance component ratio
 \\\lambda = \sigma_b^2 / \sigma\_\varepsilon^2\\, selected via a 1-D
@@ -51,7 +51,10 @@ run_vw_fed_aggr(
 
 - inpt_dir:
 
-  Character. Directory containing the site payload archives.
+  Character. Directory containing the site payload archives (written by
+  [`compress_local()`](https://seredef.github.io/verywise/reference/compress_local.md)).
+  These are not FreeSurfer subject directories, hence not `subj_dir` as
+  in the other pipelines.
 
 - outp_dir:
 
@@ -91,7 +94,8 @@ run_vw_fed_aggr(
 
   Character vector: multiple testing correction strategy. `"fdr"` (the
   default) always works. `"mcz"` and `"rft"` additionally require
-  `fwhm`, see Details. `"tfce"` is never available here.
+  `fwhm`, see Details: this is why the default differs from the `"mcz"`
+  of the single-site pipelines. `"tfce"` is never available here.
 
 - fwhm:
 
@@ -125,7 +129,7 @@ run_vw_fed_aggr(
 
   Settings for the variance-ratio (\\\lambda = \tau^2/\sigma^2\\)
   search: a
-  [`vw_lambda_search`](https://seredef.github.io/verywise/reference/vw_lambda_search.md)
+  [`lambda_search_control`](https://seredef.github.io/verywise/reference/lambda_search_control.md)
   object, a named `list` of its arguments (`grid`, `n_refine`,
   `n_refine_rounds`), or `NULL` (default) for the defaults. See Details.
 
@@ -167,8 +171,8 @@ objects. Columns are vertices throughout.
 - `mfit`:
 
   Fit statistics, one row per entry of `FASTLMM_FIT_STATS`: the variance
-  ratio \\\hat\lambda\\, the ICC, \\\hat\sigma^2\_\varepsilon\\,
-  \\\hat\tau^2\\ and the AIC. The same five statistics
+  ratio \\\hat\lambda\\, the ICC, the conditional and marginal \\R^2\\
+  and the AIC. The same five statistics
   [`run_vw_fastlmm`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
   reports.
 
@@ -200,7 +204,7 @@ normal use. `lambda_search` groups the three knobs that change them:
 
 
     # Grid only, no refinement (the behaviour before version 1.3.10)
-    lambda_search = vw_lambda_search(n_refine_rounds = 0)
+    lambda_search = lambda_search_control(n_refine_rounds = 0)
 
     # A plain named list works too, and is completed with the defaults
     lambda_search = list(grid = seq(0, 5, by = 0.01))
@@ -210,7 +214,7 @@ many points each refinement round places inside the winning bracket, and
 `n_refine_rounds` how many times that narrowing repeats. Precision is
 multiplicative in the rounds while the cost is only additive, which is
 why both are exposed rather than one. See
-[`vw_lambda_search`](https://seredef.github.io/verywise/reference/vw_lambda_search.md).
+[`lambda_search_control`](https://seredef.github.io/verywise/reference/lambda_search_control.md).
 
 Note that this is the *same* search
 [`run_vw_fastlmm`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
@@ -272,9 +276,12 @@ aggregator does not have.
 
 ## See also
 
-[`chunk_dlmm`](https://seredef.github.io/verywise/reference/chunk_dlmm.md),
-[`decompress_site_payloads`](https://seredef.github.io/verywise/reference/decompress_site_payloads.md),
-[`vw_logLL`](https://seredef.github.io/verywise/reference/vw_logLL.md)
+[`run_vw_fed_local()`](https://seredef.github.io/verywise/reference/run_vw_fed_local.md)
+and
+[`compress_local()`](https://seredef.github.io/verywise/reference/compress_local.md)
+for the site side,
+[`run_vw_fastlmm()`](https://seredef.github.io/verywise/reference/run_vw_fastlmm.md)
+for the same model fitted on pooled data.
 
 ## Author
 

@@ -14,7 +14,10 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Get ready - step 2: preparing your data">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><script src="01-format-data_files/libs/quarto-html/popper.min.js"></script><script src="01-format-data_files/libs/quarto-html/tippy.umd.min.js"></script><link href="01-format-data_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="01-format-data_files/libs/quarto-html/light-border.css" rel="stylesheet">
+<!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Get ready - step 2: preparing your data">
+<meta property="og:image" content="https://seredef.github.io/verywise/logo.png">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -24,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,16 +40,27 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/00-installation-sys-requirements.html">Get ready - step 1: Installation and system requirements</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Get started</h6></li>
+    <li><a class="dropdown-item" href="../articles/00-installation-sys-requirements.html">Get ready - step 1: Installation and system requirements</a></li>
     <li><a class="dropdown-item" href="../articles/01-format-data.html">Get ready - step 2: preparing your data</a></li>
     <li><a class="dropdown-item" href="../articles/02-simulate-data.html">Optional: simulating data</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Running analyses</h6></li>
     <li><a class="dropdown-item" href="../articles/03-run-vw-lmm.html">Running vertex-wise linear mixed models</a></li>
     <li><a class="dropdown-item" href="../articles/04-run-slurm-array.html">Run many `verywise` analyses in parallel (on SLURM)</a></li>
-    <li><a class="dropdown-item" href="../articles/05-visualize-results.html">Extracting and visualizing `verywise` results</a></li>
-    <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
-    <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
-    <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
-    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
+    <li><a class="dropdown-item" href="../articles/05-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/06-run-vw-med.html">Running vertex-wise mediation analyses</a></li>
+    <li><a class="dropdown-item" href="../articles/07-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Results</h6></li>
+    <li><a class="dropdown-item" href="../articles/08-inspect-results.html">Inspect and compare results</a></li>
+    <li><a class="dropdown-item" href="../articles/09-visualize-results.html">Extracting and visualizing `verywise` results</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>More modelling tips</h6></li>
+    <li><a class="dropdown-item" href="../articles/10-model-fit-comparison.html">Model fit and model comparisons</a></li>
+    <li><a class="dropdown-item" href="../articles/11-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
+    <li><a class="dropdown-item" href="../articles/12-weights-missing-data.html">Weights, selection and dropout</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -61,176 +75,231 @@
 
 
   </div>
-</nav><div class="container template-article">
-
-
-
-
+</nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Get ready - step 2: preparing your data</h1>
-                        <h4 data-toc-skip class="author">Serena
-Defina</h4>
-            
-            <h4 data-toc-skip class="date">2026-12-08</h4>
-      
-      <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/01-format-data.Rmd" class="external-link"><code>vignettes/articles/01-format-data.Rmd</code></a></small>
-      <div class="d-none name"><code>01-format-data.Rmd</code></div>
+
+      <p class="author">Serena Defina</p>
+      <p class="date">2026-12-23</p>
+
+      <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/01-format-data.qmd" class="external-link"><code>vignettes/articles/01-format-data.qmd</code></a></small>
+      <div class="d-none name"><code></code></div>
     </div>
 
-    
-    
-<p>The <code>verywise</code> package was specifically developed to
-handle <strong>complex datasets</strong>, with <em>multiple
-cohorts/sites/scanners</em> as well as <em>repeated neuro-imaging
-measures</em>. In order to run such bussin analyses however, you will
-need to prepare two data inputs:</p>
-<ol style="list-style-type: decimal">
+
+
+
+
+
+    <p>The <code>verywise</code> package was specifically developed to handle <strong>complex datasets</strong>, with <em>multiple cohorts/sites/scanners</em> as well as <em>repeated neuro-imaging measures</em>. In order to run such bussin analyses however, you will need to prepare two data inputs:</p>
+<ol type="1">
 <li>The brain surface files (i.e. Freesurfer output files)</li>
-<li>The phenotype data: a dataset containing exposures, covariates,
-identifiers, etc.</li>
+<li>The phenotype data: a dataset containing exposures, covariates, identifiers, etc.</li>
 </ol>
-<p>In this article we describe how the software expects the input data
-directory to look like, and what pre-processing steps are necessary to
-get both your <strong>neuro-imaging</strong> data and your
-<strong>phenotype</strong> data ready for analysis.</p>
-<div class="section level2">
-<h2 id="overview-a-verywise-input-directory-structure">Overview: a <code>verywise</code> input directory structure<a class="anchor" aria-label="anchor" href="#overview-a-verywise-input-directory-structure"></a>
+<p>In this article we describe how the software expects the input data directory to look like, and what pre-processing steps are necessary to get both your <strong>neuro-imaging</strong> data and your <strong>phenotype</strong> data ready for analysis.</p>
+<section class="level2"><h2 id="overview-a-verywise-input-directory-structure">Overview: a <code>verywise</code> input directory structure<a class="anchor" aria-label="anchor" href="#overview-a-verywise-input-directory-structure"></a>
 </h2>
-<p>Here is an example of a typical <code>verywise</code> input
-directory:</p>
-<p><img src="img/01-folder-structure.png" class="r-plt" alt="Example of a verywise input directory structure." width="606"></p>
-<p>This is also what you will see if you use our data simulation
-functions (see tutorial <a href="02-simulate-data.html">here</a>).
-<ins>Note</ins>: the phenotype file does not <em>need</em> to be inside
-the same folder as the neuroimaging data, but we placed it in there to
-keep things tidy.</p>
-<p>If you have more than one neuroimaging “site” (or “cohort” or
-dataset, however you want to call it), then <strong>each site should
-have it’s own folder</strong>. Inside each site folder you should have
-one sub-folder for each individual measurement (or “session”). These
-sub-folders should follow the <a href="https://bids.neuroimaging.io/" class="external-link">BIDS convention</a>, so for
-example: <code>sub-47_ses-03</code> will have the 3rd measurement of
-subject #47. Inside each sub-folder <code>verywise</code> expects to
-find (at a minimum) a “surf” directory, where the FreeSurfer output for
-that subject-session is stored.</p>
-<p>If you have run FreeSurfer correctly (see next section), this should
-be already all set up for you.</p>
-</div>
-<div class="section level2">
-<h2 id="preparing-your-brain-data">Preparing your brain data<a class="anchor" aria-label="anchor" href="#preparing-your-brain-data"></a>
+<p>Here is an example of a typical <code>verywise</code> input directory:</p>
+<p><img src="img/01-folder-structure.png" style="width:100.0%" alt="Example of a verywise input directory structure."></p>
+<p>This is also what you will see if you use our data simulation functions (see tutorial <a href="02-simulate-data.html">here</a>). <ins>Note</ins>: the phenotype file does not <em>need</em> to be inside the same folder as the neuroimaging data, but we placed it in there to keep things tidy.</p>
+<p>If you have more than one neuroimaging “site” (or “cohort” or dataset, however you want to call it), then <strong>each site should have its own folder</strong>. Inside each site folder you should have one sub-folder for each individual measurement (or “session”). These sub-folders should follow the <a href="https://bids.neuroimaging.io/" class="external-link">BIDS convention</a>, so for example: <code>sub-47_ses-03</code> will have the 3rd measurement of subject #47. Inside each sub-folder <code>verywise</code> expects to find (at a minimum) a “surf” directory, where the FreeSurfer output for that subject-session is stored.</p>
+<p>If you have run FreeSurfer correctly (see next section), this should be already all set up for you.</p>
+</section><section class="level2"><h2 id="preparing-your-brain-data">Preparing your brain data<a class="anchor" aria-label="anchor" href="#preparing-your-brain-data"></a>
 </h2>
-<p>To obtain the brain surface data, you should first run your
-structural MRI data files through FreeSurfer’s cortical reconstruction
-process. In a nutshell, this can be done using the command:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="ex">recon-all</span> <span class="at">-s</span> <span class="op">&lt;</span>subject-id<span class="op">&gt;</span> -qcache</span></code></pre></div>
-<p>Which should take about 10 minutes per subject. Don’t forget the
-<code>-qcache</code> flag!</p>
-<p>Full instructions can be found <a href="https://surfer.nmr.mgh.harvard.edu/fswiki/recon-all" class="external-link">here</a>. See
-also this very useful <a href="https://andysbrainbook.readthedocs.io/en/latest/FreeSurfer/FS_ShortCourse/FS_03_ReconAll.html" class="external-link">tutorial</a>.</p>
-<p>The <code>recon-all</code> pipeline essentially transforms your “3D”
-T1-weighted MRI volumes into <em>2D</em> <strong>surface models</strong>
-made up of vertices and mapped onto a specific <em>template</em>
-(usually, <code>fsaverage</code>). At each vertex on this surface a
-number of “local” anatomical <strong>metrics</strong> are also
-calculated. These measures typically include: cortical thickness,
-surface area, curvature, sulcal depth / convexity, volume and
-gyrification index.</p>
-<p>The output folder should now look similar to the one you have seen
-above. Inside each subject-session sub-folder you should be able to find
-a “surf” directory where these brain surface maps are saved as
-<code>.mgh</code> files (for each hemisphere and measure
-separately).</p>
+<p>To obtain the brain surface data, you should first run your structural MRI data files through FreeSurfer’s cortical reconstruction process. In a nutshell, this can be done using the command:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">recon-all</span> <span class="at">-s</span> <span class="op">&lt;</span>subject-id<span class="op">&gt;</span> -qcache</span></code></pre></div>
+<p>Which should take about 10 minutes per subject. Don’t forget the <code>-qcache</code> flag!</p>
+<p>Full instructions can be found <a href="https://surfer.nmr.mgh.harvard.edu/fswiki/recon-all" class="external-link">here</a>. See also this very useful <a href="https://andysbrainbook.readthedocs.io/en/latest/FreeSurfer/FS_ShortCourse/FS_03_ReconAll.html" class="external-link">tutorial</a>.</p>
+<p>The <code>recon-all</code> pipeline essentially transforms your “3D” T1-weighted MRI volumes into <em>2D</em> <strong>surface models</strong> made up of vertices and mapped onto a specific <em>template</em> (usually, <code>fsaverage</code>). At each vertex on this surface a number of “local” anatomical <strong>metrics</strong> are also calculated. These measures typically include: cortical thickness, surface area, curvature, sulcal depth / convexity, volume and gyrification index.</p>
+<p>The output folder should now look similar to the one you have seen above. Inside each subject-session sub-folder you should be able to find a “surf” directory where these brain surface maps are saved as <code>.mgh</code> files (for each hemisphere and measure separately).</p>
 <p>These are the files we will be using for our analysis.</p>
-</div>
-<div class="section level2">
-<h2 id="preparing-your-phenotype-data">Preparing your phenotype data<a class="anchor" aria-label="anchor" href="#preparing-your-phenotype-data"></a>
+</section><section class="level2"><h2 id="preparing-your-phenotype-data">Preparing your phenotype data<a class="anchor" aria-label="anchor" href="#preparing-your-phenotype-data"></a>
 </h2>
-<p>So the brain surface data is (pretty much all) sorted by running
-FreeSurfer, but you will also need to prepare a “phenotype” dataset
-where to store any other variable of interest (i.e. the exposures and
-covariates).</p>
-<p>In <code>verywise</code>, we expect the phenotype data to be some
-kind of tabular data structure (e.g. a <code>data.frame</code>, a
-<code>tibble</code> or a multiple imputation dataset) where each row
-corresponds to a specific observation (aka, a subject-session
-measurement), and each column corresponds to a variable (e.g. age, sex,
-site, diagnosis, etc.).</p>
-<p>The phenotype data can be either stored in a file (supported file
-types: <code>.rds</code>, <code>.csv</code>, <code>.sav</code>,
-<code>.txt</code>), or it can be an object loaded in memory.</p>
-<p>Either way, it should it should look something like this:</p>
-<p><img src="img/01-pheno-structure.png" class="r-plt" alt="Example of a phenotype data frame." width="769"></p>
-<p>Some important characteristics of the phenotype data that we need to
-point out, so we can remain friends:</p>
-<div class="section level3">
-<h3 id="long-format-data">Long format data<a class="anchor" aria-label="anchor" href="#long-format-data"></a>
+<p>So the brain surface data is (pretty much all) sorted by running FreeSurfer, but you will also need to prepare a “phenotype” dataset where to store any other variable of interest (i.e. the exposures and covariates).</p>
+<p>In <code>verywise</code>, we expect the phenotype data to be some kind of tabular data structure (e.g. a <code>data.frame</code>, a <code>tibble</code> or a multiple imputation dataset) where each row corresponds to a specific observation (aka, a subject-session measurement), and each column corresponds to a variable (e.g. age, sex, site, diagnosis, etc.).</p>
+<p>The phenotype data can be either stored in a file (supported file types: <code>.rds</code>, <code>.csv</code>, <code>.sav</code>, <code>.txt</code>), or it can be an object loaded in memory.</p>
+<p>Either way, it should look something like this:</p>
+<p><img src="img/01-pheno-structure.png" style="width:100.0%" alt="Example of a phenotype data frame."></p>
+<p>Some important characteristics of the phenotype data that we need to point out, so we can remain friends:</p>
+<section class="level3"><h3 id="long-format-data">Long format data<a class="anchor" aria-label="anchor" href="#long-format-data"></a>
 </h3>
-<p>The phenotype data should be in the <em>“long format”</em> with
-different time-points/sites/groups stacked row-wise. Each row in the
-data should correspond to a single data point, or a specific observation
-(for example, a subject-session measurement). This is a typical
-structure used for longitudinal data analysis.</p>
-<p>If necessary, you can convert your data from “wide” to long format
-using a variety of functions. E.g. the <code>tidyr</code> package offers
-<a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link"><code>pivot_longer()</code></a>,
-though I tend to prefer <a href="https://www.rdocumentation.org/packages/stats/versions/3.6.2/topics/reshape" class="external-link"><code>stats::reshape()</code></a>.</p>
-</div>
-<div class="section level3">
-<h3 id="essential-columns-and-naming-conventions">Essential columns and naming conventions<a class="anchor" aria-label="anchor" href="#essential-columns-and-naming-conventions"></a>
+<p>The phenotype data should be in the <em>“long format”</em> with different time-points/sites/groups stacked row-wise. Each row in the data should correspond to a single data point, or a specific observation (for example, a subject-session measurement). This is a typical structure used for longitudinal data analysis.</p>
+<p>If necessary, you can convert your data from “wide” to long format using a variety of functions. E.g. the <code>tidyr</code> package offers <a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link"><code>pivot_longer()</code></a>, though I tend to prefer <a href="https://www.rdocumentation.org/packages/stats/versions/3.6.2/topics/reshape" class="external-link"><code>stats::reshape()</code></a>.</p>
+</section><section class="level3"><h3 id="essential-columns-and-naming-conventions">Essential columns and naming conventions<a class="anchor" aria-label="anchor" href="#essential-columns-and-naming-conventions"></a>
 </h3>
-<p>The phenotype data content will vary, of course, depending on what
-variables are of interest / needed in your analysis.</p>
-<p>The only requirement is that the phenotype must always include a
-<strong>folder ID</strong> column (by default, this is expected to be
-called <code>folder_id</code>). This column is important because it
-specifies link between the phenotype data to the (correct) brain surface
-data file. It should contain the <em>relative path</em> to the
-subject-session sub-folders inside your neuroimaging data directory (or
-<code>subj_dir</code>).</p>
-<p>For example, if your repeated measurement analysis includes only one
-site, the <code>folder_id</code> column could look like
-<code>"sub-001_ses-baseline", "sub-001_ses-F1", "sub-002_ses-baseline"...</code>.</p>
-<p>If multiple sites are included, and they are all stored inside the
-same main <code>subj_dir</code> folder, then the <code>folder_id</code>
-column could look like
-<code>"site1/sub-001_ses-baseline", "site1/sub-001_ses-F1", "site2/sub-001_ses-baseline"...</code>.</p>
-<p>This principle also generalizes to messier data folder structures
-(though they are not recommended, for obvious reasons):
-e.g. <code>"path/to/site1/sub-001_ses-baseline", "path/to/site1/sub-001_ses-F1", "other_/path/to/site2/sub-001_ses-baseline"...</code></p>
-<p>Note that no duplicates or missing values are allowed in the
-<code>folder_id</code> column.</p>
-</div>
-<div class="section level3">
-<h3 id="multiple-imputation-support">Multiple imputation support<a class="anchor" aria-label="anchor" href="#multiple-imputation-support"></a>
+<p>The phenotype data content will vary, of course, depending on what variables are of interest / needed in your analysis.</p>
+<p>The only requirement is that the phenotype must always include a <strong>folder ID</strong> column (by default, this is expected to be called <code>folder_id</code>). This column is important because it links the phenotype data to the (correct) brain surface data file. It should contain the <em>relative path</em> to the subject-session sub-folders inside your neuroimaging data directory (or <code>subj_dir</code>).</p>
+<p>For example, if your repeated measurement analysis includes only one site, the <code>folder_id</code> column could look like <code>"sub-001_ses-baseline", "sub-001_ses-F1", "sub-002_ses-baseline"...</code>.</p>
+<p>If multiple sites are included, and they are all stored inside the same main <code>subj_dir</code> folder, then the <code>folder_id</code> column could look like <code>"site1/sub-001_ses-baseline", "site1/sub-001_ses-F1", "site2/sub-001_ses-baseline"...</code>.</p>
+<p>This principle also generalizes to messier data folder structures (though they are not recommended, for obvious reasons): e.g. <code>"path/to/site1/sub-001_ses-baseline", "path/to/site1/sub-001_ses-F1", "other_/path/to/site2/sub-001_ses-baseline"...</code></p>
+<p>Note that no duplicates or missing values are allowed in the <code>folder_id</code> column.</p>
+</section><section class="level3"><h3 id="multiple-imputation-support">Multiple imputation support<a class="anchor" aria-label="anchor" href="#multiple-imputation-support"></a>
 </h3>
-<p>Now something fairly dope: the phenotype data object can also be an
-<strong>imputed dataset</strong>.</p>
-<p><code>verywise</code> supports several of the most common multiple
-imputation data formats in R, including the outputs of
-<code>mice</code>, <code>mi</code>, <code>Amelia</code>, and
-<code>missForest</code>. This can also simply be a <em>list of
-data.frames</em>, where each data.frame corresponds to a single imputed
-dataset.</p>
-<p>Note that each dataset in the set must have identical dimensions, and
-contain all the required columns (including the
-<code>folder_id</code>).</p>
-<p>When using imputed data, <code>verywise</code> will automatically run
-the vertex-wise analysis on each imputed dataset separately, and then
-pool the results together using Rubin’s rules.</p>
+<p>Now something fairly dope: the phenotype data object can also be an <strong>imputed dataset</strong>.</p>
+<p><code>verywise</code> supports several of the most common multiple imputation data formats in R, including the outputs of <code>mice</code>, <code>mi</code>, <code>Amelia</code>, and <code>missForest</code> (see <code><a href="../reference/imp2list.html">?imp2list</a></code>). This can also simply be a <em>list of data.frames</em>, where each data.frame corresponds to a single imputed dataset.</p>
+<p>Note that each dataset in the set must have identical dimensions, and contain all the required columns (including the <code>folder_id</code>).</p>
+<p>When using imputed data, <code>verywise</code> will automatically run the vertex-wise analysis on each imputed dataset separately, and then pool the results together using Rubin’s rules <span class="citation" data-cites="rubin1987">(<a href="#ref-rubin1987" role="doc-biblioref">Rubin 1987</a>)</span>, with the Barnard-Rubin small-sample degrees of freedom <span class="citation" data-cites="barnard1999">(<a href="#ref-barnard1999" role="doc-biblioref">Barnard and Rubin 1999</a>)</span>. You can read more about weights, selection and dropout in this <a href="12-weights-missing-data.html">article</a>.</p>
+<hr>
+<p>Optional read: <a href="02-simulate-data.html">Simulate data for <code>verywise</code></a></p>
+<p>Next article: <a href="03-run-vw-lmm.html">Run a vertex-wise linear mixed model</a></p>
+<div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-barnard1999" class="csl-entry" role="listitem">
+Barnard, John, and Donald B. Rubin. 1999. <span>“Small-Sample Degrees of Freedom with Multiple Imputation.”</span> <em>Biometrika</em> 86 (4): 948–55. <a href="https://doi.org/10.1093/biomet/86.4.948" class="external-link">https://doi.org/10.1093/biomet/86.4.948</a>.
+</div>
+<div id="ref-rubin1987" class="csl-entry" role="listitem">
+Rubin, Donald B. 1987. <em>Multiple Imputation for Nonresponse in Surveys</em>. Wiley. <a href="https://doi.org/10.1002/9780470316696" class="external-link">https://doi.org/10.1002/9780470316696</a>.
 </div>
 </div>
-<div class="section level2 unnumbered">
-<h2 class="unnumbered" id="section"></h2>
-<p>Optional read: <a href="02-simulate-data.html">Simulate data for
-<code>verywise</code></a></p>
-<p>Next article: <a href="03-run-vw-lmm.html">Run a vertex-wise linear
-mixed model</a></p>
-</div>
-  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+</section></section><script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'light-border',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config);
+    }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script></main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
 </div>
-
 
 
     <footer><div class="pkgdown-footer-left">

@@ -16,7 +16,7 @@ build_supersubject(
   fwhmc = "fwhm10",
   fs_template = "fsaverage",
   backing,
-  error_cutoff = 20,
+  tolerate_surf_not_found = 20,
   save_rds = FALSE,
   verbose = TRUE
 )
@@ -78,12 +78,13 @@ build_supersubject(
 
   : (default = `supsubj_dir`) location to save the matrix `backingfile`.
 
-- error_cutoff:
+- tolerate_surf_not_found:
 
   : (default = 20) how many missing directories or brain surface files
-  for the function to stop with an error. If \< `error_cutoff`
-  directories/files are not found a warning is thrown and missing files
-  are registered in the `issues.log` file.
+  are tolerated. If more are missing, the function stops with an error;
+  otherwise it warns. Missing files are listed in the `issues.log` file.
+  Same argument as in the `run_*` functions (it was called
+  `error_cutoff` before verywise 1.4.0).
 
 - save_rds:
 

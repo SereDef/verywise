@@ -14,7 +14,10 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Optional: simulating data">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><script src="02-simulate-data_files/libs/quarto-html/popper.min.js"></script><script src="02-simulate-data_files/libs/quarto-html/tippy.umd.min.js"></script><link href="02-simulate-data_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="02-simulate-data_files/libs/quarto-html/light-border.css" rel="stylesheet">
+<!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Optional: simulating data">
+<meta property="og:image" content="https://seredef.github.io/verywise/logo.png">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -24,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">verywise</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.10</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,16 +40,27 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/00-installation-sys-requirements.html">Get ready - step 1: Installation and system requirements</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Get started</h6></li>
+    <li><a class="dropdown-item" href="../articles/00-installation-sys-requirements.html">Get ready - step 1: Installation and system requirements</a></li>
     <li><a class="dropdown-item" href="../articles/01-format-data.html">Get ready - step 2: preparing your data</a></li>
     <li><a class="dropdown-item" href="../articles/02-simulate-data.html">Optional: simulating data</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Running analyses</h6></li>
     <li><a class="dropdown-item" href="../articles/03-run-vw-lmm.html">Running vertex-wise linear mixed models</a></li>
     <li><a class="dropdown-item" href="../articles/04-run-slurm-array.html">Run many `verywise` analyses in parallel (on SLURM)</a></li>
-    <li><a class="dropdown-item" href="../articles/05-visualize-results.html">Extracting and visualizing `verywise` results</a></li>
-    <li><a class="dropdown-item" href="../articles/06-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
-    <li><a class="dropdown-item" href="../articles/07-model-fit-comparison.html">Model fit and model comparisons</a></li>
-    <li><a class="dropdown-item" href="../articles/08-run-vw-lm.html">Running vertex-wise linear models</a></li>
-    <li><a class="dropdown-item" href="../articles/09-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
+    <li><a class="dropdown-item" href="../articles/05-run-vw-lm.html">Running vertex-wise linear models</a></li>
+    <li><a class="dropdown-item" href="../articles/06-run-vw-med.html">Running vertex-wise mediation analyses</a></li>
+    <li><a class="dropdown-item" href="../articles/07-run-vw-meta-and-fed.html">Running vertex-wise federated analyses and meta-analyses</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Results</h6></li>
+    <li><a class="dropdown-item" href="../articles/08-inspect-results.html">Inspect and compare results</a></li>
+    <li><a class="dropdown-item" href="../articles/09-visualize-results.html">Extracting and visualizing `verywise` results</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>More modelling tips</h6></li>
+    <li><a class="dropdown-item" href="../articles/10-model-fit-comparison.html">Model fit and model comparisons</a></li>
+    <li><a class="dropdown-item" href="../articles/11-multiple-testing-correction.html">Choosing a multiple testing correction</a></li>
+    <li><a class="dropdown-item" href="../articles/12-weights-missing-data.html">Weights, selection and dropout</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -61,57 +75,40 @@
 
 
   </div>
-</nav><div class="container template-article">
-
-
-
-
+</nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Optional: simulating data</h1>
-                        <h4 data-toc-skip class="author">Serena
-Defina</h4>
-            
-            <h4 data-toc-skip class="date">2026-12-08</h4>
-      
-      <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/02-simulate-data.Rmd" class="external-link"><code>vignettes/articles/02-simulate-data.Rmd</code></a></small>
-      <div class="d-none name"><code>02-simulate-data.Rmd</code></div>
+
+      <p class="author">Serena Defina</p>
+      <p class="date">2026-12-23</p>
+
+      <small class="dont-index">Source: <a href="https://github.com/SereDef/verywise/blob/main/vignettes/articles/02-simulate-data.qmd" class="external-link"><code>vignettes/articles/02-simulate-data.qmd</code></a></small>
+      <div class="d-none name"><code></code></div>
     </div>
 
-    
-    
-<div class="section level2">
-<h2 id="data-poor-simulate-yourself-some-data-son">Data poor? Simulate yourself some data, son<a class="anchor" aria-label="anchor" href="#data-poor-simulate-yourself-some-data-son"></a>
+
+
+
+
+
+    <section class="level2"><h2 id="data-poor-simulate-yourself-some-data-son">Data poor? Simulate yourself some data, son<a class="anchor" aria-label="anchor" href="#data-poor-simulate-yourself-some-data-son"></a>
 </h2>
-<p>If you are eager to get started with <code>verywise</code> but do not
-have access to a dataset (yet), you can generate both a set of
-<strong>brain surface files</strong> that mimic real FreeSurfer output
-and a <strong>phenotype file</strong> to go with them.</p>
-<p>The simulated dataset will automatically be stored into a
-<code>verywise</code> directory structure and will be ready for you to
-analyze.</p>
+<p>If you are eager to get started with <code>verywise</code> but do not have access to a dataset (yet), you can generate both a set of <strong>brain surface files</strong> that mimic real FreeSurfer output and a <strong>phenotype file</strong> to go with them.</p>
+<p>The simulated dataset will automatically be stored into a <code>verywise</code> directory structure and will be ready for you to analyze.</p>
 <p>Let’s see how to get there. First, load the package:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="cell">
+<div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://seredef.github.io/verywise/">verywise</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; Loaded verywise 1.3.10</span></span></code></pre></div>
-<p>Now, decide what data you want to generate. In this (small) example,
-I will simulate a dataset with 250 subjects, who belong to two cohorts
-(including 100 and 150 subjects respectively) and all underwent two MRI
-sessions (<code>"01"</code> and <code>"02"</code>).</p>
-<p>These subjects are on average 10 years old at baseline (i.e. at
-session <code>"01"</code>) and then attendend session <code>"02"</code>
-after 4 years (on average). I also simulate their sex (50% males) and
-wisdom (mean = 0 and SD = 1), which also increases by 1 SD on average
-over time (i.e., between sessions).</p>
-<p>On the brain side, i simulate surface <code>"area"</code> maps across
-both hemispheres a. The resolution of these fake surface maps is 163842
-vertices (corresponding to the most detailed FreeSurfer template
-<code>"fsaverage"</code>). The mean area is 2.5 (SD = 0.5)</p>
-<p>I also inject a few associations between my covariates and surface
-area in my favorite regions from the Desikan-Killiany atlas.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span></span>
-<span><span class="va">data_structure</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span><span class="co">#&gt; Loaded verywise 1.4.0</span></span></code></pre></div>
+</div>
+<p>Now, decide what data you want to generate. In this (small) example, I will simulate a dataset with 250 subjects, who belong to two cohorts (including 100 and 150 subjects respectively) and all underwent two MRI sessions (<code>"01"</code> and <code>"02"</code>).</p>
+<p>These subjects are on average 10 years old at baseline (i.e. at session <code>"01"</code>) and then attended session <code>"02"</code> after 4 years (on average). I also simulate their sex (50% males) and wisdom (mean = 0 and SD = 1), which also increases by 1 SD on average over time (i.e., between sessions).</p>
+<p>On the brain side, I simulate surface <code>"area"</code> maps for both hemispheres. The resolution of these fake surface maps is 163842 vertices (corresponding to the most detailed FreeSurfer template <code>"fsaverage"</code>). The mean area is 2.5 (SD = 0.5)</p>
+<p>I also inject a few associations between my covariates and surface area in my favorite regions from the Desikan-Killiany atlas.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">data_structure</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>      cohort1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>sessions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"01"</span>, <span class="st">"02"</span><span class="op">)</span>, n_subjects <span class="op">=</span> <span class="fl">100</span><span class="op">)</span>,</span>
 <span>      cohort2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>sessions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"01"</span>, <span class="st">"02"</span><span class="op">)</span>, n_subjects <span class="op">=</span> <span class="fl">150</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
@@ -124,7 +121,7 @@ area in my favorite regions from the Desikan-Killiany atlas.</p>
 <span>  age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean<span class="op">=</span><span class="fl">4</span>, sd<span class="op">=</span><span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>  wisdom <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">1</span>, sd <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">roi_associations</span> <span class="op">&lt;</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span><span class="va">roi_associations</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  temporalpole <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>age <span class="op">=</span> <span class="fl">1.3</span>, sex <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span>, </span>
 <span>  entorhinal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>age <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span>, </span>
 <span>  frontalpole <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>wisdom <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span><span class="op">)</span></span>
@@ -139,43 +136,24 @@ area in my favorite regions from the Desikan-Killiany atlas.</p>
 <span>    roi_associations <span class="op">=</span> <span class="va">roi_associations</span>,</span>
 <span>    measure <span class="op">=</span> <span class="st">"area"</span>, vw_mean <span class="op">=</span> <span class="fl">2.5</span>, vw_sd <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>    fs_template <span class="op">=</span> <span class="st">"fsaverage"</span><span class="op">)</span></span></code></pre></div>
-<p>This should give you everything you need to play around with
-<code>verywise</code> model fitting. If you do run a model using this
-data now, you should be able to recover an association with age located
-in two clusters (perfectly overlapping with the temporalpole and
-entorhinal regions), same goes for sex and age. How <em>neat</em>.</p>
-<p>Under the hood, <code><a href="../reference/simulate_longit_dataset.html">simulate_longit_dataset()</a></code> will call two
-functions:</p>
+</div>
+<p>This should give you everything you need to play around with <code>verywise</code> model fitting. If you do run a model using this data now, you should be able to recover an association with age located in two clusters (perfectly overlapping with the temporalpole and entorhinal regions), one with sex in the temporal pole, and one with wisdom in the frontal pole. How <em>neat</em>.</p>
+<p>Under the hood, <code><a href="../reference/simulate_longit_dataset.html">simulate_longit_dataset()</a></code> will call two functions:</p>
 <ul>
 <li>
-<code><a href="../reference/simulate_long_pheno_data.html">simulate_long_pheno_data()</a></code> to generate the phenotype
-data</li>
+<code><a href="../reference/simulate_long_pheno_data.html">simulate_long_pheno_data()</a></code> to generate the phenotype data</li>
 <li>
-<code><a href="../reference/simulate_freesurfer_data.html">simulate_freesurfer_data()</a></code> to generate the brain
-surface files</li>
+<code><a href="../reference/simulate_freesurfer_data.html">simulate_freesurfer_data()</a></code> to generate the brain surface files</li>
 </ul>
-<p>You can also call these two functions separately, in case you only
-need one of the two data sources.</p>
-<div class="section level3">
-<h3 id="only-generate-the-brain-data">Only generate the brain data<a class="anchor" aria-label="anchor" href="#only-generate-the-brain-data"></a>
+<p>You can also call these two functions separately, in case you only need one of the two data sources.</p>
+<section class="level3"><h3 id="only-generate-the-brain-data">Only generate the brain data<a class="anchor" aria-label="anchor" href="#only-generate-the-brain-data"></a>
 </h3>
-<p>If you have a phenotype dataset already, but you are waiting for the
-FreeSurfer data to cook.</p>
-<p>In this case the phenotype data is ready and stored in a CSV file
-located at <code>"path/to/my_phenotype_data.rds"</code>. This dataset
-should be in long format and it should contain, a “folder_id” variable
-as well as the the two variables “good_variable” and “bad_variable” that
-I am going to use to simulate a positive and a negative association
-respectively.</p>
-<p>The following code will simulate left hemisphere thickness maps,
-smoothed at <code>10mm</code> FWHM, with an overall mean of
-<code>6.5</code> (mm thickness) and a standard deviation of
-<code>1.5</code>. This time, to save us some time, I will use a smaller
-surface template (<code>"fsaverage3"</code>), which has only
-<code>40962</code> vertices in total.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span></span>
-<span><span class="va">phenotype_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"path/to/my_phenotype_data.rds"</span><span class="op">)</span></span>
+<p>If you have a phenotype dataset already, but you are waiting for the FreeSurfer data to cook.</p>
+<p>In this case the phenotype data is ready and stored in an RDS file located at <code>"path/to/my_phenotype_data.rds"</code>. This dataset should be in long format and it should contain, a “folder_id” variable as well as the the two variables “good_variable” and “bad_variable” that I am going to use to simulate a positive and a negative association respectively.</p>
+<p>The following code will simulate left hemisphere thickness maps, smoothed at <code>10mm</code> FWHM, with an overall mean of <code>6.5</code> (mm thickness) and a standard deviation of <code>1.5</code>. This time, to save us some time, I will use a smaller surface template (<code>"fsaverage3"</code>), which has only <code>642</code> vertices per hemisphere.</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">phenotype_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"path/to/my_phenotype_data.rds"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Simulate FreeSurfer dataset</span></span>
 <span><span class="fu"><a href="../reference/simulate_freesurfer_data.html">simulate_freesurfer_data</a></span><span class="op">(</span>path <span class="op">=</span> <span class="st">"path/to/simulated_FreeSurfer_output"</span>,</span>
@@ -190,35 +168,25 @@ surface template (<code>"fsaverage3"</code>), which has only
 <span>                         subj_sd <span class="op">=</span> <span class="fl">0.2</span>, </span>
 <span>                         site_sd <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="only-generate-the-phenotype-data">Only generate the phenotype data<a class="anchor" aria-label="anchor" href="#only-generate-the-phenotype-data"></a>
+</section><section class="level3"><h3 id="only-generate-the-phenotype-data">Only generate the phenotype data<a class="anchor" aria-label="anchor" href="#only-generate-the-phenotype-data"></a>
 </h3>
-<p>On the other hand, if you already have some surfaces to use but you
-would like a phenotype to go with it, you can generate a minimal “long
-format” data.frame with the variables you like (though you may need to
-adapt the “folder_id” variable to your brain data structure).</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p>On the other hand, if you already have some surfaces to use but you would like a phenotype to go with it, you can generate a minimal “long format” data.frame with the variables you like (though you may need to adapt the “folder_id” variable to your brain data structure).</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Simulate phenotype dataset, using the same data_structure as above</span></span>
 <span><span class="va">phenotype_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_long_pheno_data.html">simulate_long_pheno_data</a></span><span class="op">(</span>data_structure <span class="op">=</span> <span class="va">data_structure</span>, </span>
 <span>                                           baseline <span class="op">=</span> <span class="va">baseline</span>, </span>
 <span>                                           change <span class="op">=</span> <span class="va">change</span>,</span>
 <span>                                           seed <span class="op">=</span> <span class="va">my_random_seed_I_did_not_forget_to_set</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="other-parameters">Other parameters<a class="anchor" aria-label="anchor" href="#other-parameters"></a>
+</section><section class="level3"><h3 id="other-parameters">Other parameters<a class="anchor" aria-label="anchor" href="#other-parameters"></a>
 </h3>
-<p><code><a href="../reference/simulate_longit_dataset.html">simulate_longit_dataset()</a></code> also takes a handful of other
-(optional) parameters that you may find useful. Please refer to the
-function documentation for more details.</p>
-</div>
-</div>
-<div class="section level2">
-<h2 id="simulate-distributed-data">Simulate “distributed” data<a class="anchor" aria-label="anchor" href="#simulate-distributed-data"></a>
+<p><code><a href="../reference/simulate_longit_dataset.html">simulate_longit_dataset()</a></code> also takes a handful of other (optional) parameters that you may find useful. Please refer to the function documentation for more details.</p>
+</section></section><section class="level2"><h2 id="simulate-distributed-data">Simulate “distributed” data<a class="anchor" aria-label="anchor" href="#simulate-distributed-data"></a>
 </h2>
-<p><code>verywise</code> also handles datasets that are not accessible
-by a single analyst (distributed framework). To simulate a similar
-dataset for testing:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<p><code>verywise</code> also handles datasets that are not accessible by a single analyst (distributed framework). To simulate a similar dataset for testing:</p>
+<div class="cell">
+<div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">site_sizes</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>   site1 <span class="op">=</span> <span class="fl">50</span>, </span>
 <span>   site2 <span class="op">=</span> <span class="fl">100</span>, </span>
@@ -247,15 +215,157 @@ dataset for testing:</p>
 <span>  </span>
 <span><span class="op">}</span></span></code></pre></div>
 </div>
-<div class="section level2 unnumbered">
-<h2 class="unnumbered" id="section"></h2>
-<p>Next article: <a href="03-run-vw-lmm.html">Run a vertex-wise linear
-mixed model</a></p>
-</div>
-  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+<hr>
+<p>Next article: <a href="03-run-vw-lmm.html">Run a vertex-wise linear mixed model</a></p>
+</section><script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'light-border',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config);
+    }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script></main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
 </div>
-
 
 
     <footer><div class="pkgdown-footer-left">

@@ -28,7 +28,7 @@ This is also what you will see if you use our data simulation functions
 as the neuroimaging data, but we placed it in there to keep things tidy.
 
 If you have more than one neuroimaging “site” (or “cohort” or dataset,
-however you want to call it), then **each site should have it’s own
+however you want to call it), then **each site should have its own
 folder**. Inside each site folder you should have one sub-folder for
 each individual measurement (or “session”). These sub-folders should
 follow the [BIDS convention](https://bids.neuroimaging.io/), so for
@@ -90,7 +90,7 @@ The phenotype data can be either stored in a file (supported file types:
 `.rds`, `.csv`, `.sav`, `.txt`), or it can be an object loaded in
 memory.
 
-Either way, it should it should look something like this:
+Either way, it should look something like this:
 
 ![Example of a phenotype data frame.](img/01-pheno-structure.png)
 
@@ -118,10 +118,10 @@ variables are of interest / needed in your analysis.
 
 The only requirement is that the phenotype must always include a
 **folder ID** column (by default, this is expected to be called
-`folder_id`). This column is important because it specifies link between
-the phenotype data to the (correct) brain surface data file. It should
-contain the *relative path* to the subject-session sub-folders inside
-your neuroimaging data directory (or `subj_dir`).
+`folder_id`). This column is important because it links the phenotype
+data to the (correct) brain surface data file. It should contain the
+*relative path* to the subject-session sub-folders inside your
+neuroimaging data directory (or `subj_dir`).
 
 For example, if your repeated measurement analysis includes only one
 site, the `folder_id` column could look like
@@ -145,20 +145,33 @@ Now something fairly dope: the phenotype data object can also be an
 
 `verywise` supports several of the most common multiple imputation data
 formats in R, including the outputs of `mice`, `mi`, `Amelia`, and
-`missForest`. This can also simply be a *list of data.frames*, where
-each data.frame corresponds to a single imputed dataset.
+`missForest` (see
+[`?imp2list`](https://seredef.github.io/verywise/reference/imp2list.md)).
+This can also simply be a *list of data.frames*, where each data.frame
+corresponds to a single imputed dataset.
 
 Note that each dataset in the set must have identical dimensions, and
 contain all the required columns (including the `folder_id`).
 
 When using imputed data, `verywise` will automatically run the
 vertex-wise analysis on each imputed dataset separately, and then pool
-the results together using Rubin’s rules.
+the results together using Rubin’s rules ([Rubin 1987](#ref-rubin1987)),
+with the Barnard-Rubin small-sample degrees of freedom ([Barnard and
+Rubin 1999](#ref-barnard1999)). You can read more about weights,
+selection and dropout in this
+[article](https://seredef.github.io/verywise/articles/12-weights-missing-data.md).
 
-## 
+------------------------------------------------------------------------
 
 Optional read: [Simulate data for
 `verywise`](https://seredef.github.io/verywise/articles/02-simulate-data.md)
 
 Next article: [Run a vertex-wise linear mixed
 model](https://seredef.github.io/verywise/articles/03-run-vw-lmm.md)
+
+Barnard, John, and Donald B. Rubin. 1999. “Small-Sample Degrees of
+Freedom with Multiple Imputation.” *Biometrika* 86 (4): 948–55.
+<https://doi.org/10.1093/biomet/86.4.948>.
+
+Rubin, Donald B. 1987. *Multiple Imputation for Nonresponse in Surveys*.
+Wiley. <https://doi.org/10.1002/9780470316696>.
