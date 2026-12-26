@@ -44,6 +44,11 @@ Useful links:
 **Maintainer**: Serena Defina <s.defina@erasmusmc.nl>
 ([ORCID](https://orcid.org/0000-0003-3344-6597))
 
+Authors:
+
+- Serena Defina <s.defina@erasmusmc.nl>
+  ([ORCID](https://orcid.org/0000-0003-3344-6597))
+
 Other contributors:
 
 - Sander Lamballais <s.lamballaistessensohn@erasmusmc.nl>
