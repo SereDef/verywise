@@ -8,7 +8,7 @@
             "type": "Person",
             "affiliation": {
                 "type": "Organization",
-                "name": "hild and Adolescent Psychiatry / Psychology, Erasmus MC"
+                "name": "Child and Adolescent Psychiatry / Psychology, Erasmus MC"
             },
             "email": "s.defina@erasmusmc.nl",
             "familyName": "Defina",
@@ -47,7 +47,7 @@
         }
     ],
     "dateCreated": "2024-07-16",
-    "dateModified": "2026-12-03",
+    "dateModified": "2026-12-26",
     "datePublished": "2025-02-05",
     "description": "A flexible, user-friendly interface to vertex and voxel-wise statistical analysis, specifically designed for longitudinal (e.g. multi-session) and/or multi-site neuro-imaging data.",
     "downloadUrl": "https://github.com/SereDef/verywise/archive/refs/heads/main.zip",
@@ -58,9 +58,13 @@
     "identifier": "10.5281/zenodo.18496337",
     "keywords": [
         "Neuroimaging",
+        "FreeSurfer",
+        "vertex-wise",
         "statistics",
+        "multilevel models",
         "longitudinal analysis",
-        "multilevel models"
+        "federated analysis",
+        "epidemiology"
     ],
     "license": "https://spdx.org/licenses/Apache-2.0",
     "name": "verywise",
@@ -73,10 +77,10 @@
         "Python"
     ],
     "relatedLink": "https://seredef.github.io/verywise/index.html",
-    "releaseNotes": "RFT and TFCE multiple testing correction + closed-form mixed-model pipeline (run_vw_fastlmm)",
+    "releaseNotes": "Linear models with brain as outcome or as exposure, updated p-value pooling",
     "runtimePlatform": "R (>= 4.1)",
     "softwareRequirements": "https://surfer.nmr.mgh.harvard.edu/",
-    "version": "1.3.10",
+    "version": "1.4.0",
     "codemeta:contIntegration": {
         "id": "https://github.com/SereDef/verywise/actions"
     },
