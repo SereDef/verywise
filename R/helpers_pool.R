@@ -295,9 +295,11 @@ pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
 #' Pooled degrees of freedom calculation
 #'
 #' @description
-#' Edited from `mice::compute_barnard_rubin_df`. This function computes the residual
-#' degrees of freedom for hypothesis testing, as proposed by Barnard & Rubin (1999).
-#' It is used by `pool_chunk()` (and through it by `pool_vertex()`).
+#' The residual degrees of freedom for hypothesis testing proposed by Barnard &
+#' Rubin (1999), as `mice:::barnard.rubin()` (mice >= 3.20) computes them. Used
+#' by `pool_chunk()` (and through it by `pool_vertex()`). Written as one
+#' fraction, the formula stays finite as `lambda` goes to 0 (no between-
+#' imputation variance), where it tends to the complete-data value.
 #'
 #' @param lambda : Proportion of total variance due to missingness
 #' @param m : Number of imputed datasets
@@ -311,13 +313,11 @@ pool_cov <- function(cov_w, qhat, cov_eff, m = length(cov_w)) {
 #'
 #' @noRd
 compute_barnard_rubin_df <- function(lambda, m, dfcom = Inf) {
-  lambda[lambda < 1e-04] <- 1e-04
-  dfold <- (m - 1) / lambda^2
   if (is.infinite(dfcom)) {
-    df <- dfold
-  } else {
-    dfobs <- (dfcom + 1) / (dfcom + 3) * dfcom * (1 - lambda)
-    df <- dfold * dfobs / (dfold + dfobs)
+    return((m - 1) / lambda^2)
   }
-  df
+  # dfold * dfobs / (dfold + dfobs), with dfold = (m - 1) / lambda^2 and
+  # dfobs = (dfcom + 1) / (dfcom + 3) * dfcom * (1 - lambda)
+  tmp <- (1 - lambda) * (1 + dfcom) * dfcom
+  (m - 1) * tmp / ((dfcom + 3) * (m - 1) + lambda^2 * tmp)
 }

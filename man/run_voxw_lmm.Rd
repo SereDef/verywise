@@ -96,7 +96,7 @@ faster.
 Default: 1000.}
 
 \item{save_residuals}{Logical indicating whether to keep the residual matrix
-(as a \link[bigstatsr:FBM-class]{bigstatsr::FBM} backing file in \code{outp_dir}). Default: \code{FALSE}.}
+(as a \link[bigstatsr:FBM]{bigstatsr::FBM} backing file in \code{outp_dir}). Default: \code{FALSE}.}
 
 \item{verbose}{Logical indicating whether to display progress messages.
 Default: \code{TRUE}.
@@ -152,7 +152,7 @@ Results are saved in --TODO-- format for visualization
 with --TODO--}
 }
 \value{
-A named list of file-backed matrices (\link[bigstatsr:FBM-class]{bigstatsr::FBM} objects),
+A named list of file-backed matrices (\link[bigstatsr:FBM]{bigstatsr::FBM} objects),
 also written to disk as \code{.mgh} volumes:
 \describe{
 \item{\code{coef}, \code{se}, \code{p}}{Pooled estimates, standard errors and p-values,

@@ -1,4 +1,5 @@
 test_that("run_vw_meta runs end-to-end with FDR correction", {
+  skip_if_not_installed("metafor")
   res_dir <- test_path("fixtures", "fs7", "results")
   out_dir <- withr::local_tempdir()
 
@@ -32,6 +33,7 @@ test_that("run_vw_meta runs end-to-end with FDR correction", {
 })
 
 test_that("run_vw_meta runs end-to-end with MCZ correction", {
+  skip_if_not_installed("metafor")
   res_dir <- test_path("fixtures", "fs7", "results")
   out_dir <- withr::local_tempdir()
 

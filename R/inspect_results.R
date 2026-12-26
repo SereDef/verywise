@@ -329,7 +329,7 @@ summarize_results <- function(
   ]
 
   if (verbose) {
-    vw_message(c("i" = "Results in {.path {res_dir}}"))
+    vw_message(c("i" = "Results in:", " " = "{.path {res_dir}}"))
     for (lab in unique(smry$label)) {
       print_model_overview(smry[smry$label == lab, , drop = FALSE])
     }

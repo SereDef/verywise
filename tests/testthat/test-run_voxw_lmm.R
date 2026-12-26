@@ -1,16 +1,17 @@
-# Minimal phenotype: 4 observations, 2 subjects, 2 timepoints
-# Minimal super‑subject file: 4 observations x 3 voxels
+# Minimal phenotype: 12 observations, 6 subjects, 2 timepoints (the fewest
+# that leave the model residual degrees of freedom for its p-values)
+# Minimal super-subject file: 12 observations x 3 voxels
 test_that("run_voxw_lmm runs on minimal data", {
   withr::local_seed(1)
   pheno <- data.frame(
-    folder_id = rep(paste0("sub", 1:2), each = 2),
-    participant_id = rep(1:2, each = 2),
-    time = rep(1:2, times = 2),
-    age = rnorm(4, 10, 1),
-    sex = factor(rep(c("M", "F"), each = 2)),
-    obs_id = 1:4
+    folder_id = rep(paste0("sub", 1:6), each = 2),
+    participant_id = rep(1:6, each = 2),
+    time = rep(1:2, times = 6),
+    age = rnorm(12, 10, 1),
+    sex = factor(rep(c("M", "F"), each = 2, times = 3)),
+    obs_id = 1:12
   )
-  ss_mat <- matrix(rnorm(4 * 3), nrow = 4, ncol = 3)
+  ss_mat <- matrix(rnorm(12 * 3), nrow = 12, ncol = 3)
 
   skip_if_not_installed("bigreadr")
 

@@ -280,7 +280,8 @@ generate_gitignore <- function(
   if (verbose) {
     target <- if (is.null(git_root)) res_dir else git_root
     vw_message(c(
-      "i" = "Add these lines to {.path {file.path(target, '.gitignore')}}:"
+      "i" = "Add these lines to:",
+      " " = "{.path {file.path(target, '.gitignore')}}"
     ))
     cli::cli_verbatim(c("", lines, ""))
     report_gitignore(res_dir, files, rules)

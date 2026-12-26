@@ -365,7 +365,8 @@ start_pipeline <- function(
       fs_template = fs_template,
       hemi = hemi,
       FS_HOME = FS_HOME,
-      verbose = verbose
+      verbose = verbose,
+      call_fn = call_fn
     )
   }
 

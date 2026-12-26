@@ -347,7 +347,7 @@ run_vw_meta <- function(
   with_parallel(n_cores = n_cores, seed = seed, verbose = verbose, expr = {
     foreach::foreach(
       chunk = chunk_seq,
-      .packages = c("bigstatsr", "metafor"),
+      .packages = "bigstatsr",
       .export = c("init_progress_tracker", "update_progress_tracker")
     ) %dopar%
       {
@@ -453,7 +453,6 @@ run_vw_meta <- function(
     remove_clust_bk = FALSE,
     remove_masks = FALSE,
     extra_info = list('input_fwhms' = fwhms),
-    fs_verbose = TRUE,
     verbose = verbose
   )
 

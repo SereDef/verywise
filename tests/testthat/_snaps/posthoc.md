@@ -51,8 +51,8 @@
     Code
       generate_gitignore(res_dir)
     Message
-      i Add these lines to
-        '<res_dir>/.gitignore':
+      i Add these lines to:
+        '<res_dir>/.gitignore'
       # >>> verywise: group-level results only (generate_gitignore()) >>>
       /**
       !/**/

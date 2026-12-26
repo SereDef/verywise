@@ -60,21 +60,29 @@ export(vw_overlap)
 export(vw_tfce)
 export(vw_tfce_threshold)
 export(write_mgh)
-importFrom(bigstatsr,big_apply)
-importFrom(bigstatsr,cols_along)
-importFrom(bigstatsr,rows_along)
-importFrom(cli,cli_progress_done)
-importFrom(cli,cli_progress_step)
+importFrom(bigstatsr,
+  big_apply,
+  cols_along,
+  rows_along
+)
+importFrom(cli,
+  cli_progress_done,
+  cli_progress_step
+)
 importFrom(foreach,"%dopar%")
-importFrom(lme4,VarCorr)
-importFrom(lme4,fixef)
-importFrom(lme4,isSingular)
-importFrom(lme4,lmer)
+importFrom(lme4,
+  VarCorr,
+  fixef,
+  isSingular,
+  lmer
+)
 importFrom(rlang,"%||%")
-importFrom(stats,AIC)
-importFrom(stats,predict)
-importFrom(stats,residuals)
-importFrom(stats,rnorm)
-importFrom(stats,setNames)
-importFrom(stats,var)
-importFrom(stats,vcov)
+importFrom(stats,
+  AIC,
+  predict,
+  residuals,
+  rnorm,
+  setNames,
+  var,
+  vcov
+)

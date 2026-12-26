@@ -429,6 +429,10 @@ run_vw_lm <- function(
   }
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
 
+  # Before start_pipeline(), whose TFCE checks would otherwise first ask
+  # for packages this combination cannot use
+  check_se_type(se_type, mtc = mtc)
+
   run <- start_pipeline(
     "run_vw_lm",
     subj_dir = subj_dir,
@@ -465,7 +469,6 @@ run_vw_lm <- function(
 
   # Unpack model ===============================================================
   check_weights(weights, data1)
-  check_se_type(se_type, mtc = mtc)
 
   fixed_terms <- unpack_formula(formula, data1)
 

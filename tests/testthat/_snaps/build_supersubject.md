@@ -23,13 +23,13 @@
         folder_ids = c(folder_ids[1:6], 1:25), new_supsubj_dir = new_supsubj_dir,
         fs_template = fs_template)
     Message
-      \ Read super-subject file from: '<tmp>...
+      \ Read super-subject file 'lh.area.fsaverage3.supersubject.rds'
     Condition
       Error:
       x 25 observations specified in phenotype were not found in `subj_dir`.
       i Is your `folder_id` correctly specified?
       i See the 'lh.area.issues.log' file for details.
     Message
-      x Read super-subject file from: '<tmp>...
+      x Read super-subject file 'lh.area.fsaverage3.supersubject.rds' [<time>]
       
 

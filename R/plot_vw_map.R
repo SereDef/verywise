@@ -107,7 +107,8 @@ plot_vw_map <- function(
     # Meta-analysis maps are named after the term, not a stack
     stack <- term
     vw_message(c(
-      "i" = "Cannot find {.file stack_names.txt} in {.file {res_dir}}.",
+      "i" = "Cannot find {.file stack_names.txt} in:",
+      " " = "{.path {res_dir}}",
       " " = "Assuming this is a meta-analysis."
     ))
   } else {

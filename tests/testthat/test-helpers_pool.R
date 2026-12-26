@@ -132,6 +132,14 @@ test_that("compute_barnard_rubin_df returns finite degrees of freedom", {
   expect_gt(df, 0)
 })
 
+test_that("compute_barnard_rubin_df tends to the complete-data df as lambda goes to 0", {
+  dfcom <- 100
+  expect_equal(
+    compute_barnard_rubin_df(lambda = c(0, 1e-12), m = 5, dfcom = dfcom),
+    rep((dfcom + 1) / (dfcom + 3) * dfcom, 2)
+  )
+})
+
 test_that("compute_barnard_rubin_df handles infinite dfcom", {
   df <- compute_barnard_rubin_df(lambda = 0.5, m = 5, dfcom = Inf)
   expect_type(df, "double")
@@ -198,7 +206,9 @@ test_that("pool_vertex covariance pooling handles NA covariance values gracefull
 })
 
 test_that("pool_vertex matches mice::pool() on lmer fits", {
-  skip_if_not_installed("mice")
+  # mice < 3.20 bounds lambda below by 1e-4, which changes the df of terms
+  # with (almost) no between-imputation variance
+  skip_if_not_installed("mice", "3.20.0")
   skip_if_not_installed("lme4")
 
   withr::local_seed(11)

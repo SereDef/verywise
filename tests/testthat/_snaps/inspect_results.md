@@ -66,7 +66,7 @@
     Code
       smry <- summarize_results(root)
     Message
-      i Results in
+      i Results in:
         '<root>'
       
       -- fast ------------------------------------------------------ run_vw_fastlmm --
@@ -140,7 +140,7 @@
     Code
       summarize_results(root, model = "m1", hemi = "lh")
     Message
-      i Results in
+      i Results in:
         '<root>'
       
       -- m1 ------------------------------------------------------------ run_vw_lmm --

@@ -32,8 +32,8 @@
     Code
       res <- plot_vw_map(dir, term = "age", hemi = "lh", threshold = NULL)
     Message
-      i Cannot find 'stack_names.txt' in
-        '<TEMP_DIR>'.
+      i Cannot find 'stack_names.txt' in:
+        '<TEMP_DIR>'
         Assuming this is a meta-analysis.
       i Using local FreeSurfer mesh from /Applications/freesurfer/7.4.1
       ✔ Interactive brain map opened

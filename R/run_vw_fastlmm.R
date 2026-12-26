@@ -230,6 +230,10 @@ run_vw_fastlmm <- function(
   vw_message('* Model:   {.val2 {model_desc}}', verbose = verbose)
   vw_message('* Grouped by: {.val2 {parts$group}}', verbose = verbose)
 
+  # Before start_pipeline(), whose TFCE checks would otherwise first ask
+  # for packages this combination cannot use
+  check_fastlmm_weights(weights, REML, mtc)
+
   run <- start_pipeline(
     "run_vw_fastlmm",
     subj_dir = subj_dir,
@@ -265,7 +269,6 @@ run_vw_fastlmm <- function(
   data1 <- data_list[[1]]
 
   check_weights(weights, data1)
-  check_fastlmm_weights(weights, REML, mtc)
 
   # Unpack model ===============================================================
   fixed_terms <- unpack_formula(parts$formula, data1)

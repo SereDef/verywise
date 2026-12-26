@@ -193,7 +193,7 @@ file. Default: \code{FALSE}.}
 Default: \code{TRUE}.}
 }
 \value{
-A named list of file-backed matrices (\link[bigstatsr:FBM-class]{bigstatsr::FBM} objects),
+A named list of file-backed matrices (\link[bigstatsr:FBM]{bigstatsr::FBM} objects),
 also written to disk as \code{.mgh} maps:
 \describe{
 \item{\code{coef}, \code{se}, \code{p}}{Pooled estimates, standard errors and p-values,

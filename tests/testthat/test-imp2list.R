@@ -1,4 +1,5 @@
 test_that("imp2list works correctly on mids files", {
+  skip_if_not_installed("mice")
   data_dir <- test_path("fixtures", "fs3")
 
   pheno_file <- file.path(data_dir, "phenotype_mids.rds")

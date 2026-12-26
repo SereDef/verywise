@@ -613,6 +613,7 @@ check_mtc <- function(mtc, call_fn = "run_vw_lmm") {
 #' @param fs_template,hemi,FS_HOME Passed to [get_mesh_edges()] to confirm the
 #'   mesh can be read (and to warm its cache).
 #' @param verbose Logical.
+#' @param call_fn Name of the pipeline, for the missing-package message.
 #'
 #' @returns The validated `tfce_control` object.
 #'
@@ -625,7 +626,8 @@ check_tfce_control <- function(
   fs_template,
   hemi,
   FS_HOME = Sys.getenv("FREESURFER_HOME"),
-  verbose = TRUE
+  verbose = TRUE,
+  call_fn = "run_vw_lm"
 ) {
   if (is.null(tfce_control)) {
     vw_error(c(
@@ -651,7 +653,7 @@ check_tfce_control <- function(
   }
 
   # Both are suggested dependencies, so check up front rather than mid-run
-  require_packages('igraph', call_fn = 'run_vw_lm')
+  require_packages('igraph', call_fn = call_fn)
 
   # Confirm the mesh is readable (and cache it, so the workers do not each
   # parse the surface file)

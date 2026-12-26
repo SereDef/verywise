@@ -37,6 +37,11 @@ Useful links:
 \author{
 \strong{Maintainer}: Serena Defina \email{s.defina@erasmusmc.nl} (\href{https://orcid.org/0000-0003-3344-6597}{ORCID})
 
+Authors:
+\itemize{
+  \item Serena Defina \email{s.defina@erasmusmc.nl} (\href{https://orcid.org/0000-0003-3344-6597}{ORCID})
+}
+
 Other contributors:
 \itemize{
   \item Sander Lamballais \email{s.lamballaistessensohn@erasmusmc.nl} [contributor]

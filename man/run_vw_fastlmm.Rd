@@ -113,7 +113,7 @@ Default: \code{FALSE}.}
 \item{verbose}{Logical. Default: \code{TRUE}.}
 }
 \value{
-A named \code{list} of \link[bigstatsr:FBM-class]{bigstatsr::FBM} objects: pooled \code{coef}, \code{se},
+A named \code{list} of \link[bigstatsr:FBM]{bigstatsr::FBM} objects: pooled \code{coef}, \code{se},
 \code{p}, the fit statistics \code{mfit} (variance ratio, ICC, conditional and
 marginal \eqn{R^2}, as in \code{\link[=run_vw_lmm]{run_vw_lmm()}}, and AIC) and \code{resid}, plus one
 container per requested correction. Results are also written to disk in

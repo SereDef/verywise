@@ -349,7 +349,7 @@ subset_supersubject <- function(
   # -- 1. Read super-subject -------------------------------------------------
   if (verbose) {
     cli::cli_progress_step(
-      'Read super-subject file from: {.file {supsubj_dir}}',
+      'Read super-subject file {.file {supsubj_file}}',
       spinner = TRUE
     )
   }

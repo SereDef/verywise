@@ -210,7 +210,7 @@ difference between the two terms, and it is what simple slopes need.}
 Default: \code{TRUE}.}
 }
 \value{
-A list of file-backed matrices (\link[bigstatsr:FBM-class]{bigstatsr::FBM} objects)
+A list of file-backed matrices (\link[bigstatsr:FBM]{bigstatsr::FBM} objects)
 containing pooled coefficients, SEs, p-values, model fit statistics
 (\eqn{R^2}, adjusted \eqn{R^2}, residual SD and AIC) and residuals (of the
 brain measure: with the brain as exposure, these are the brain data

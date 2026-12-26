@@ -58,4 +58,4 @@ SystemRequirements: Unix (not supported on Windows), FreeSurfer (for some functi
 Config/Needs/website: quarto, rmarkdown
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
+Config/roxygen2/version: 8.1.2
