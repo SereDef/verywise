@@ -235,23 +235,23 @@ truth <- simulate_distrib_dataset(
   fs_template = "fsaverage3"  # 642 vertices
 )
 #> ── Simulating distributed dataset ─────────────────────────── verywise v1.4.0 ──
-#> ! `path` specified (/tmp/RtmpdyAKeY/fed_simulation784a4ec8e83e) does not exist.
+#> ! `path` specified (/tmp/RtmpHAlFVO/fed_simulation78813f262af5) does not exist.
 #>   I'll try to create it.
 #> • Measure: Left hemisphere - Cortical thickness
 #> ℹ Selected 11 vertices (1.7%) from 3 regions: entorhinal, temporalpole, and
 #>   frontalpole
 #> ⠙ [site1] writing 80 surface files
-#> ! `site_dir` specified (/tmp/RtmpdyAKeY/fed_simulation784a4ec8e83e/site1) does
+#> ! `site_dir` specified (/tmp/RtmpHAlFVO/fed_simulation78813f262af5/site1) does
 #>   not exist.
 #> ⠙ [site1] writing 80 surface files
 
 #>   I'll try to create it.
 #> ⠙ [site1] writing 80 surface files
 
-#> ✔ [site1] writing 80 surface files [34ms]
+#> ✔ [site1] writing 80 surface files [25ms]
 #> 
 #> ⠙ [site2] writing 120 surface files
-#> ! `site_dir` specified (/tmp/RtmpdyAKeY/fed_simulation784a4ec8e83e/site2) does
+#> ! `site_dir` specified (/tmp/RtmpHAlFVO/fed_simulation78813f262af5/site2) does
 #>   not exist.
 #> ⠙ [site2] writing 120 surface files
 
@@ -261,14 +261,14 @@ truth <- simulate_distrib_dataset(
 #> ✔ [site2] writing 120 surface files [17ms]
 #> 
 #> ⠙ [site3] writing 60 surface files
-#> ! `site_dir` specified (/tmp/RtmpdyAKeY/fed_simulation784a4ec8e83e/site3) does
+#> ! `site_dir` specified (/tmp/RtmpHAlFVO/fed_simulation78813f262af5/site3) does
 #>   not exist.
 #> ⠙ [site3] writing 60 surface files
 
 #>   I'll try to create it.
 #> ⠙ [site3] writing 60 surface files
 
-#> ✔ [site3] writing 60 surface files [18ms]
+#> ✔ [site3] writing 60 surface files [17ms]
 #> 
 #> 
 #> ── Done! :) ────────────────────────────────────────────────────────────────────
